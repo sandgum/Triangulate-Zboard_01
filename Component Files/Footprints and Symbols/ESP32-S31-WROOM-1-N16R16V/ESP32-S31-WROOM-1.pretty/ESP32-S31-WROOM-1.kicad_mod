@@ -542,12 +542,7 @@
 		(uuid "856bef1a-de3f-4918-91f9-f8036ec36b46")
 	)
 	(zone
-		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu" "In3.Cu" "In4.Cu" "In5.Cu" "In6.Cu"
-			"In7.Cu" "In8.Cu" "In9.Cu" "In10.Cu" "In11.Cu" "In12.Cu" "In13.Cu" "In14.Cu"
-			"In15.Cu" "In16.Cu" "In17.Cu" "In18.Cu" "In19.Cu" "In20.Cu" "In21.Cu"
-			"In22.Cu" "In23.Cu" "In24.Cu" "In25.Cu" "In26.Cu" "In27.Cu" "In28.Cu"
-			"In29.Cu" "In30.Cu"
-		)
+		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu" "In3.Cu" "In4.Cu" "In5.Cu" "In6.Cu" "In7.Cu" "In8.Cu" "In9.Cu" "In10.Cu" "In11.Cu" "In12.Cu" "In13.Cu" "In14.Cu" "In15.Cu" "In16.Cu" "In17.Cu" "In18.Cu" "In19.Cu" "In20.Cu" "In21.Cu" "In22.Cu" "In23.Cu" "In24.Cu" "In25.Cu" "In26.Cu" "In27.Cu" "In28.Cu" "In29.Cu" "In30.Cu")
 		(uuid "0cb8c363-ca9e-4790-be82-e18762ee4e19")
 		(hatch edge 0.5)
 		(connect_pads
@@ -572,12 +567,15 @@
 		)
 		(polygon
 			(pts
-				(xy -9 -12.75) (xy 9 -12.75) (xy 9 -6.75) (xy -9 -6.75)
+				(xy -9 -12.75)
+				(xy 9 -12.75)
+				(xy 9 -6.75)
+				(xy -9 -6.75)
 			)
 		)
 	)
 	(embedded_fonts no)
-	(model "/Users/dstein/dev/jaxcore/kicad/ESP32-S31-WROOM-1-N16R16V/ESP32-S31-WROOM-1.3dshapes/ESP32-S31-WROOM-1.step"
+	(model "${KIPRJMOD}/Component Files/Footprints and Symbols/ESP32-S31-WROOM-1-N16R16V/ESP32-S31-WROOM-1.3dshapes/ESP32-S31-WROOM-1.step"
 		(offset
 			(xyz -9 -12.75 0)
 		)

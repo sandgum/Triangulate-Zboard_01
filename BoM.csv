@@ -1,4 +1,4 @@
-Comment,Designator,Footprint,Quantity,LCSC Part #
+﻿Comment,Designator,Footprint,Quantity,LCSC Part #
 TAS5825MRHBR — Stereo class-D audio amplifier,U1,VQFN-32 5x5mm EP,1,C471049
 PCM1862DBTR — Stereo audio ADC,U3,TSSOP-30 4.4x7.8mm P0.50mm,1,C544647
 HUSB238A-BB001-QN16R — USB-PD sink controller,U4,QFN-16 3x3mm EP,1,C24833806
@@ -6,7 +6,7 @@ TPS259470ARPWR — 5.5A eFuse,U5,QFN-10 2x2mm RPW,1,C3662799
 INA226AIDGSR — Current and bus voltage monitor,U6,VSSOP-10 3x3mm P0.50mm,1,C49851
 TPS563300DRLR — 3A buck converter,U7,SOT-583-8,1,C5219249
 D3V3XA4B10LP-7 — Four-channel USB ESD array,"U8, U9",UDFN-10 2.5x1mm P0.50mm,2,C1980462
-TPS3808G01DRVR — 405mV supervisor; use TI DRV pinout,U10,WSON-6 2x2mm P0.65mm EP1x1.6mm,1,C477447
+TPS3808G01DRVR — 405mV supervisor; use TI DRV pinout,U11,WSON-6 2x2mm P0.65mm EP1x1.6mm,1,C477447
 BSS138 — N-channel MOSFET,"Q1, Q2",SOT-23,2,C52895
 AO4805 — Dual P-channel MOSFET,Q4,SOIC-8,1,C38943
 SMF22A-TP — 22V unidirectional TVS,D1,SOD-123FL (SMF),1,C1974299

@@ -21,4 +21,11 @@
 		(options "")
 		(descr "")
 	)
+	(lib
+		(name "Zboard_Packages")
+		(type "KiCad")
+		(uri "${KIPRJMOD}/Component Files/Footprints and Symbols/Zboard_Packages.pretty")
+		(options "")
+		(descr "Project-local footprints and STEP models")
+	)
 )
