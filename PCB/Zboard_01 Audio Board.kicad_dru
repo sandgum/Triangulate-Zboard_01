@@ -1,0 +1,34 @@
+(version 1)
+
+(rule "Standard mechanical through vias"
+    (constraint disallow blind_via buried_via micro_via))
+
+(rule "Standard circular drill sizes"
+    (condition "A.Hole_Size_X == A.Hole_Size_Y && A.Hole_Size_X > 0mm")
+    (constraint hole_size (min 0.30mm) (max 6.30mm)))
+
+(rule "Non-plated round holes"
+    (condition "A.Pad_Type == 'NPTH, mechanical' && A.Hole_Size_X == A.Hole_Size_Y")
+    (constraint hole_size (min 0.50mm) (max 6.30mm)))
+
+(rule "Plated slot width"
+    (condition "A.isPlated() && A.Hole_Size_X != A.Hole_Size_Y")
+    (constraint hole_size (min 0.50mm)))
+
+(rule "Non-plated slot width"
+    (condition "A.Pad_Type == 'NPTH, mechanical' && A.Hole_Size_X != A.Hole_Size_Y")
+    (constraint hole_size (min 1.00mm)))
+
+(rule "Through-hole pad spacing"
+    (condition "A.Type == 'Pad' && B.Type == 'Pad'")
+    (constraint hole_to_hole (min 0.45mm)))
+
+(rule "Through-hole to outer-layer track"
+    (layer outer)
+    (condition "A.Pad_Type == 'Through-hole' && B.Type == 'Track'")
+    (constraint hole_clearance (min 0.28mm)))
+
+(rule "Through-hole to inner-layer copper"
+    (layer inner)
+    (condition "A.Pad_Type == 'Through-hole'")
+    (constraint hole_clearance (min 0.30mm)))
