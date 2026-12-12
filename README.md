@@ -60,10 +60,16 @@ The easiest way to get these is by using **power tool batteries**, which already
 
 ### PCB Layout
 
-Images below, arranged as a table
-| Front copper     | Inner copper 1  | Inner copper 2   | Back copper     |
-|------------------|-----------------|------------------|-----------------|
-| Front soldermask | Back soldermask | Front silkscreen | Back silkscreen |
+PCB layers (left to right, going top to bottom)
+* Front copper
+* Inner copper 1
+* Inner copper 2
+* Back copper
+* Front soldermask
+* Back soldermask
+* Front silkscreen
+* Back silkscreem
+
 <img width="247" height="232" alt="Zboard_01 Audio Board_Front_Layer" src="https://github.com/user-attachments/assets/26f1106a-f0a7-4b3d-bd5a-b71175c15222" />
 <img width="247" height="232" alt="Zboard_01 Audio Board_In1_Layer" src="https://github.com/user-attachments/assets/e7c66a44-7b5c-433b-bf32-51b7236ca225" />
 <img width="247" height="232" alt="Zboard_01 Audio Board_In2_Layer" src="https://github.com/user-attachments/assets/661ad32c-de10-4878-a49d-5b514718c238" />
