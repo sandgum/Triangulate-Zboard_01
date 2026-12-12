@@ -14828,7 +14828,7 @@
 		(dnp no)
 		(uuid "1e690548-4402-44f5-92d2-829ec35cbecf")
 		(property "Reference" "R7"
-			(at 136.906 49.784 0)
+			(at 137.922 50.292 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14838,7 +14838,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 137.414 52.07 0)
+			(at 138.43 52.578 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18571,7 +18571,7 @@
 			)
 		)
 		(property "Value" "3V3"
-			(at 137.668 46.99 0)
+			(at 136.144 46.482 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects

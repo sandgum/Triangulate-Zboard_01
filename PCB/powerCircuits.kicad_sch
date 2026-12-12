@@ -8876,10 +8876,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "0b3c2b30-ed67-4f04-ae57-1ca4c410afcf")
 		(property "Reference" "Q1"
-			(at 242.57 119.3799 0)
+			(at 240.792 116.078 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8890,7 +8889,7 @@
 			)
 		)
 		(property "Value" "BSS138"
-			(at 242.57 121.9199 0)
+			(at 240.792 118.618 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9043,7 +9042,7 @@
 		(dnp no)
 		(uuid "130df283-87ee-44da-a189-3c68f60d0e19")
 		(property "Reference" "C41"
-			(at 152.654 144.526 90)
+			(at 164.084 148.336 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9054,7 +9053,7 @@
 			)
 		)
 		(property "Value" "10nF"
-			(at 153.416 142.494 90)
+			(at 164.846 146.304 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10015,7 +10014,7 @@
 		(dnp no)
 		(uuid "2bcd011f-e7c9-48db-87ac-1084020b88fc")
 		(property "Reference" "R28"
-			(at 97.282 152.146 0)
+			(at 95.25 152.4 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10025,7 +10024,7 @@
 			)
 		)
 		(property "Value" "32.4k 0.1%"
-			(at 96.774 149.86 0)
+			(at 94.742 150.114 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12900,7 +12899,7 @@
 		(dnp no)
 		(uuid "7e13e33a-72a5-4ff4-b8b3-cfac602d171e")
 		(property "Reference" "R29"
-			(at 97.028 160.274 0)
+			(at 95.504 160.274 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12910,7 +12909,7 @@
 			)
 		)
 		(property "Value" "10k 0.1%"
-			(at 96.52 157.988 0)
+			(at 94.996 157.988 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13056,7 +13055,7 @@
 		(dnp no)
 		(uuid "82c0b2a5-9038-410d-ba9c-8e409b8bccf2")
 		(property "Reference" "C40"
-			(at 155.194 132.588 0)
+			(at 149.606 145.034 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13067,7 +13066,7 @@
 			)
 		)
 		(property "Value" "10nF"
-			(at 154.432 134.62 0)
+			(at 148.844 147.066 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14154,7 +14153,7 @@
 		(dnp no)
 		(uuid "9da058f9-4a83-46b5-9fc3-1def7c069559")
 		(property "Reference" "R19"
-			(at 220.726 123.19 0)
+			(at 219.456 123.444 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14164,7 +14163,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 220.218 120.904 0)
+			(at 218.948 121.158 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14470,7 +14469,7 @@
 		(dnp no)
 		(uuid "b819b7f9-d235-438e-992a-5af1fb21f555")
 		(property "Reference" "D2"
-			(at 146.05 55.118 90)
+			(at 154.432 67.818 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -14481,7 +14480,7 @@
 			)
 		)
 		(property "Value" "BZT52B12-E3-08"
-			(at 149.098 57.658 90)
+			(at 160.782 69.596 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
