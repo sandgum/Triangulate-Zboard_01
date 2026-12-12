@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Triangulate mark (Glyphs.swift's TriangulateLogo), centred in the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="2400"
+    android:viewportHeight="2400">
+    <group
+        android:translateX="755"
+        android:translateY="885"
+        android:scaleX="1.0"
+        android:scaleY="1.0">
+        <path
+            android:fillColor="#FFF5F3F5"
+            android:fillType="evenOdd"
+            android:pathData="M845.61,630.43L45.09,630.43C29.15,630.43 14.56,621.51 7.28,607.34C0,593.16 1.27,576.1 10.56,563.16L401.93,17.72C409.82,6.72 422.48,0.14 436.01,0C436.16,0 436.31,0 436.46,0C449.83,0 462.43,6.29 470.46,17L879.6,562.43C889.26,575.31 890.81,592.54 883.62,606.94C876.42,621.34 861.7,630.44 845.61,630.44Z M127.9,545.43L760.6,545.43L437.23,114.34L127.9,545.43Z M624.55,511.95C614.21,511.95 604.01,507.18 597.45,498.18L418.27,252.44C407.37,237.49 410.65,216.53 425.6,205.64C440.55,194.74 461.51,198.02 472.4,212.97L651.58,458.71C662.48,473.66 659.2,494.62 644.25,505.51C638.3,509.85 631.39,511.94 624.54,511.94Z" />
+    </group>
+</vector>

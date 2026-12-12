@@ -1,0 +1,395 @@
+// What the app knows about a Zboard_01 and how it talks about it (BoardModel.swift).
+package triangulate.zui.model
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONObject
+import java.math.BigDecimal
+import kotlin.math.floor
+
+/** Rounds half away from zero, as Swift's `rounded()` does. */
+fun Double.roundedAway(): Double = if (this >= 0) floor(this + 0.5) else -floor(-this + 0.5)
+
+/** The four screens behind the buttons on top of the click wheel. */
+enum class AppView(val label: String, val kicker: String) {
+    Play("Play", "Now Playing"),
+    Input("Input", "Input Select"),
+    Eq("EQ", "Graphic EQ"),
+    Mode("Mode", "Mode");
+
+    companion object {
+        fun of(index: Int): AppView? = entries.getOrNull(index)
+    }
+}
+
+/** Audio sources on the board: the ESP32 radios, the PCM1862 line-in and USB-C audio. */
+enum class InputSource(val wire: String, val title: String, val short: String, val detail: String) {
+    Bluetooth("bt", "Bluetooth", "BT", "Wireless"),
+    Wifi("wifi", "Wi-Fi", "Wi-Fi", "Network"),
+    LineIn("line", "Line In", "Line", "3.5 mm"),
+    Usb("usb", "USB-C Audio", "USB", "USB-C");
+
+    companion object {
+        fun fromWire(s: String): InputSource? = entries.firstOrNull { it.wire == s }
+    }
+}
+
+enum class ChannelMode(val wire: String, val title: String, val detail: String) {
+    Stereo("stereo", "Stereo", "L / R"),
+    Mono("mono", "Mono", "L + R");
+
+    val toggled: ChannelMode get() = if (this == Stereo) Mono else Stereo
+
+    companion object {
+        fun fromWire(s: String): ChannelMode? = entries.firstOrNull { it.wire == s }
+    }
+}
+
+/** Set by the Battery/USB switch on the board; the app only reports it. */
+enum class PowerSource(val wire: String, val title: String) {
+    UsbPD("pd", "USB-C PD"),
+    Battery("bat", "Battery");
+
+    companion object {
+        fun fromWire(s: String): PowerSource? = entries.firstOrNull { it.wire == s }
+    }
+}
+
+data class NowPlaying(
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val position: Double = 0.0,
+    val duration: Double = 0.0,
+    val isPlaying: Boolean = false,
+)
+
+object EQBands {
+    val labels = listOf("60", "250", "1k", "4k", "12k")
+    val range = -12..12
+}
+
+enum class EQPreset(val title: String, val gains: List<Int>) {
+    Flat("Flat", listOf(0, 0, 0, 0, 0)),
+    Bass("Bass", listOf(6, 4, 0, -1, 0)),
+    Vocal("Vocal", listOf(-2, -1, 3, 4, 1)),
+    Night("Night", listOf(-4, -2, 0, 1, -2));
+
+    companion object {
+        fun matching(gains: List<Int>): EQPreset? = entries.firstOrNull { it.gains == gains }
+    }
+}
+
+// MARK: - Custom controls
+
+/**
+ * A control the board's firmware asks for: a button, a toggle or a slider, named by the
+ * firmware (BLE_PROTOCOL.md §9). The app lists them on the Mode card under "Custom elements".
+ */
+data class CustomControl(
+    val id: String,
+    val kind: Kind,
+    val name: String,
+    val isOn: Boolean = false,
+    val level: Int = 0,
+) {
+    enum class Kind(val wire: String) {
+        Button("button"), Toggle("toggle"), Slider("slider");
+
+        companion object {
+            fun fromWire(s: String): Kind? = entries.firstOrNull { it.wire == s.lowercase() }
+        }
+    }
+
+    /** Takes a value as the board sends it, read the way this kind of control reads it. */
+    fun take(value: ControlValue): CustomControl = when (kind) {
+        Kind.Button -> this
+        Kind.Toggle -> copy(isOn = value.isOn)
+        Kind.Slider -> copy(level = value.level)
+    }
+}
+
+/** A custom control's value on the wire: true/false for a toggle, a number for a slider. */
+sealed interface ControlValue {
+    data class Bool(val on: Boolean) : ControlValue
+    data class Number(val n: Double) : ControlValue
+
+    val isOn: Boolean
+        get() = when (this) {
+            is Bool -> on
+            is Number -> n != 0.0
+        }
+
+    /** 0–100. */
+    val level: Int
+        get() = when (this) {
+            is Bool -> if (on) 100 else 0
+            is Number -> if (n.isFinite()) n.roundedAway().toInt().coerceIn(0, 100) else 0
+        }
+}
+
+/** One control in a `ctl` patch. A new `id` adds a control (it needs a `type`). */
+data class ControlPatch(
+    val id: String,
+    val type: String? = null,
+    val name: String? = null,
+    val value: ControlValue? = null,
+)
+
+/**
+ * What the board reports many times a second: where its track is, and the power drawn. Kept
+ * apart from BoardState, so each reading redraws only what shows it.
+ */
+class LiveReading {
+    var position by mutableDoubleStateOf(0.0)
+    var volts by mutableDoubleStateOf(20.0)
+    var amps by mutableDoubleStateOf(0.0)
+    val watts: Double get() = volts * amps
+}
+
+/** Everything the board reports. Updated from `BoardPatch`es. */
+data class BoardState(
+    val name: String = "Zboard_01",
+    val firmware: String = "–",
+    val volume: Int = 64,
+    val input: InputSource = InputSource.Bluetooth,
+    val available: Set<InputSource> = InputSource.entries.toSet(),
+    val channel: ChannelMode = ChannelMode.Stereo,
+    val power: PowerSource = PowerSource.UsbPD,
+    // Kept in the store's LiveReading instead; the demo board simulates with them.
+    val volts: Double = 20.0,
+    val amps: Double = 0.0,
+    val nowPlaying: NowPlaying = NowPlaying(),
+    val eq: List<Int> = listOf(0, 0, 0, 0, 0),
+    val led: Int = 40,
+    /** Karaoke mode, run by the ESP32. The app only switches it and shows it. */
+    val karaoke: Boolean = false,
+    /** Room correction (§8): the firmware can play the sweep, said by reporting its length. */
+    val canCalibrate: Boolean = false,
+    val calStored: Boolean = false,
+    val calOn: Boolean = false,
+    val sweepSeconds: Double = 6.0,
+    /** The DSP's sample rate, for the correction filters' maths. */
+    val sampleRate: Double = 48_000.0,
+    /** Controls the firmware has asked for, in the order it first sent them. */
+    val custom: List<CustomControl> = emptyList(),
+) {
+    val watts: Double get() = volts * amps
+
+    fun apply(p: BoardPatch): BoardState {
+        var s = this
+        p.name?.let { s = s.copy(name = it) }
+        p.fw?.let { s = s.copy(firmware = it) }
+        p.vol?.let { s = s.copy(volume = it.coerceIn(0, 100)) }
+        p.input?.let { s = s.copy(input = it) }
+        p.avail?.let { s = s.copy(available = it.toSet()) }
+        p.ch?.let { s = s.copy(channel = it) }
+        p.src?.let { s = s.copy(power = it) }
+        p.v?.let { s = s.copy(volts = it) }
+        p.i?.let { s = s.copy(amps = it) }
+        var np = s.nowPlaying
+        p.play?.let { np = np.copy(isPlaying = it) }
+        p.title?.let { np = np.copy(title = it) }
+        p.artist?.let { np = np.copy(artist = it) }
+        p.album?.let { np = np.copy(album = it) }
+        p.pos?.let { np = np.copy(position = it) }
+        p.dur?.let { np = np.copy(duration = it) }
+        if (np != s.nowPlaying) s = s.copy(nowPlaying = np)
+        p.eq?.let { if (it.size == 5) s = s.copy(eq = it.map { g -> g.coerceIn(-12, 12) }) }
+        p.led?.let { s = s.copy(led = it.coerceIn(0, 100)) }
+        p.karaoke?.let { s = s.copy(karaoke = it) }
+        p.cal?.let { s = s.copy(calStored = it) }
+        p.calon?.let { s = s.copy(calOn = it) }
+        p.sweep?.let { if (it > 0) s = s.copy(sweepSeconds = minOf(20.0, it), canCalibrate = true) }
+        p.fs?.let { if (it >= 8_000) s = s.copy(sampleRate = it) }
+        // Removals first, so one line can take controls away and add new ones.
+        var custom = s.custom
+        p.ctldel?.let { gone ->
+            custom = if ("*" in gone) emptyList() else custom.filterNot { it.id in gone }
+        }
+        for (c in p.ctl.orEmpty()) if (c.id.isNotEmpty()) custom = merge(custom, c)
+        if (custom != s.custom) s = s.copy(custom = custom)
+        return s
+    }
+
+    /** Adds a new control, or changes the fields given of one already there. */
+    private fun merge(list: List<CustomControl>, c: ControlPatch): List<CustomControl> {
+        val kind = c.type?.let { CustomControl.Kind.fromWire(it) }
+        val name = c.name?.trim()
+        val i = list.indexOfFirst { it.id == c.id }
+        if (i >= 0) {
+            var e = list[i]
+            if (kind != null) e = e.copy(kind = kind)
+            if (!name.isNullOrEmpty()) e = e.copy(name = name)
+            c.value?.let { e = e.take(it) }
+            return list.toMutableList().also { it[i] = e }
+        }
+        kind ?: return list
+        var new = CustomControl(id = c.id, kind = kind, name = if (name.isNullOrEmpty()) c.id else name)
+        c.value?.let { new = new.take(it) }
+        return list + new
+    }
+}
+
+/** A partial state update. Every key is optional, see BLE_PROTOCOL.md. */
+data class BoardPatch(
+    var name: String? = null,
+    var fw: String? = null,
+    var vol: Int? = null,
+    var input: InputSource? = null,
+    var avail: List<InputSource>? = null,
+    var ch: ChannelMode? = null,
+    var src: PowerSource? = null,
+    var v: Double? = null,
+    var i: Double? = null,
+    var play: Boolean? = null,
+    var title: String? = null,
+    var artist: String? = null,
+    var album: String? = null,
+    var pos: Double? = null,
+    var dur: Double? = null,
+    var eq: List<Int>? = null,
+    var led: Int? = null,
+    var karaoke: Boolean? = null,
+    var cal: Boolean? = null,
+    var calon: Boolean? = null,
+    var meas: Int? = null,
+    var sweep: Double? = null,
+    var fs: Double? = null,
+    /** Custom controls to add or change (§9). */
+    var ctl: List<ControlPatch>? = null,
+    /** Custom controls to take away, by id; "*" takes them all. */
+    var ctldel: List<String>? = null,
+) {
+    companion object {
+        /** One JSON object, read key by key: a key it can't make sense of is skipped. */
+        fun parse(text: String): BoardPatch? {
+            val o = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                return null
+            }
+            val p = BoardPatch()
+            p.name = o.str("name")
+            p.fw = o.str("fw")
+            p.vol = o.int("vol")
+            p.input = o.str("in")?.let(InputSource::fromWire)
+            p.avail = o.optJSONArray("avail")?.let { a ->
+                (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.let(InputSource::fromWire) }
+            }
+            p.ch = o.str("ch")?.let(ChannelMode::fromWire)
+            p.src = o.str("src")?.let(PowerSource::fromWire)
+            p.v = o.num("v")
+            p.i = o.num("i")
+            p.play = o.bool("play")
+            p.title = o.str("title")
+            p.artist = o.str("artist")
+            p.album = o.str("album")
+            p.pos = o.num("pos")
+            p.dur = o.num("dur")
+            p.eq = o.optJSONArray("eq")?.let { a ->
+                val g = (0 until a.length()).mapNotNull { (a.opt(it) as? Number)?.toInt() }
+                if (g.size == a.length()) g else null
+            }
+            p.led = o.int("led")
+            p.karaoke = o.bool("karaoke")
+            p.cal = o.bool("cal")
+            p.calon = o.bool("calon")
+            p.meas = o.int("meas")
+            p.sweep = o.num("sweep")
+            p.fs = o.num("fs")
+            p.ctl = o.optJSONArray("ctl")?.let { a ->
+                (0 until a.length()).mapNotNull { k ->
+                    val c = a.opt(k) as? JSONObject ?: return@mapNotNull null
+                    val value: ControlValue? = when (val v = c.opt("value")) {
+                        is Boolean -> ControlValue.Bool(v)
+                        is Number -> ControlValue.Number(v.toDouble())
+                        else -> null
+                    }
+                    ControlPatch(id = c.str("id") ?: "", type = c.str("type"), name = c.str("name"), value = value)
+                }
+            }
+            p.ctldel = o.optJSONArray("ctldel")?.let { a ->
+                (0 until a.length()).mapNotNull { a.opt(it) as? String }
+            }
+            return p
+        }
+
+        private fun JSONObject.str(k: String) = opt(k) as? String
+        private fun JSONObject.num(k: String) = (opt(k) as? Number)?.toDouble()
+        private fun JSONObject.int(k: String) = (opt(k) as? Number)?.toDouble()?.roundedAway()?.toInt()
+        private fun JSONObject.bool(k: String) = opt(k) as? Boolean
+    }
+}
+
+/** Commands the app sends, each one JSON object with its keys sorted (`cmd` before `value`). */
+sealed class BoardCommand {
+    data object Sync : BoardCommand()
+    data class Volume(val value: Int) : BoardCommand()
+    data class Input(val source: InputSource) : BoardCommand()
+    data class Channel(val mode: ChannelMode) : BoardCommand()
+    data object Play : BoardCommand()
+    data object Pause : BoardCommand()
+    data object Next : BoardCommand()
+    data object Previous : BoardCommand()
+    /** Jump to this second of the track. */
+    data class Seek(val seconds: Int) : BoardCommand()
+    data class Eq(val gains: List<Int>) : BoardCommand()
+    data class Led(val value: Int) : BoardCommand()
+    data class Karaoke(val on: Boolean) : BoardCommand()
+    /** Room correction (§8): play the sweep, 1 bare, 2 through the staged set, 0 stop. */
+    data class Measure(val mode: Int) : BoardCommand()
+    /** Stage a correction for measurement sweeps only. Nothing you hear changes. */
+    data class CalSet(val preampDB: Double, val filters: List<PeakFilter>) : BoardCommand()
+    data object CalKeep : BoardCommand()
+    data object CalDrop : BoardCommand()
+    data class CalOn(val on: Boolean) : BoardCommand()
+    data object CalClear : BoardCommand()
+    /** A custom control (§9): a button pressed (no value), a toggle switched, a slider set. */
+    data class Control(val id: String, val value: ControlValue?) : BoardCommand()
+
+    /** The fields, each already written as JSON. */
+    private fun fields(): Map<String, String> = when (this) {
+        Sync -> mapOf("cmd" to q("sync"))
+        is Volume -> mapOf("cmd" to q("vol"), "value" to "$value")
+        is Input -> mapOf("cmd" to q("in"), "value" to q(source.wire))
+        is Channel -> mapOf("cmd" to q("ch"), "value" to q(mode.wire))
+        Play -> mapOf("cmd" to q("play"))
+        Pause -> mapOf("cmd" to q("pause"))
+        Next -> mapOf("cmd" to q("next"))
+        Previous -> mapOf("cmd" to q("prev"))
+        is Seek -> mapOf("cmd" to q("seek"), "value" to "$seconds")
+        is Eq -> mapOf("cmd" to q("eq"), "value" to gains.joinToString(",", "[", "]"))
+        is Led -> mapOf("cmd" to q("led"), "value" to "$value")
+        is Karaoke -> mapOf("cmd" to q("karaoke"), "value" to "$on")
+        is Measure -> mapOf("cmd" to q("measure"), "value" to "$mode")
+        is CalSet -> mapOf(
+            "cmd" to q("calset"),
+            "pre" to tenth(preampDB),
+            "value" to filters.joinToString(",", "[", "]") {
+                "[${it.frequency.roundedAway().toInt()},${hundredth(it.q)},${tenth(it.gainDB)}]"
+            },
+        )
+        CalKeep -> mapOf("cmd" to q("calkeep"))
+        CalDrop -> mapOf("cmd" to q("caldrop"))
+        is CalOn -> mapOf("cmd" to q("calon"), "value" to "$on")
+        CalClear -> mapOf("cmd" to q("calclear"))
+        is Control -> when (value) {
+            null -> mapOf("cmd" to q("ctl"), "id" to q(id))
+            is ControlValue.Bool -> mapOf("cmd" to q("ctl"), "id" to q(id), "value" to "${value.on}")
+            else -> mapOf("cmd" to q("ctl"), "id" to q(id), "value" to "${value.level}")
+        }
+    }
+
+    fun json(): String = fields().toSortedMap().entries.joinToString(",", "{", "}") { (k, v) -> "${q(k)}:$v" }
+
+    companion object {
+        private fun q(s: String): String = JSONObject.quote(s)
+        // Short numbers on the wire: 0.1, not 0.10000000000000001.
+        private fun tenth(x: Double) = decimal((x * 10).roundedAway(), 10)
+        private fun hundredth(x: Double) = decimal((x * 100).roundedAway(), 100)
+        private fun decimal(scaled: Double, by: Int): String =
+            BigDecimal.valueOf(scaled.toLong()).divide(BigDecimal.valueOf(by.toLong())).stripTrailingZeros().toPlainString()
+    }
+}

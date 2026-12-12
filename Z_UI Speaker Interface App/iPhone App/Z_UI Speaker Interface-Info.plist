@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Lets the app draw at 120 Hz on ProMotion iPhones (the board model and the wheel's coast). -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<!-- Asked the first time the app looks at the Music app, to show and control its track. -->
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Zboard shows what's playing in Music, with its cover, and plays, pauses and skips it from the wheel.</string>
+	<!-- Asked the first time room correction measures the board (EQ card, Room). -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Room correction listens to the board's measurement sweeps through the microphone, to tune the board to your room. Nothing is recorded or kept.</string>
+</dict>
+</plist>

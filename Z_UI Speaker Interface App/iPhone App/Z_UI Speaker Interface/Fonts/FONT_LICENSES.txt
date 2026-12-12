@@ -1,0 +1,11 @@
+Bundled fonts (unmodified), both under the SIL Open Font License 1.1 (https://openfontlicense.org):
+
+Inter (Regular, Medium, SemiBold, Bold), version 3.019
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+Orbitron (variable, Regular to Black), version 2.001, as Orbitron-VF.ttf
+Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron)
+From https://github.com/google/fonts/tree/main/ofl/orbitron (Orbitron[wght].ttf, renamed).
+
+Orbitron Medium, version 1.001 (Orbitron-Medium.ttf; no longer loaded, replaced by the above)
+Copyright (c) 2009, Matt McInerney <matt@pixelspread.com>, with Reserved Font Name Orbitron.

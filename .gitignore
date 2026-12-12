@@ -4,3 +4,7 @@
 *-backups/
 *.kicad_prl
 ~*.lck
+xcuserdata/
+.smbdelete*
+CLAUDE.md
+/review/

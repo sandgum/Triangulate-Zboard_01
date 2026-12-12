@@ -1,0 +1,200 @@
+# Zboard_01 ⇄ Z_UI Bluetooth LE protocol
+
+What the ESP32 firmware has to implement for the iOS app to find, show and control the board.
+The app side lives in `Z_UI Speaker Interface/Link/BLEBoardLink.swift` and
+`Z_UI Speaker Interface/Model/BoardModel.swift`; if this file and the code disagree, the code wins.
+
+## 1. Advertising
+
+| Item | Value |
+|---|---|
+| Service UUID in the advertisement | `5A0B0001-7A1D-4C3B-9E21-0B0A2D5E0001` (required: the app scans only for this UUID) |
+| Local name | `Zboard_01` (or a per-board name; the app lists whatever name is advertised) |
+
+A 128-bit UUID takes 18 of the 31 advertising bytes, so put the local name in the scan response if both don't fit.
+
+## 2. GATT
+
+Service `5A0B0001-7A1D-4C3B-9E21-0B0A2D5E0001`
+
+| Characteristic | UUID | Properties | Direction |
+|---|---|---|---|
+| State | `5A0B0002-7A1D-4C3B-9E21-0B0A2D5E0001` | Read, Notify | board → app |
+| Command | `5A0B0003-7A1D-4C3B-9E21-0B0A2D5E0001` | Write Without Response (preferred), or Write | app → board |
+
+**MTU.** iOS asks for a large MTU (185 or more) on connect: accept at least 185 (NimBLE `BLE_ATT_PREFERRED_MTU`, or `esp_ble_gatt_set_local_mtu` on Bluedroid).
+Each notification can carry at most MTU − 3 bytes. The app splits its writes to the negotiated size, so the board must not assume one write is one command (see framing).
+
+**Connection sequence (what the app does):**
+1. Discovers the service, then both characteristics.
+2. Subscribes to State notifications and reads State once.
+3. Sends `{"cmd":"sync"}`.
+
+## 3. Framing
+
+UTF-8 JSON, one object per line, each line ending in `\n` (0x0A), in both directions.
+
+- **Board → app:** a line may span several notifications; the app buffers until `\n` (up to 4 KB). A notification holding one complete object with no newline is also accepted.
+- **App → board:** a command may arrive split over several writes. Append bytes to a buffer and handle a command each time you see `\n`.
+- **State read:** return the full state as one JSON object (no newline needed). iOS uses long reads, so it may be longer than the MTU.
+
+## 4. State (board → app)
+
+Every key is optional: send a **patch** holding only what changed. Unknown keys are ignored.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `name` | string | Board name shown in the device sheet |
+| `fw` | string | Firmware version |
+| `vol` | int 0–100 | Master volume, % (TAS5825M digital volume) |
+| `in` | `"bt"` \| `"wifi"` \| `"line"` \| `"usb"` | Active input (Bluetooth, Wi-Fi, PCM1862 line-in, USB-C audio) |
+| `avail` | array of the input values above | Inputs usable right now. Missing ones are greyed out as "Not connected" (for example `line` with no jack inserted). |
+| `ch` | `"stereo"` \| `"mono"` | Output mode, L / R or L + R |
+| `src` | `"pd"` \| `"bat"` | Power source from the Battery/USB switch (read-only in the app) |
+| `v` | number, volts | INA226 bus voltage |
+| `i` | number, amps | INA226 current. The app shows `v × i` as watts against a 100 W scale. |
+| `play` | bool | Playing or paused |
+| `title`, `artist`, `album` | string | Track metadata (from AVRCP or the stream) |
+| `pos` | number, seconds | Playback position |
+| `dur` | number, seconds | Track length; `0` hides the clock |
+| `eq` | array of 5 ints, dB, −12…12 | Gains for 60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz |
+| `led` | int 0–100 | WS2812B brightness, % |
+| `karaoke` | bool | Karaoke mode is on (see §5). While it's on, the Now Playing card's header reads "KARAOKE MODE". |
+| `sweep` | number, seconds | Length of the room-measurement sweep (§8). **Sending it at all tells the app the firmware can do room correction**; leave it out until it can. |
+| `fs` | int, Hz | The DSP's sample rate, used for the correction filters' maths. Default 48000. |
+| `cal` | bool | A room correction is stored |
+| `calon` | bool | The stored room correction is in use (false: bypassed) |
+| `meas` | int 0–2 | A measurement sweep is playing (1 bare, 2 through the staged set), 0 when not |
+| `ctl` | array of control objects | Custom controls: add one, or change one already shown (§9) |
+| `ctldel` | array of `id` strings | Custom controls to take away (§9). `["*"]` takes them all. |
+
+The app clamps `vol`, `led` and `eq` to these ranges, and ignores an `eq` array that is not 5 long.
+
+**When to send:**
+- In reply to `sync`: the full state, as one object.
+- On any change, whether it came from the app, a hardware button or the Bluetooth source: a patch.
+- While playing: `pos` about once a second. The app does not advance the clock on its own.
+- `v` and `i`: 2–4 times a second.
+
+Example lines:
+
+```json
+{"name":"Zboard_01","fw":"0.1.0","vol":64,"in":"bt","avail":["bt","wifi","usb"],"ch":"stereo","src":"pd","v":20.01,"i":0.42,"play":true,"title":"Lilac Static","artist":"Demo Signal","album":"Copper Pour","pos":158,"dur":222,"eq":[0,0,0,0,0],"led":40}
+{"pos":159}
+{"v":19.97,"i":1.33}
+```
+
+## 5. Commands (app → board)
+
+One object per line, always with a `cmd` key. Keys are sorted, so `value` comes after `cmd`.
+
+| Command | Line sent | Board should |
+|---|---|---|
+| Sync | `{"cmd":"sync"}` | Reply with the full state |
+| Volume | `{"cmd":"vol","value":66}` | Set volume 0–100, reply `{"vol":66}` |
+| Input | `{"cmd":"in","value":"line"}` | Switch source, reply `{"in":"line"}` plus new track info |
+| Output mode | `{"cmd":"ch","value":"mono"}` | Set L+R or L/R, reply `{"ch":"mono"}` |
+| Play | `{"cmd":"play"}` | Resume, reply `{"play":true}` |
+| Pause | `{"cmd":"pause"}` | Pause, reply `{"play":false}` |
+| Next | `{"cmd":"next"}` | Skip forward, reply with the new `title`/`artist`/`album`/`pos`/`dur` |
+| Previous | `{"cmd":"prev"}` | iPod rule: past 3 s, restart the track (`{"pos":0}`); otherwise go to the previous track |
+| Seek | `{"cmd":"seek","value":95}` | Jump to that second of the track, reply `{"pos":95}`. AVRCP has no seek, so for a Bluetooth track just reply with the real `pos`: the app snaps back. (The app seeks Music app tracks on the phone itself.) |
+| EQ | `{"cmd":"eq","value":[6,4,0,-1,0]}` | Set all 5 band gains in dB, reply with `eq` |
+| LEDs | `{"cmd":"led","value":45}` | Set brightness 0–100, reply with `led` |
+| Karaoke | `{"cmd":"karaoke","value":true}` | Turn karaoke mode on or off, reply `{"karaoke":true}`. What karaoke mode does is the firmware's: the app only switches it and shows it. Remember it across reconnects and report it in the full state. |
+| Room: sweep | `{"cmd":"measure","value":1}` | See §8 |
+| Room: stage a set | `{"cmd":"calset","pre":-1.5,"value":[[92,4.32,-6.1],[260,2.1,4.8]]}` | See §8 |
+| Room: keep | `{"cmd":"calkeep"}` | See §8 |
+| Room: drop staged | `{"cmd":"caldrop"}` | See §8 |
+| Room: use or bypass | `{"cmd":"calon","value":false}` | See §8 |
+| Room: remove | `{"cmd":"calclear"}` | See §8 |
+| Custom control | `{"cmd":"ctl","id":"bass","value":55}` | See §9 |
+
+Ignore commands you don't recognise, and selecting an input that isn't in `avail`.
+
+## 6. How the app behaves (so the firmware doesn't fight it)
+
+- **Optimistic UI.** The app shows a change as soon as the user makes it, then sends the command. The board's reply is the truth. If it clamps or refuses a value, send back what it actually applied and the app snaps to it.
+- **Throttle while turning.** For `vol`, `eq`, `led` and custom sliders, the app sends at once and then at most every 60 ms with the latest value while the wheel turns. The firmware will see bursts of up to about 16 commands a second.
+- **Seek once.** Scrubbing a track moves only the app's clock while the wheel turns. One `seek` goes out when the finger lifts and the wheel has stopped.
+- **Echo window.** For 0.5 s after the user last changed `vol`, `eq`, `led`, `pos` (a seek), `karaoke` or a custom control's value, the app ignores those keys from the board, so a slightly old echo can't make the wheel jump back. After that, the board's value wins.
+- **Reconnect.** The app remembers the last board and reconnects to it. Every new connection starts with `sync`, so don't rely on state saved from an earlier connection.
+- **No board?** The app runs a built-in demo board until you connect a real one. The demo shows example values only.
+
+## 7. Firmware checklist
+
+- [ ] Advertise the service UUID and the name
+- [ ] State characteristic: read returns full JSON; notify sends `\n`-terminated patches
+- [ ] Command characteristic: buffer the writes, act on each `\n`
+- [ ] MTU of 185 or more accepted
+- [ ] `sync` → full state
+- [ ] A patch on every change, from any source (app, buttons, AVRCP)
+- [ ] `pos` once a second while playing; `v`/`i` at 2–4 Hz
+- [ ] Clamp `vol`, `led` to 0–100 and `eq` to −12…12, and echo what was applied
+- [ ] `karaoke` command and state key, remembered across reconnects
+- [ ] Room correction (§8): the sweep, a staged set, keep/drop/bypass/remove, and `sweep` in the full state once it all works
+- [ ] Custom controls (§9), if your firmware adds any: `ctl` in the full state, and a reply to every `ctl` command
+
+## 8. Room correction
+
+The app measures the board in its room with the phone's microphone and works out up to 8 peaking filters that flatten the response at the listening spot, plus a level trim. The board's part is to play a known test sweep, and to run the filters it's sent. This is the SF_01's design, carried over.
+
+**The correction sits underneath the graphic EQ.** It's a separate set of biquads before the user's 5 EQ bands, on both channels alike. The TAS5825M has 15 biquads a channel: 5 for the EQ and 8 for the correction leaves 2 spare. The EQ card's bands and presets don't show the correction; they start from the corrected response.
+
+**The sweep.** An exponential (log) sine sweep at constant amplitude, from 30 Hz to 20 kHz (or 0.45 × the sample rate, if lower), over `sweep` seconds (6 s is a good length), at about −12 dBFS (amplitude 0.25), with a 10 ms fade at each end. An exponential sweep puts the same energy into every octave, which is what lets the app read the response straight off its spectrum without knowing when the sweep started. Play it on both channels, generated on the ESP32 into the I2S stream in place of the music.
+
+**What each command does.**
+
+| Command | Board should |
+|---|---|
+| `measure` 1 | Pause the music source (AVRCP pause, or mute the stream), bypass the user EQ **and** any correction, keep the volume as set, and play the sweep once. Send `{"meas":1}` as it starts and `{"meas":0}` when it ends, then resume normal playback (the music stays paused). |
+| `measure` 2 | The same, but with the **staged** set (below) in place of the bypassed correction. If nothing is staged, use the stored set. The user EQ stays bypassed. |
+| `measure` 0 | Stop a sweep at once and go back to normal playback. |
+| `calset` | Stage a set: `pre` is the level trim in dB, `value` a list of `[frequency Hz, Q, gain dB]`, one per peaking filter (at most 8). Only measurement sweeps play through a staged set: **nothing the user hears changes.** Clamp: frequency 20–20000, Q 0.1–10, gain −18…+9 dB, `pre` −12…+6 dB. A new `calset` replaces the staged set. |
+| `calkeep` | The staged set becomes the stored correction, saved to flash (NVS) and in use. Reply `{"cal":true,"calon":true}`. |
+| `caldrop` | Forget the staged set. The stored correction, if any, is untouched. |
+| `calon` | Use (`true`) or bypass (`false`) the stored correction. Reply `{"calon":…}`. Remember it across power cycles. |
+| `calclear` | Delete the stored correction. Reply `{"cal":false,"calon":false}`. |
+
+**How a run goes (what the app does).** It records a second of room noise, sends `measure` 1, and records for `sweep` + 1.6 s. It fits filters to that, sends them with `calset`, and sends `measure` 2 to hear them through the board. It refines the set from that, stages it, and sweeps once more. It keeps whichever set measured flatter, matches its level to the bare speaker's, and stages that. The user then keeps it (`calkeep`) or discards it (`caldrop`). Cancelling, or any failure, sends `measure` 0 then `caldrop`. The app abandons a run if the volume changes during it, so don't change the volume on the board's own during a sweep.
+
+**Filters.** RBJ "Audio EQ Cookbook" peaking filters, as the app's `Model/RoomCorrection.swift` computes them, at the `fs` the board reports. Apply `pre` as a plain gain before the filters. The app never asks for a boost below 120 Hz or above +6 dB elsewhere, and keeps trim + largest combined boost under +9 dB.
+
+## 9. Custom controls
+
+The firmware is open source, so anyone who changes it can give their change its own controls in the app, with no app update. The board asks for them, and the app lists them on the Mode card under a separator that reads **CUSTOM ELEMENTS**, after the app's own rows (Output, Karaoke, LEDs, Board). The list scrolls, so there can be as many as you like; the wheel and touch work them like the app's own rows.
+
+Three kinds, each with a name you choose:
+
+| `type` | Looks like | Its `value` | The app sends |
+|---|---|---|---|
+| `"button"` | The name, then "Press" (it reads "Sent" for a moment once pressed) | none | `{"cmd":"ctl","id":"tone"}` each press |
+| `"toggle"` | The name, "On"/"Off" and a switch, like Karaoke | bool | `{"cmd":"ctl","id":"loud","value":false}` |
+| `"slider"` | The name and "NN%", like LEDs: the wheel's centre opens it, then the wheel sets it in steps of 5; expanded, drag along the row | int 0–100 | `{"cmd":"ctl","id":"bass","value":55}` |
+
+**Asking for controls.** Send `ctl`, a list of control objects:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string, **required** | Your key for the control, unique on the board. The app sends it back with every command. |
+| `type` | `"button"` \| `"toggle"` \| `"slider"` | **Required the first time** an `id` is sent. A control of an unknown type is skipped. |
+| `name` | string | Its label. Defaults to the `id`. Keep it short: a long one is cut off with "…". |
+| `value` | bool or int | A toggle's state or a slider's level (0–100, clamped). Ignored for a button. |
+
+- A new `id` adds a control at the end of the list. The list keeps the order the board first sent them in.
+- A known `id` changes only the fields sent, so `{"ctl":[{"id":"bass","value":40}]}` moves one slider, and `{"ctl":[{"id":"bass","name":"Low end"}]}` renames it.
+- Send them in the full state, so the app gets them after `sync`. They can also come over several lines (the app takes 4 KB a line), or later, at any time, for example once a module has started.
+- `ctldel` takes controls away: `{"ctldel":["night"]}`, or `{"ctldel":["*"]}` for all of them. In one line, removals happen before additions, so `{"ctldel":["*"],"ctl":[…]}` replaces the whole list.
+- Each new connection starts with none: the app clears them when it connects and waits for the board's.
+
+**Commands.** When the user works a control, the app shows the change at once and sends `{"cmd":"ctl","id":…,"value":…}` (no `value` for a button). Reply with the value applied, `{"ctl":[{"id":"bass","value":55}]}`, as for any other setting (§6): clamp or refuse it and the app snaps to your reply. A button needs no reply. Ignore an `id` you don't know.
+
+What a control does is up to your firmware. The app only shows it and passes it on.
+
+Example lines, board to app:
+
+```json
+{"ctl":[{"id":"loud","type":"toggle","name":"Loudness","value":true},{"id":"bass","type":"slider","name":"Bass boost","value":30},{"id":"tone","type":"button","name":"Test tone"}]}
+{"ctl":[{"id":"bass","value":45}]}
+{"ctldel":["tone"]}
+```
