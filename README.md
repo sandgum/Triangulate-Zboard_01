@@ -1,10 +1,15 @@
 # Triangulate Zboard_01 Smart Amplifier
+
+<img width="1920" height="1025" alt="Zboard_01 Enclosure and PCB Outline-2026-12-12 232346" src="https://github.com/user-attachments/assets/4769c9ec-0df5-4e24-be2c-98933d3be6ec" />
+
 ## Pitch
 Smart amplifier designed to make DIY speaker prototyping easier than ever before, while achieving sound quality, UX, and a feature-set that approaches or even surpasses big-name speaker brands.
 
 Zboard_01 is an all-in-one solution that makes it easy for complete beginners to make or modify their own speakers, while being infinitely customisable and full of potential for advanced tinkerers and makers.
 
 How? The hardware and firmware in this product is open-source, and the companion app (Android and iOS) can be customised to support extra functions through custom firmware on the board. All hardware on the board is easy to take advantage of for any function, enabling unbounded possibilities.
+
+<img width="1920" height="1025" alt="Zboard_01 Enclosure and PCB Outline-2026-12-12 232247" src="https://github.com/user-attachments/assets/59926727-e86f-47f4-98ed-07098491062b" />
 
 ## Features
 
@@ -23,6 +28,8 @@ How? The hardware and firmware in this product is open-source, and the companion
 * UART/JTAG pins to ESP32-S31 broken out
 * Test pads for almost every signal on board
 * Possible future feature: Karaoke/acapella mode that isolates instruments/vocals using onboard ML model
+
+<img width="1920" height="1025" alt="Zboard_01 Enclosure and PCB Outline-2026-12-12 232525" src="https://github.com/user-attachments/assets/24faa2aa-dd68-4bef-b739-d76517e465bd" />
 
 ## Usages With Stock Firmware
 
