@@ -54,5 +54,27 @@ The easiest way to get these is by using **power tool batteries**, which already
 
 ## PCB
 
-### Schematic
+### Schematics
+<img width="1123" height="794" alt="Zboard_01 Audio Board" src="https://github.com/user-attachments/assets/9cb39e4c-3d7f-4a2c-a747-694f3c475f07" />
+<img width="1123" height="794" alt="Zboard_01 Audio Board-Power" src="https://github.com/user-attachments/assets/fec8d2f4-ff88-4d91-8c21-5a7b4505bcaa" />
+
+### PCB Layout
+
+Images below, arranged as a table
+| Front copper     | Inner copper 1  | Inner copper 2   | Back copper     |
+|------------------|-----------------|------------------|-----------------|
+| Front soldermask | Back soldermask | Front silkscreen | Back silkscreen |
+<img width="247" height="232" alt="Zboard_01 Audio Board_Front_Layer" src="https://github.com/user-attachments/assets/26f1106a-f0a7-4b3d-bd5a-b71175c15222" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_In1_Layer" src="https://github.com/user-attachments/assets/e7c66a44-7b5c-433b-bf32-51b7236ca225" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_In2_Layer" src="https://github.com/user-attachments/assets/661ad32c-de10-4878-a49d-5b514718c238" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_Back_Layer" src="https://github.com/user-attachments/assets/c9ae26f2-9b4c-4d8d-b7f2-32aae9abc9b9" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_Front_Solder_Mask_Layer" src="https://github.com/user-attachments/assets/b8a6fdd6-d671-41f9-9b40-eb94611b2bf2" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_Back_Solder_Mask_Layer" src="https://github.com/user-attachments/assets/e5a9b60e-e335-4eb1-8149-5f410871fc11" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_Front_Silkscreen_Layer" src="https://github.com/user-attachments/assets/1d9be4b6-9836-45cb-8fa1-962729283fa6" />
+<img width="247" height="232" alt="Zboard_01 Audio Board_Back_Silkscreen_Layer" src="https://github.com/user-attachments/assets/a6b12769-070a-46ba-8f5d-fd2d78d8a59c" />
+
+
+
+
+
 
