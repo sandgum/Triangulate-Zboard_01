@@ -29,6 +29,9 @@ import androidx.core.content.ContextCompat
 import triangulate.zui.model.BoardCommand
 import triangulate.zui.model.BoardPatch
 import java.util.UUID
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
 
 data class DiscoveredBoard(val id: String, val name: String, val rssi: Int)
 
@@ -38,6 +41,7 @@ object ZboardGATT {
     val state: UUID = UUID.fromString("5A0B0002-7A1D-4C3B-9E21-0B0A2D5E0001")
     /** Write: JSON commands to the board. */
     val command: UUID = UUID.fromString("5A0B0003-7A1D-4C3B-9E21-0B0A2D5E0001")
+    val update: UUID = UUID.fromString("5A0B0004-7A1D-4C3B-9E21-0B0A2D5E0001")
     /** The Client Characteristic Configuration descriptor, for notifications. */
     val cccd: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 }
@@ -68,6 +72,70 @@ class BleBoardLink(private val context: Context) : BoardLink {
     private var connectAuto = false
     private var buffer = ByteArray(0)
     private var mtu = 23
+    var onUpdate: ((String, Boolean) -> Unit)? = null
+    private var image: ByteArray? = null
+    private var offset = 0
+    private var finishing = false
+    private val timeout = Runnable {
+        if (image != null) {
+            endUpdate("Transfer timed out. Reconnect to retry.")
+            gatt?.disconnect()
+        }
+    }
+
+    fun update(bytes: ByteArray) {
+        if (image != null) return
+        if (!linked || mtu < 40 || gatt?.getService(ZboardGATT.service)?.getCharacteristic(ZboardGATT.update) == null) {
+            endUpdate("Firmware update unavailable on this connection.")
+            return
+        }
+        image = bytes
+        offset = 0
+        finishing = false
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        frame(ByteBuffer.allocate(37).order(ByteOrder.LITTLE_ENDIAN).put(1).putInt(bytes.size).put(digest).array())
+    }
+
+    private fun frame(data: ByteArray) {
+        val g = gatt ?: return endUpdate("Disconnected")
+        val c = g.getService(ZboardGATT.service)?.getCharacteristic(ZboardGATT.update)
+            ?: return endUpdate("Update service unavailable")
+        main.removeCallbacks(timeout)
+        main.postDelayed(timeout, 35_000)
+        enqueue {
+            val ok = write(g, c, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+            if (!ok) endUpdate("Unable to write. Reconnect to retry.")
+            ok
+        }
+    }
+
+    // Exactly one outstanding write. Offset advances only along this ACK chain.
+    private fun acknowledged(status: Int) {
+        val bytes = image ?: return
+        when {
+            status != BluetoothGatt.GATT_SUCCESS -> endUpdate("Update rejected. Check the file and hold both buttons again.")
+            finishing -> endUpdate("Image accepted. Reconnect after restart.")
+            offset == bytes.size -> {
+                finishing = true
+                onUpdate?.invoke("Verifying firmware…", true)
+                frame(byteArrayOf(3))
+            }
+            else -> {
+                val n = minOf(mtu - 8, 507, bytes.size - offset)
+                val packet = ByteBuffer.allocate(5 + n).order(ByteOrder.LITTLE_ENDIAN)
+                    .put(2).putInt(offset).put(bytes, offset, n)
+                onUpdate?.invoke("Updating · ${offset * 100 / bytes.size}%", true)
+                offset += n
+                frame(packet.array())
+            }
+        }
+    }
+
+    private fun endUpdate(message: String) {
+        main.removeCallbacks(timeout)
+        image = null
+        onUpdate?.invoke(message, false)
+    }
     /** Android runs one GATT operation at a time: each waits for the last one's callback. */
     private val ops = ArrayDeque<() -> Boolean>()
     private var busy = false
@@ -174,6 +242,7 @@ class BleBoardLink(private val context: Context) : BoardLink {
     override fun stop() = disconnect()
 
     private fun closeGatt() {
+        if (image != null) endUpdate("Update interrupted. Reconnect to retry.")
         gatt?.close()
         gatt = null
         commandChar = null
@@ -183,6 +252,7 @@ class BleBoardLink(private val context: Context) : BoardLink {
     }
 
     override fun send(command: BoardCommand) {
+        if (image != null) return
         val g = gatt ?: return
         val c = commandChar ?: return
         if (!linked) return
@@ -341,7 +411,11 @@ class BleBoardLink(private val context: Context) : BoardLink {
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            main.post { if (g == gatt) next() }
+            main.post {
+                if (g != gatt) return@post
+                if (c.uuid == ZboardGATT.update) acknowledged(status)
+                next()
+            }
         }
 
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {

@@ -1,6 +1,9 @@
 // The board picker and room correction, as sheets over the cards (DeviceSheet.swift, RoomSheet.swift).
 package triangulate.zui.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -156,6 +159,9 @@ fun DeviceSheet(store: BoardStore, onDismiss: () -> Unit) {
     val z = Z.colors
     val haptics = LocalHaptics.current
     val connected = store.status == LinkStatus.Connected
+    val firmware = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) store.installFirmware(uri)
+    }
     LaunchedEffect(connected) { if (connected) haptics?.play(Haptics.Kind.Success) }
     val subtitle = store.bluetoothNote?.takeIf { !connected }?.let { "$it · using the demo board" } ?: when (store.status) {
         LinkStatus.Demo -> "Demo board · no hardware connected"
@@ -167,8 +173,19 @@ fun DeviceSheet(store: BoardStore, onDismiss: () -> Unit) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             BoardModelView(Modifier.fillMaxWidth().height(210.dp))
             SheetTitle(store.state.name, subtitle)
+            if (store.updateNote.isNotEmpty()) {
+                Text(store.updateNote, style = ZFont.mono(11f), color = z.ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth())
+            }
+            if (connected && !store.updating) {
+                PressButton({ firmware.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().height(48.dp).glassCapsule(z)) {
+                    Text("Update firmware", style = ZFont.inter(15f), color = z.ink)
+                }
+                Text("Hold both buttons for 3 seconds, then choose a trusted zboard_01.bin. Keep the app open.",
+                    style = ZFont.mono(11f), color = z.muted, textAlign = TextAlign.Center)
+            }
             Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (board in store.discovered) {
+                for (board in if (store.updating) emptyList() else store.discovered) {
                     PressButton({ store.connect(board) }, Modifier.fillMaxWidth().height(48.dp).glassCapsule(z), scale = 0.97f) {
                         Row(
                             Modifier.fillMaxWidth().padding(horizontal = 18.dp),

@@ -59,6 +59,10 @@ The easiest way to get these is by using **power tool batteries**, which already
 * Switch the two switches on the board to select either from battery or PD supplies, and to select between 1-way stereo or 2-way mono modes
 * Install the app and follow set up instructions
 
+## Firmware
+
+The [ESP32-S31 firmware guide](Zboard_01%20Firmware/README.md) covers the prototype's supported inputs, controls, initial flash, companion app updates and hardware checks.
+
 ## PCB
 
 ### Schematics

@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.edit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import triangulate.zui.R
@@ -50,6 +52,36 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     val phone = PhoneMusic(app)
 
     private val ble = BleBoardLink(app)
+    var updating by mutableStateOf(false); private set
+    var updateNote by mutableStateOf(""); private set
+
+    fun installFirmware(uri: android.net.Uri) {
+        if (isDemo || updating) return
+        val id = connectedID
+        updating = true
+        updateNote = "Reading firmware…"
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(16384)
+                        while (true) {
+                            val n = input.read(chunk)
+                            if (n < 0) break
+                            require(out.size() + n <= 0x7f0000)
+                            out.write(chunk, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                }.getOrNull()
+            }
+            if (isDemo || id != connectedID || bytes == null || bytes.size < 256 || bytes[0] != 0xe9.toByte()) {
+                updateNote = "Check the connection and select zboard_01.bin."
+                updating = false
+            } else ble.update(bytes)
+        }
+    }
     private var demo: DemoBoardLink? = null
     private val throttles = mutableMapOf<String, Job>()
     private val lastLocalEdit = mutableMapOf<String, Long>()
@@ -71,6 +103,7 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
 
     init {
         ble.onPatch = { receive(it) }
+        ble.onUpdate = { note, active -> updateNote = note; updating = active }
         ble.onDiscover = { found(it) }
         ble.onEvent = { handle(it) }
         if (startInDemo) startDemo()

@@ -21,18 +21,19 @@ Service `5A0B0001-7A1D-4C3B-9E21-0B0A2D5E0001`
 |---|---|---|---|
 | State | `5A0B0002-7A1D-4C3B-9E21-0B0A2D5E0001` | Read, Notify | board → app |
 | Command | `5A0B0003-7A1D-4C3B-9E21-0B0A2D5E0001` | Write Without Response (preferred), or Write | app → board |
+| Firmware update (§10) | `5A0B0004-7A1D-4C3B-9E21-0B0A2D5E0001` | Write with response | app → board |
 
 **MTU.** iOS asks for a large MTU (185 or more) on connect: accept at least 185 (NimBLE `BLE_ATT_PREFERRED_MTU`, or `esp_ble_gatt_set_local_mtu` on Bluedroid).
 Each notification can carry at most MTU − 3 bytes. The app splits its writes to the negotiated size, so the board must not assume one write is one command (see framing).
 
 **Connection sequence (what the app does):**
-1. Discovers the service, then both characteristics.
+1. Discovers the service, State, Command and the optional firmware update characteristic.
 2. Subscribes to State notifications and reads State once.
 3. Sends `{"cmd":"sync"}`.
 
 ## 3. Framing
 
-UTF-8 JSON, one object per line, each line ending in `\n` (0x0A), in both directions.
+State and Command use UTF-8 JSON, one object per line, each line ending in `\n` (0x0A), in both directions. Firmware update uses binary frames.
 
 - **Board → app:** a line may span several notifications; the app buffers until `\n` (up to 4 KB). A notification holding one complete object with no newline is also accepted.
 - **App → board:** a command may arrive split over several writes. Append bytes to a buffer and handle a command each time you see `\n`.
@@ -46,6 +47,7 @@ Every key is optional: send a **patch** holding only what changed. Unknown keys 
 |---|---|---|
 | `name` | string | Board name shown in the device sheet |
 | `fw` | string | Firmware version |
+| `on` | bool | Amplifier enabled. In standby the board still accepts sync and physically armed updates. |
 | `vol` | int 0–100 | Master volume, % (TAS5825M digital volume) |
 | `in` | `"bt"` \| `"wifi"` \| `"line"` \| `"usb"` | Active input (Bluetooth, Wi-Fi, PCM1862 line-in, USB-C audio) |
 | `avail` | array of the input values above | Inputs usable right now. Missing ones are greyed out as "Not connected" (for example `line` with no jack inserted). |
@@ -198,3 +200,20 @@ Example lines, board to app:
 {"ctl":[{"id":"bass","value":45}]}
 {"ctldel":["tone"]}
 ```
+
+## 10. Firmware update
+
+Connect to the board in Z_UI, then hold SW3 and SW4 together for 3 seconds. Amber LEDs indicate a 60-second window to begin one transfer on that connection. Choose a trusted ESP-IDF application binary in the device sheet. Keep the app open until the board accepts the image. The first installation requires a wired flash including the bootloader and partition table.
+
+Use one ATT write request per frame. Wait for the write response before sending the next frame. The board replies after processing the frame. All integers below are unsigned 32-bit little-endian. The opcode is one byte. There is no newline.
+
+| Opcode | Remaining bytes | Action |
+|---|---|---|
+| 0x01 | Image length, then raw 32-byte SHA-256 of the entire file | Enter standby and open the inactive slot |
+| 0x02 | Offset, then 1 to min(507, MTU − 8) image bytes | Append at the exact next offset, starting at zero |
+| 0x03 | None | Verify length, hash, ESP image and project name, then select the new boot partition |
+| 0x04 | None | Abort an incomplete transfer |
+
+Minimum ATT MTU is 40. The app uses a single connection and suspends normal commands during transfer. Any unsuccessful write ends the attempt. A disconnect, 30 seconds without a frame, or an invalid sequence abandons the incomplete slot. Reconnect and re-arm to retry from byte zero. After a successful final response, the board restarts after about 1.5 seconds. Check `fw` after reconnecting. Acceptance of the image precedes the new firmware's boot checks.
+
+The digest detects corruption. It does not authenticate the publisher. The prototype permits custom firmware and relies on physical arming and a trusted phone and file. Treat the BLE control service as local and unauthenticated.

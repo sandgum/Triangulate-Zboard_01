@@ -7,9 +7,11 @@
 
 import SwiftUI
 import RealityKit
+import UniformTypeIdentifiers
 
 struct DeviceSheet: View {
     @Environment(BoardStore.self) private var store
+    @State private var choosingFirmware = false
 
     var body: some View {
         VStack(spacing: 18) {
@@ -28,6 +30,24 @@ struct DeviceSheet: View {
                     .contentTransition(.interpolate)
             }
             .animation(.smooth, value: subtitle)
+
+            if !store.updateNote.isEmpty {
+                Text(store.updateNote)
+                    .font(ZFont.mono(11))
+                    .foregroundStyle(Z.ink)
+                    .multilineTextAlignment(.center)
+            }
+            if store.status == .connected && !store.updating {
+                VStack(spacing: 6) {
+                    Button("Update firmware") { choosingFirmware = true }
+                        .font(ZFont.inter(15, .medium))
+                        .buttonStyle(.glass)
+                    Text("Hold both buttons for 3 seconds, then choose a trusted zboard_01.bin. Keep the app open.")
+                        .font(ZFont.mono(11))
+                        .foregroundStyle(Z.muted)
+                        .multilineTextAlignment(.center)
+                }
+            }
 
             VStack(spacing: 8) {
                 ForEach(store.discovered) { board in
@@ -58,6 +78,7 @@ struct DeviceSheet: View {
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.75), value: store.discovered)
+            .disabled(store.updating)
 
             // The buttons sit at the sheet's foot, as far in from its bottom as from its sides,
             // with corners concentric with the sheet's own.
@@ -93,6 +114,9 @@ struct DeviceSheet: View {
         }
         .padding(24)
         .presentationDetents([.medium, .large])
+        .fileImporter(isPresented: $choosingFirmware, allowedContentTypes: [.data]) { result in
+            if case .success(let url) = result { store.installFirmware(url) }
+        }
         .presentationDragIndicator(.visible)
     }
 

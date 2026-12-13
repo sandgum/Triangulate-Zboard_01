@@ -6,6 +6,7 @@
 //
 
 import CoreBluetooth
+import CryptoKit
 import Foundation
 
 struct DiscoveredBoard: Identifiable, Equatable {
@@ -20,6 +21,7 @@ enum ZboardGATT {
     static let state = CBUUID(string: "5A0B0002-7A1D-4C3B-9E21-0B0A2D5E0001")
     /// Write: JSON commands to the board.
     static let command = CBUUID(string: "5A0B0003-7A1D-4C3B-9E21-0B0A2D5E0001")
+    static let update = CBUUID(string: "5A0B0004-7A1D-4C3B-9E21-0B0A2D5E0001")
 }
 
 final class BLEBoardLink: NSObject, BoardLink {
@@ -40,6 +42,78 @@ final class BLEBoardLink: NSObject, BoardLink {
     private var known: [UUID: CBPeripheral] = [:]
     private var peripheral: CBPeripheral?
     private var commandChar: CBCharacteristic?
+    private var updateChar: CBCharacteristic?
+    var onUpdate: ((String, Bool) -> Void)?
+    private var image: Data?
+    private var offset = 0
+    private var finishing = false
+    private var timeout: Task<Void, Never>?
+
+    func update(_ bytes: Data) {
+        guard image == nil else { return }
+        guard let p = peripheral, p.state == .connected, updateChar != nil,
+              p.maximumWriteValueLength(for: .withResponse) >= 37 else {
+            endUpdate("Firmware update unavailable on this connection.")
+            return
+        }
+        image = bytes
+        offset = 0
+        finishing = false
+        var begin = Data([1])
+        withUnsafeBytes(of: UInt32(bytes.count).littleEndian) { begin.append(contentsOf: $0) }
+        begin.append(contentsOf: SHA256.hash(data: bytes))
+        frame(begin)
+    }
+
+    private func frame(_ data: Data) {
+        guard let p = peripheral, let c = updateChar else {
+            endUpdate("Disconnected")
+            return
+        }
+        timeout?.cancel()
+        timeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(35))
+            guard !Task.isCancelled, let self, let p = self.peripheral else { return }
+            self.endUpdate("Transfer timed out. Reconnect to retry.")
+            self.central?.cancelPeripheralConnection(p)
+        }
+        p.writeValue(data, for: c, type: .withResponse)
+    }
+
+    fileprivate func acknowledged(_ p: CBPeripheral, _ c: CBCharacteristic, ok: Bool) {
+        guard p === peripheral, c === updateChar, let bytes = image else { return }
+        if !ok {
+            endUpdate("Update rejected. Check the file and hold both buttons again.")
+        } else if finishing {
+            endUpdate("Image accepted. Reconnect after restart.")
+        } else if offset == bytes.count {
+            finishing = true
+            onUpdate?("Verifying firmware…", true)
+            frame(Data([3]))
+        } else {
+            // Avoid ATT prepared writes, even when CoreBluetooth offers a 512-byte long write.
+            let capacity = min(512, p.maximumWriteValueLength(for: .withoutResponse))
+            let end = min(offset + capacity - 5, bytes.count)
+            var packet = Data([2])
+            withUnsafeBytes(of: UInt32(offset).littleEndian) { packet.append(contentsOf: $0) }
+            packet.append(bytes[offset..<end])
+            onUpdate?("Updating · \(offset * 100 / bytes.count)%", true)
+            offset = end
+            frame(packet)
+        }
+    }
+
+    private func endUpdate(_ message: String) {
+        timeout?.cancel()
+        image = nil
+        onUpdate?(message, false)
+    }
+
+    private func clearCharacteristics() {
+        if image != nil { endUpdate("Update interrupted. Reconnect to retry.") }
+        updateChar = nil
+        commandChar = nil
+    }
     private var wantsScan = false
     private var wantsConnect: UUID?
     private var buffer = Data()
@@ -79,6 +153,7 @@ final class BLEBoardLink: NSObject, BoardLink {
         }
         wantsConnect = nil
         known[id] = p
+        clearCharacteristics()
         peripheral = p
         p.delegate = self
         stopScan()
@@ -89,12 +164,13 @@ final class BLEBoardLink: NSObject, BoardLink {
         wantsConnect = nil
         if let p = peripheral { central?.cancelPeripheralConnection(p) }
         peripheral = nil
-        commandChar = nil
+        clearCharacteristics()
     }
 
     func stop() { disconnect() }
 
     func send(_ command: BoardCommand) {
+        guard image == nil else { return }
         guard let p = peripheral, p.state == .connected, let c = commandChar else { return }
         var data = command.data
         data.append(0x0A)
@@ -135,12 +211,15 @@ final class BLEBoardLink: NSObject, BoardLink {
     }
 
     fileprivate func found(characteristics: [CBCharacteristic], on p: CBPeripheral) {
+        guard p === peripheral else { return }
         for c in characteristics {
             if c.uuid == ZboardGATT.state {
                 p.setNotifyValue(true, for: c)
                 p.readValue(for: c)
             } else if c.uuid == ZboardGATT.command {
                 commandChar = c
+            } else if c.uuid == ZboardGATT.update {
+                updateChar = c
             }
         }
         if commandChar != nil {
@@ -171,7 +250,7 @@ final class BLEBoardLink: NSObject, BoardLink {
 
     fileprivate func lost(_ p: CBPeripheral) {
         guard p.identifier == peripheral?.identifier else { return }
-        commandChar = nil
+        clearCharacteristics()
         onEvent?(.disconnected)
     }
 }
@@ -206,7 +285,7 @@ extension BLEBoardLink: CBPeripheralDelegate {
     nonisolated func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         MainActor.assumeIsolated {
             guard let service = peripheral.services?.first(where: { $0.uuid == ZboardGATT.service }) else { return }
-            peripheral.discoverCharacteristics([ZboardGATT.state, ZboardGATT.command], for: service)
+            peripheral.discoverCharacteristics([ZboardGATT.state, ZboardGATT.command, ZboardGATT.update], for: service)
         }
     }
 
@@ -214,6 +293,11 @@ extension BLEBoardLink: CBPeripheralDelegate {
         MainActor.assumeIsolated {
             self.found(characteristics: service.characteristics ?? [], on: peripheral)
         }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        let ok = error == nil
+        MainActor.assumeIsolated { self.acknowledged(peripheral, characteristic, ok: ok) }
     }
 
     nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {

@@ -29,6 +29,31 @@ final class BoardStore {
     let phone = PhoneMusic()
 
     @ObservationIgnored private let ble = BLEBoardLink()
+    private(set) var updating = false
+    private(set) var updateNote = ""
+
+    func installFirmware(_ url: URL) {
+        guard !isDemo, !updating else { return }
+        let id = connectedID
+        updating = true
+        updateNote = "Reading firmware…"
+        Task {
+            let bytes = await Task.detached { () -> Data? in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+                defer { try? file.close() }
+                return try? file.read(upToCount: 0x7f0001)
+            }.value
+            guard !isDemo, connectedID == id, let bytes, (256...0x7f0000).contains(bytes.count),
+                  bytes.first == 0xe9 else {
+                updateNote = "Check the connection and select zboard_01.bin."
+                updating = false
+                return
+            }
+            ble.update(bytes)
+        }
+    }
     @ObservationIgnored private var demo: DemoBoardLink?
     @ObservationIgnored private var throttles: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastLocalEdit: [String: Date] = [:]
@@ -41,6 +66,10 @@ final class BoardStore {
 
     init(startInDemo: Bool = true) {
         ble.onPatch = { [weak self] patch in self?.receive(patch) }
+        ble.onUpdate = { [weak self] message, active in
+            self?.updateNote = message
+            self?.updating = active
+        }
         ble.onDiscover = { [weak self] board in self?.found(board) }
         ble.onEvent = { [weak self] event in self?.handle(event) }
         if startInDemo { startDemo() }

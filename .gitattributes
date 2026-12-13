@@ -1,0 +1,6 @@
+# This folder is used from both Windows and macOS. Keep the same line endings
+# on each, or every text file shows as changed on the other one.
+* text=auto eol=lf
+
+# Windows batch files need Windows line endings.
+*.bat text eol=crlf
