@@ -23,6 +23,9 @@ void separator_init(separator_t *s, int rate)
 {
     memset(s, 0, sizeof *s);
     s->rate = rate;
+#ifdef STEM_STEADY
+    s->stable = 1;
+#endif
     for (int i = 0; i < HOP; ++i) {
         float angle = PI * i / HOP;
         s->twiddle[i] = (complex_pair_t){cosf(angle), -sinf(angle)};

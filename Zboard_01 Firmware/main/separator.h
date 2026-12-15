@@ -42,6 +42,11 @@ typedef struct {
 #ifdef STEM_KARAOKE
     unsigned frame;
     int strong;
+#ifdef STEM_STEADY
+    int stable;
+    float restore_energy[4][HOP],restore_history[4][HOP];
+    float restore_mid[HOP],restore_side[HOP];
+#endif
     float anchor[ALIGN_ROWS][HOP+1];
     float overlap[HOP][2], backing[HOP][2];
     int16_t dry[MUSIC_DELAY][2];

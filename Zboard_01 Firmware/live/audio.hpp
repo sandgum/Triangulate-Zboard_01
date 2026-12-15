@@ -88,7 +88,7 @@ struct Model{
     }
 };
 struct Status{
-    std::atomic<bool> karaoke{},strong{},stop{},ready{};
+    std::atomic<bool> karaoke{},strong{},stable{true},stop{},ready{};
     std::atomic<int> level{},volume{80},rate{},drops{},peakUs{},signalMs{};
     std::atomic<HRESULT> error{S_OK};
 };
@@ -140,6 +140,7 @@ struct Audio{
     void push(Pair x){
         if(head-tail>=capacity) { tail+=rate/100; ++s.drops; }
         model->sep.strong=s.strong.load();
+        model->sep.stable=s.stable.load();
         fifo[head++%capacity]=model->process(x,s.karaoke);
     }
     void pump(){

@@ -1,5 +1,7 @@
 # Stereo karaoke experiment
 
+The newer [Steady player and INT8 trial](stable/README.md) add measurements of instrumental dips during singing. The three-mode player below is the earlier comparison release.
+
 Start ZboardLive.exe, select the physical playback device, then click **Start listening**. Use **Original** to compare. **Balanced** is the default karaoke setting. **Strong** removes more vocals and may cut instruments too. Click **Stop and restore** to return to direct Windows playback. The model delay is 469 ms at 48 kHz or 511 ms at 44.1 kHz plus device and stream buffers. See the [player notes](../../live/README.md) for routing details.
 
 ## What the subtraction measures

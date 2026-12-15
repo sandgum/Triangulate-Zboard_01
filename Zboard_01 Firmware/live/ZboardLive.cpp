@@ -5,7 +5,7 @@
 using namespace Gdiplus;
 constexpr int W=520,H=464;
 constexpr DWORD bg=0xff10151e,card=0xff202938,mint=0xff65ebc2,ink=0xffedf4ff,dim=0xffa4b5cc;
-HWND window,outputs,slider,dry,wet,strong,action;
+HWND window,outputs,slider,dry,wet,strong,steady,action;
 HFONT font;
 float scale=1;
 int px(float v){return int(v*scale+.5f);}
@@ -47,7 +47,7 @@ void refresh(){
 void update(){
     EnableWindow(outputs,!running());
     EnableWindow(GetDlgItem(window,5),!running());
-    for(auto b:{dry,wet,strong,action,window}) InvalidateRect(b,nullptr,FALSE);
+    for(auto b:{dry,wet,strong,steady,action,window}) InvalidateRect(b,nullptr,FALSE);
     SetWindowTextW(action,running()?L"Stop and restore":L"Start listening");
 }
 void finish(wstring msg){
@@ -98,7 +98,7 @@ void paint(HWND h){
         label(g,L"ZBOARD    /    LIVE",68,24,15,mint,true);
         label(g,L"STEREO KARAOKE",340,26,12,dim,true);
         label(g,L"Vocal removal",27,59,31,ink,true);
-        label(g,L"Strong removes more singing and can thin the backing.",29,108,15,dim);
+        label(g,L"Steady protects the backing. Strong cuts more vocals.",29,108,15,dim);
         label(g,L"PLAY THROUGH",29,215,12,dim,true);
         label(g,L"Output level",29,295,15,ink,true);
         label(g,std::to_wstring(state.volume)+L"%",446,295,15,mint,true);
@@ -113,10 +113,10 @@ void drawButton(DRAWITEMSTRUCT* d){
     Graphics g(d->hDC); g.ScaleTransform(scale,scale); g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
     int id=d->CtlID;
-    bool selected=id==1?!state.karaoke:id==2?state.karaoke&&!state.strong:id==7?state.karaoke&&state.strong:id==3&&!running();
-    int w=id==3?460:id==5?90:146;
+    bool selected=id==1?!state.karaoke:id==8?state.karaoke&&state.stable:id==2?state.karaoke&&!state.strong&&!state.stable:id==7?state.karaoke&&state.strong:id==3&&!running();
+    int w=id==3?460:id==5?90:109;
     int h=id==3?46:id==5?32:54;
-    auto text=id==1?L"Original":id==7?L"Strong":id==2?L"Balanced":id==3?(running()?L"Stop and restore":L"Start listening"):L"Refresh";
+    auto text=id==1?L"Original":id==8?L"Steady":id==7?L"Strong":id==2?L"Balanced":id==3?(running()?L"Stop and restore":L"Start listening"):L"Refresh";
     g.Clear(Color(bg));
     box(g,(d->itemState&ODS_SELECTED)?0xff71aac6:selected?mint:card,0,0,w,h,10);
     label(g,text,0,id==5?6:id==3?11:14,id==5?14.f:17.f,selected?bg:ink,true,w);
@@ -131,9 +131,10 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             auto a=CreateWindowW(cls,text,WS_CHILD|WS_VISIBLE|WS_TABSTOP|flags,px(x),px(y),px(w),px(height),h,(HMENU)(INT_PTR)id,nullptr,nullptr);
             SendMessageW(a,WM_SETFONT,(WPARAM)font,TRUE);return a;
         };
-        dry=child(L"BUTTON",L"Original",BS_OWNERDRAW,1,30,145,146,54);
-        wet=child(L"BUTTON",L"Balanced",BS_OWNERDRAW,2,187,145,146,54);
-        strong=child(L"BUTTON",L"Strong",BS_OWNERDRAW,7,344,145,146,54);
+        dry=child(L"BUTTON",L"Original",BS_OWNERDRAW,1,30,145,109,54);
+        steady=child(L"BUTTON",L"Steady",BS_OWNERDRAW,8,147,145,109,54);
+        wet=child(L"BUTTON",L"Balanced",BS_OWNERDRAW,2,264,145,109,54);
+        strong=child(L"BUTTON",L"Strong",BS_OWNERDRAW,7,381,145,109,54);
         outputs=child(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,4,30,243,360,216);
         SendMessageW(outputs,CB_SETITEMHEIGHT,-1,px(26));
         child(L"BUTTON",L"Refresh",BS_OWNERDRAW,5,400,242,90,32);
@@ -153,8 +154,8 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         state.volume=int(SendMessageW(slider,TBM_GETPOS,0,0));
         InvalidateRect(h,nullptr,FALSE);return 0;
     case WM_COMMAND:
-        if(LOWORD(wp)==1||LOWORD(wp)==2||LOWORD(wp)==7){
-            if(LOWORD(wp)!=1)state.strong=LOWORD(wp)==7;
+        if(LOWORD(wp)==1||LOWORD(wp)==2||LOWORD(wp)==7||LOWORD(wp)==8){
+            if(LOWORD(wp)!=1){state.strong=LOWORD(wp)==7;state.stable=LOWORD(wp)==8;}
             state.karaoke=LOWORD(wp)!=1; update();
         }
         if(LOWORD(wp)==3){if(running())finish(L"Stopped. Previous Windows output restored.");else begin();}
@@ -186,7 +187,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=LoadIcon(nullptr,IDI_APPLICATION);RegisterClassW(&wc);
     DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
     RECT rect={0,0,px(W),px(H)};AdjustWindowRect(&rect,style,FALSE);
-    auto h=CreateWindowW(wc.lpszClassName,L"Zboard Live – Stereo Karaoke",style,CW_USEDEFAULT,CW_USEDEFAULT,
+    auto h=CreateWindowW(wc.lpszClassName,L"Zboard Live – Steady Karaoke",style,CW_USEDEFAULT,CW_USEDEFAULT,
         rect.right-rect.left,rect.bottom-rect.top,nullptr,nullptr,instance,nullptr);
     if(!h) return 1;
     ShowWindow(h,SW_SHOW);

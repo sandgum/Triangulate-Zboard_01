@@ -1,0 +1,254 @@
+songs 1443 groups 61 resume 0 CUDA NVIDIA GeForce RTX 4070
+warmup [0.12776798009872437, 0.09475686401128769, 0.09369207918643951, 0.042076170444488525, 0.06100044772028923, 0.24647004902362823]
+warmup [0.17154496908187866, 0.12195587158203125, 0.15980231761932373, 0.03219170495867729, 0.08733007311820984, 0.2448922097682953]
+warmup [0.1696339100599289, 0.12769715487957, 0.13788026571273804, 0.05510089918971062, 0.05364006385207176, 0.2761414349079132]
+warmup [0.1486901193857193, 0.1144607663154602, 0.09542470425367355, 0.04543141648173332, 0.06425011157989502, 0.28640204668045044]
+1 1 steps 75 tiles 660 loss wave leak music highs grad [0.10385 0.07255 0.0737  0.03991 0.07612 0.22416] s 8.7
+1 2 steps 149 tiles 652 loss wave leak music highs grad [0.10433 0.07431 0.09198 0.04048 0.0459  0.16561] s 14.0
+1 3 steps 222 tiles 646 loss wave leak music highs grad [0.10602 0.07807 0.08942 0.04314 0.03486 0.14498] s 19.0
+1 4 steps 295 tiles 642 loss wave leak music highs grad [0.10686 0.07962 0.0899  0.04226 0.03051 0.18201] s 23.9
+1 5 steps 368 tiles 646 loss wave leak music highs grad [0.11185 0.08358 0.09554 0.0432  0.02935 0.16333] s 29.0
+1 6 steps 442 tiles 656 loss wave leak music highs grad [0.09787 0.07309 0.089   0.03702 0.01988 0.17555] s 34.4
+1 7 steps 515 tiles 644 loss wave leak music highs grad [0.08921 0.0657  0.08546 0.03188 0.01953 0.16896] s 39.3
+1 8 steps 589 tiles 654 loss wave leak music highs grad [0.11708 0.08765 0.11064 0.04408 0.0175  0.16025] s 44.4
+1 9 steps 663 tiles 656 loss wave leak music highs grad [0.11178 0.08525 0.09529 0.04525 0.01788 0.16895] s 49.6
+1 10 steps 737 tiles 650 loss wave leak music highs grad [0.10957 0.08327 0.09693 0.0416  0.01666 0.17565] s 54.8
+1 11 steps 810 tiles 648 loss wave leak music highs grad [0.12327 0.09535 0.09948 0.05554 0.01498 0.20055] s 59.8
+1 12 steps 884 tiles 652 loss wave leak music highs grad [0.1011  0.07591 0.09426 0.04067 0.01373 0.15819] s 65.0
+1 13 steps 958 tiles 652 loss wave leak music highs grad [0.10587 0.08032 0.09521 0.04115 0.01446 0.17552] s 70.0
+1 14 steps 1031 tiles 648 loss wave leak music highs grad [0.09306 0.07027 0.07923 0.03927 0.01829 0.12436] s 74.2
+1 15 steps 1103 tiles 636 loss wave leak music highs grad [0.10233 0.07664 0.09774 0.03895 0.01365 0.1992 ] s 78.3
+1 16 steps 1176 tiles 644 loss wave leak music highs grad [0.11433 0.08632 0.10113 0.04766 0.01827 0.15179] s 82.5
+1 17 steps 1249 tiles 648 loss wave leak music highs grad [0.10983 0.08363 0.09446 0.04388 0.01768 0.1557 ] s 86.8
+1 18 steps 1322 tiles 646 loss wave leak music highs grad [0.11889 0.08909 0.1121  0.04516 0.01733 0.18138] s 91.0
+1 19 steps 1394 tiles 640 loss wave leak music highs grad [0.10903 0.08303 0.09425 0.04589 0.01552 0.15218] s 95.2
+1 20 steps 1467 tiles 644 loss wave leak music highs grad [0.10876 0.08306 0.08914 0.04838 0.01843 0.16615] s 99.4
+1 21 steps 1540 tiles 648 loss wave leak music highs grad [0.09279 0.06762 0.09784 0.03197 0.01458 0.12328] s 103.7
+1 22 steps 1614 tiles 652 loss wave leak music highs grad [0.10806 0.08165 0.09511 0.04366 0.0183  0.1702 ] s 108.1
+1 23 steps 1687 tiles 648 loss wave leak music highs grad [0.10249 0.07731 0.09254 0.04253 0.01469 0.14426] s 112.3
+1 24 steps 1761 tiles 652 loss wave leak music highs grad [0.10618 0.07975 0.09805 0.04436 0.01447 0.13207] s 116.8
+1 25 steps 1835 tiles 652 loss wave leak music highs grad [0.11814 0.09123 0.09626 0.05336 0.01404 0.2162 ] s 121.3
+1 26 steps 1910 tiles 660 loss wave leak music highs grad [0.10686 0.0807  0.09711 0.04202 0.01539 0.15026] s 126.0
+1 27 steps 1983 tiles 646 loss wave leak music highs grad [0.09629 0.07246 0.08835 0.03858 0.01395 0.13899] s 130.3
+1 28 steps 2055 tiles 640 loss wave leak music highs grad [0.09362 0.06949 0.09469 0.03318 0.01137 0.16426] s 134.3
+1 29 steps 2129 tiles 652 loss wave leak music highs grad [0.11386 0.08575 0.10613 0.04486 0.01457 0.17738] s 138.6
+1 30 steps 2202 tiles 648 loss wave leak music highs grad [0.11221 0.08631 0.08999 0.05042 0.01729 0.23596] s 143.0
+1 31 steps 2276 tiles 652 loss wave leak music highs grad [0.11687 0.08815 0.10911 0.04506 0.01451 0.16264] s 147.6
+1 32 steps 2351 tiles 662 loss wave leak music highs grad [0.1044  0.07838 0.09642 0.03983 0.01669 0.17139] s 151.9
+1 33 steps 2424 tiles 644 loss wave leak music highs grad [0.10366 0.07752 0.09742 0.03975 0.01624 0.15479] s 156.1
+1 34 steps 2497 tiles 642 loss wave leak music highs grad [0.10246 0.07666 0.09492 0.0401  0.01696 0.15932] s 160.4
+1 35 steps 2572 tiles 666 loss wave leak music highs grad [0.10605 0.08059 0.08779 0.05105 0.01694 0.16128] s 165.0
+1 36 steps 2645 tiles 646 loss wave leak music highs grad [0.10411 0.07713 0.10428 0.03613 0.01523 0.17729] s 169.4
+1 37 steps 2717 tiles 640 loss wave leak music highs grad [0.11396 0.08644 0.10159 0.04516 0.01624 0.19358] s 173.7
+1 38 steps 2790 tiles 648 loss wave leak music highs grad [0.11776 0.08926 0.10297 0.05185 0.01647 0.13943] s 178.0
+1 39 steps 2864 tiles 652 loss wave leak music highs grad [0.1045  0.07941 0.09152 0.0413  0.0161  0.18136] s 182.6
+1 40 steps 2937 tiles 644 loss wave leak music highs grad [0.09068 0.06737 0.08799 0.03278 0.01471 0.1431 ] s 186.9
+1 41 steps 3007 tiles 618 loss wave leak music highs grad [0.10149 0.07653 0.09341 0.03648 0.01593 0.14147] s 191.0
+1 42 steps 3078 tiles 624 loss wave leak music highs grad [0.07561 0.05625 0.07081 0.02919 0.01379 0.12226] s 195.0
+1 43 steps 3151 tiles 642 loss wave leak music highs grad [0.11104 0.08501 0.09231 0.04813 0.01674 0.15228] s 199.7
+1 44 steps 3221 tiles 614 loss wave leak music highs grad [0.10791 0.08092 0.10141 0.04739 0.01189 0.17958] s 203.7
+1 45 steps 3291 tiles 620 loss wave leak music highs grad [0.08803 0.06613 0.08391 0.03343 0.01078 0.16283] s 207.8
+1 46 steps 3362 tiles 626 loss wave leak music highs grad [0.09556 0.07245 0.08716 0.03696 0.01201 0.17107] s 212.1
+1 47 steps 3432 tiles 616 loss wave leak music highs grad [0.09875 0.07356 0.09502 0.0372  0.01494 0.13866] s 216.2
+1 48 steps 3502 tiles 620 loss wave leak music highs grad [0.08904 0.06797 0.07499 0.03816 0.01366 0.15005] s 220.2
+1 49 steps 3572 tiles 620 loss wave leak music highs grad [0.10526 0.08062 0.08716 0.04615 0.01571 0.14901] s 224.3
+1 50 steps 3643 tiles 626 loss wave leak music highs grad [0.1005  0.07499 0.09404 0.03931 0.01676 0.13486] s 228.5
+1 51 steps 3713 tiles 618 loss wave leak music highs grad [0.10343 0.07922 0.08503 0.04412 0.0169  0.13833] s 232.6
+1 52 steps 3783 tiles 616 loss wave leak music highs grad [0.10298 0.07838 0.0874  0.04364 0.01669 0.15713] s 236.6
+1 53 steps 3854 tiles 624 loss wave leak music highs grad [0.0968  0.07264 0.08923 0.03723 0.01572 0.12747] s 240.9
+1 54 steps 3924 tiles 620 loss wave leak music highs grad [0.10746 0.08446 0.07896 0.05042 0.01315 0.17486] s 244.9
+1 55 steps 3995 tiles 628 loss wave leak music highs grad [0.10439 0.0797  0.08844 0.04922 0.01264 0.19393] s 249.1
+1 56 steps 4065 tiles 616 loss wave leak music highs grad [0.11873 0.09229 0.09506 0.0533  0.0127  0.21871] s 253.1
+1 57 steps 4135 tiles 618 loss wave leak music highs grad [0.11262 0.08498 0.10231 0.04596 0.01564 0.14476] s 257.1
+1 58 steps 4207 tiles 632 loss wave leak music highs grad [0.09935 0.07553 0.08662 0.04242 0.01365 0.15079] s 261.4
+1 59 steps 4277 tiles 616 loss wave leak music highs grad [0.10581 0.08101 0.09464 0.04077 0.01088 0.15483] s 265.4
+1 60 steps 4347 tiles 616 loss wave leak music highs grad [0.1189  0.09022 0.11159 0.04186 0.01318 0.181  ] s 269.7
+1 61 steps 4419 tiles 640 loss wave leak music highs grad [0.09168 0.07032 0.07744 0.03818 0.01245 0.13588] s 274.2
+refit1 bytes 4385152 macs_per_hop 9191424 macs_48k 430848000
+2 1 steps 4494 tiles 666 loss wave leak music highs grad [0.09639 0.07245 0.08854 0.03929 0.01394 0.14859] s 278.7
+2 2 steps 4569 tiles 664 loss wave leak music highs grad [0.0978  0.07459 0.08513 0.04214 0.01195 0.17016] s 282.8
+2 3 steps 4642 tiles 646 loss wave leak music highs grad [0.10017 0.07622 0.08974 0.04182 0.01105 0.1875 ] s 286.9
+2 4 steps 4715 tiles 646 loss wave leak music highs grad [0.0936  0.07057 0.08412 0.04026 0.01319 0.12875] s 290.9
+2 5 steps 4788 tiles 644 loss wave leak music highs grad [0.1083  0.08125 0.10217 0.04095 0.01525 0.14999] s 295.0
+2 6 steps 4863 tiles 664 loss wave leak music highs grad [0.10942 0.08404 0.09142 0.04623 0.01499 0.19711] s 299.5
+2 7 steps 4937 tiles 652 loss wave leak music highs grad [0.09233 0.06989 0.08459 0.03267 0.0137  0.15614] s 303.8
+2 8 steps 5011 tiles 656 loss wave leak music highs grad [0.09236 0.07122 0.07723 0.03992 0.01032 0.1464 ] s 308.0
+2 9 steps 5085 tiles 654 loss wave leak music highs grad [0.09992 0.07466 0.09459 0.03735 0.01575 0.1286 ] s 312.2
+2 10 steps 5158 tiles 648 loss wave leak music highs grad [0.11786 0.08997 0.09768 0.05222 0.019   0.19415] s 316.4
+2 11 steps 5231 tiles 646 loss wave leak music highs grad [0.09707 0.07356 0.08566 0.04057 0.01403 0.14304] s 320.6
+2 12 steps 5305 tiles 652 loss wave leak music highs grad [0.11046 0.0841  0.0985  0.04637 0.01225 0.18679] s 325.0
+2 13 steps 5379 tiles 650 loss wave leak music highs grad [0.09593 0.07272 0.08116 0.03986 0.01818 0.14754] s 329.4
+2 14 steps 5454 tiles 664 loss wave leak music highs grad [0.09192 0.06884 0.08619 0.03453 0.01449 0.1742 ] s 334.7
+2 15 steps 5526 tiles 634 loss wave leak music highs grad [0.09055 0.06711 0.09197 0.03172 0.01137 0.1729 ] s 339.2
+2 16 steps 5600 tiles 650 loss wave leak music highs grad [0.10342 0.07925 0.08894 0.04296 0.0126  0.18545] s 344.3
+2 17 steps 5674 tiles 654 loss wave leak music highs grad [0.11023 0.08698 0.07644 0.05513 0.01482 0.21974] s 349.2
+2 18 steps 5747 tiles 642 loss wave leak music highs grad [0.10171 0.0793  0.07868 0.04664 0.0122  0.20625] s 353.2
+2 19 steps 5823 tiles 672 loss wave leak music highs grad [0.09569 0.07221 0.08814 0.03739 0.01277 0.14056] s 357.7
+2 20 steps 5897 tiles 652 loss wave leak music highs grad [0.11461 0.08735 0.10238 0.04498 0.01383 0.18961] s 361.9
+2 21 steps 5972 tiles 658 loss wave leak music highs grad [0.10231 0.07741 0.09236 0.03964 0.01494 0.16311] s 366.0
+2 22 steps 6046 tiles 654 loss wave leak music highs grad [0.09271 0.06927 0.08335 0.0397  0.01698 0.11691] s 370.2
+2 23 steps 6119 tiles 644 loss wave leak music highs grad [0.11137 0.08558 0.09489 0.04993 0.01103 0.18901] s 374.2
+2 24 steps 6193 tiles 652 loss wave leak music highs grad [0.09956 0.0757  0.08986 0.03756 0.01294 0.17871] s 378.3
+2 25 steps 6268 tiles 662 loss wave leak music highs grad [0.11053 0.08442 0.09439 0.04728 0.01516 0.19968] s 382.4
+2 26 steps 6341 tiles 644 loss wave leak music highs grad [0.09301 0.06884 0.09442 0.03123 0.01311 0.16149] s 386.6
+2 27 steps 6415 tiles 656 loss wave leak music highs grad [0.10072 0.0758  0.09738 0.03837 0.00976 0.15601] s 390.9
+2 28 steps 6488 tiles 646 loss wave leak music highs grad [0.10732 0.08233 0.08892 0.05133 0.01255 0.1969 ] s 395.0
+2 29 steps 6561 tiles 646 loss wave leak music highs grad [0.10627 0.08023 0.09633 0.04299 0.01504 0.14878] s 399.1
+2 30 steps 6635 tiles 652 loss wave leak music highs grad [0.10128 0.07781 0.08534 0.04425 0.012   0.14133] s 403.2
+2 31 steps 6709 tiles 652 loss wave leak music highs grad [0.10941 0.08344 0.09652 0.04597 0.01256 0.16834] s 407.4
+2 32 steps 6782 tiles 644 loss wave leak music highs grad [0.09691 0.07275 0.08945 0.03936 0.01414 0.17307] s 411.4
+2 33 steps 6855 tiles 648 loss wave leak music highs grad [0.10212 0.07683 0.09488 0.04082 0.01355 0.17558] s 415.4
+2 34 steps 6930 tiles 660 loss wave leak music highs grad [0.1035  0.07825 0.09417 0.04033 0.01439 0.17169] s 419.9
+2 35 steps 7003 tiles 646 loss wave leak music highs grad [0.11509 0.08819 0.09718 0.05013 0.01485 0.23839] s 423.9
+2 36 steps 7076 tiles 642 loss wave leak music highs grad [0.10973 0.08436 0.08973 0.04989 0.01473 0.16579] s 428.0
+2 37 steps 7149 tiles 642 loss wave leak music highs grad [0.09777 0.07439 0.08189 0.04342 0.01612 0.17885] s 431.9
+2 38 steps 7224 tiles 664 loss wave leak music highs grad [0.09508 0.07134 0.08459 0.04217 0.01576 0.14993] s 436.3
+2 39 steps 7298 tiles 650 loss wave leak music highs grad [0.10533 0.07947 0.09874 0.04209 0.0115  0.17853] s 440.3
+2 40 steps 7372 tiles 652 loss wave leak music highs grad [0.10357 0.0793  0.09139 0.04228 0.01068 0.17346] s 444.5
+2 41 steps 7442 tiles 620 loss wave leak music highs grad [0.11018 0.08555 0.08872 0.04948 0.01178 0.18003] s 448.4
+2 42 steps 7512 tiles 622 loss wave leak music highs grad [0.11424 0.08702 0.09923 0.04595 0.01682 0.19358] s 452.4
+2 43 steps 7583 tiles 628 loss wave leak music highs grad [0.08967 0.06662 0.08668 0.03275 0.01476 0.16624] s 456.2
+2 44 steps 7653 tiles 616 loss wave leak music highs grad [0.11861 0.09118 0.10041 0.04888 0.01491 0.23739] s 459.9
+2 45 steps 7724 tiles 624 loss wave leak music highs grad [0.09797 0.07381 0.08801 0.04079 0.01503 0.17754] s 464.0
+2 46 steps 7795 tiles 626 loss wave leak music highs grad [0.08993 0.06779 0.08105 0.03393 0.0154  0.13387] s 468.0
+2 47 steps 7866 tiles 630 loss wave leak music highs grad [0.11601 0.08904 0.09326 0.05327 0.01814 0.14957] s 472.0
+2 48 steps 7936 tiles 622 loss wave leak music highs grad [0.10547 0.07886 0.10281 0.03707 0.01419 0.21392] s 476.0
+2 49 steps 8006 tiles 620 loss wave leak music highs grad [0.09031 0.06677 0.08959 0.03317 0.01399 0.16316] s 479.9
+2 50 steps 8077 tiles 624 loss wave leak music highs grad [0.0896  0.06734 0.08523 0.03421 0.01085 0.16179] s 483.9
+2 51 steps 8147 tiles 622 loss wave leak music highs grad [0.10132 0.07643 0.09501 0.03762 0.01292 0.17251] s 487.9
+2 52 steps 8218 tiles 624 loss wave leak music highs grad [0.09274 0.06886 0.09158 0.03271 0.0139  0.16652] s 491.9
+2 53 steps 8289 tiles 624 loss wave leak music highs grad [0.09707 0.07288 0.08915 0.03729 0.01593 0.224  ] s 495.9
+2 54 steps 8359 tiles 620 loss wave leak music highs grad [0.09885 0.075   0.09039 0.03837 0.01173 0.20456] s 499.9
+2 55 steps 8430 tiles 628 loss wave leak music highs grad [0.1076  0.08074 0.1054  0.03723 0.01245 0.17457] s 504.0
+2 56 steps 8500 tiles 616 loss wave leak music highs grad [0.10483 0.07929 0.09289 0.04693 0.01376 0.14215] s 507.9
+2 57 steps 8571 tiles 624 loss wave leak music highs grad [0.10673 0.08128 0.09313 0.04347 0.01498 0.17605] s 511.9
+2 58 steps 8642 tiles 626 loss wave leak music highs grad [0.09003 0.06774 0.07958 0.03748 0.01593 0.13701] s 516.0
+2 59 steps 8714 tiles 636 loss wave leak music highs grad [0.10477 0.07923 0.09533 0.04413 0.01248 0.17365] s 520.0
+2 60 steps 8786 tiles 632 loss wave leak music highs grad [0.08867 0.06706 0.07794 0.03643 0.01439 0.12449] s 524.2
+2 61 steps 8857 tiles 626 loss wave leak music highs grad [0.11206 0.08581 0.09905 0.04276 0.01318 0.22105] s 528.2
+refit2 bytes 4385152 macs_per_hop 9191424 macs_48k 430848000
+3 1 steps 8930 tiles 646 loss wave leak music highs grad [0.1053  0.0805  0.09166 0.0452  0.01176 0.19226] s 532.4
+3 2 steps 9004 tiles 654 loss wave leak music highs grad [0.10713 0.08185 0.09258 0.04794 0.01193 0.1983 ] s 536.5
+3 3 steps 9077 tiles 642 loss wave leak music highs grad [0.09955 0.07555 0.09412 0.03643 0.00928 0.17349] s 540.4
+3 4 steps 9151 tiles 656 loss wave leak music highs grad [0.08402 0.06155 0.08946 0.029   0.0102  0.12445] s 544.5
+3 5 steps 9224 tiles 648 loss wave leak music highs grad [0.09692 0.07309 0.08894 0.04055 0.01203 0.14218] s 548.5
+3 6 steps 9298 tiles 652 loss wave leak music highs grad [0.09735 0.07381 0.08502 0.04325 0.01344 0.17294] s 552.7
+3 7 steps 9370 tiles 640 loss wave leak music highs grad [0.11513 0.0878  0.10383 0.04671 0.01151 0.18084] s 556.6
+3 8 steps 9443 tiles 648 loss wave leak music highs grad [0.09502 0.071   0.09085 0.03757 0.01268 0.16072] s 560.7
+3 9 steps 9516 tiles 644 loss wave leak music highs grad [0.10904 0.0817  0.10253 0.044   0.01474 0.16632] s 564.6
+3 10 steps 9589 tiles 646 loss wave leak music highs grad [0.09246 0.0713  0.0759  0.03867 0.01286 0.15766] s 568.7
+3 11 steps 9662 tiles 646 loss wave leak music highs grad [0.09334 0.07085 0.07778 0.04011 0.01774 0.13423] s 572.8
+3 12 steps 9735 tiles 646 loss wave leak music highs grad [0.09269 0.0687  0.0941  0.03305 0.01133 0.17796] s 576.9
+3 13 steps 9809 tiles 656 loss wave leak music highs grad [0.09199 0.06969 0.08279 0.03699 0.01234 0.17537] s 580.9
+3 14 steps 9882 tiles 646 loss wave leak music highs grad [0.10018 0.078   0.07871 0.04428 0.01223 0.17564] s 585.0
+3 15 steps 9955 tiles 648 loss wave leak music highs grad [0.12002 0.09223 0.10046 0.05266 0.01477 0.21655] s 589.0
+3 16 steps 10028 tiles 648 loss wave leak music highs grad [0.1053  0.07916 0.09575 0.04228 0.01674 0.14537] s 593.0
+3 17 steps 10101 tiles 648 loss wave leak music highs grad [0.10084 0.07701 0.08626 0.0421  0.01436 0.1685 ] s 597.2
+3 18 steps 10174 tiles 646 loss wave leak music highs grad [0.10313 0.07791 0.09385 0.04176 0.01377 0.1726 ] s 601.2
+3 19 steps 10248 tiles 652 loss wave leak music highs grad [0.10235 0.07742 0.08952 0.04301 0.01649 0.16003] s 605.3
+3 20 steps 10320 tiles 640 loss wave leak music highs grad [0.10981 0.08385 0.091   0.05182 0.01566 0.16677] s 609.2
+3 21 steps 10393 tiles 648 loss wave leak music highs grad [0.10666 0.08108 0.09323 0.04294 0.01596 0.18089] s 613.3
+3 22 steps 10468 tiles 658 loss wave leak music highs grad [0.10124 0.07716 0.09095 0.04169 0.01045 0.14975] s 617.4
+3 23 steps 10542 tiles 652 loss wave leak music highs grad [0.11836 0.09095 0.10463 0.04918 0.00948 0.22048] s 621.5
+3 24 steps 10616 tiles 652 loss wave leak music highs grad [0.10404 0.0787  0.09668 0.03871 0.01296 0.19209] s 625.7
+3 25 steps 10689 tiles 642 loss wave leak music highs grad [0.09696 0.0734  0.0863  0.04163 0.0129  0.15434] s 629.7
+3 26 steps 10763 tiles 650 loss wave leak music highs grad [0.10694 0.08178 0.09094 0.04722 0.01361 0.21549] s 633.8
+3 27 steps 10837 tiles 654 loss wave leak music highs grad [0.09331 0.07141 0.07876 0.03842 0.01397 0.22244] s 638.0
+3 28 steps 10910 tiles 644 loss wave leak music highs grad [0.10857 0.08285 0.09537 0.04331 0.01405 0.15904] s 641.9
+3 29 steps 10983 tiles 648 loss wave leak music highs grad [0.09362 0.07164 0.07842 0.04039 0.01371 0.19008] s 645.9
+3 30 steps 11058 tiles 660 loss wave leak music highs grad [0.09895 0.07608 0.0838  0.0416  0.01181 0.21373] s 650.4
+3 31 steps 11132 tiles 652 loss wave leak music highs grad [0.10114 0.07759 0.08859 0.04258 0.00952 0.16894] s 654.6
+3 32 steps 11208 tiles 672 loss wave leak music highs grad [0.08488 0.06479 0.0728  0.03696 0.01111 0.15665] s 658.9
+3 33 steps 11282 tiles 650 loss wave leak music highs grad [0.09352 0.07105 0.08512 0.03553 0.01149 0.16129] s 663.0
+3 34 steps 11355 tiles 646 loss wave leak music highs grad [0.09307 0.0695  0.09045 0.03521 0.01186 0.14529] s 667.2
+3 35 steps 11429 tiles 652 loss wave leak music highs grad [0.10123 0.07633 0.09109 0.04175 0.01522 0.15481] s 671.3
+3 36 steps 11504 tiles 662 loss wave leak music highs grad [0.0982  0.07437 0.09078 0.03864 0.01093 0.16672] s 675.6
+3 37 steps 11576 tiles 640 loss wave leak music highs grad [0.0924  0.06829 0.09017 0.03418 0.01609 0.16584] s 679.5
+3 38 steps 11649 tiles 642 loss wave leak music highs grad [0.11326 0.08681 0.09786 0.04679 0.01334 0.21106] s 683.4
+3 39 steps 11723 tiles 652 loss wave leak music highs grad [0.09926 0.07472 0.09024 0.04042 0.01485 0.15681] s 687.7
+3 40 steps 11797 tiles 650 loss wave leak music highs grad [0.10042 0.07421 0.1008  0.03674 0.01438 0.15207] s 691.9
+3 41 steps 11867 tiles 622 loss wave leak music highs grad [0.09904 0.07491 0.08774 0.04088 0.01507 0.21792] s 695.9
+3 42 steps 11938 tiles 628 loss wave leak music highs grad [0.08941 0.06869 0.07252 0.03812 0.01457 0.19895] s 699.7
+3 43 steps 12008 tiles 620 loss wave leak music highs grad [0.11556 0.08727 0.10257 0.05053 0.01648 0.15653] s 703.5
+3 44 steps 12078 tiles 620 loss wave leak music highs grad [0.0925  0.06861 0.0881  0.03624 0.01604 0.17496] s 707.4
+3 45 steps 12148 tiles 616 loss wave leak music highs grad [0.10241 0.07801 0.09052 0.0437  0.01167 0.2107 ] s 711.2
+3 46 steps 12218 tiles 622 loss wave leak music highs grad [0.10603 0.07957 0.09794 0.04139 0.01654 0.16831] s 715.1
+3 47 steps 12289 tiles 630 loss wave leak music highs grad [0.11478 0.08723 0.09894 0.04789 0.01797 0.22034] s 718.9
+3 48 steps 12359 tiles 620 loss wave leak music highs grad [0.10224 0.07774 0.08967 0.04252 0.014   0.18493] s 722.8
+3 49 steps 12429 tiles 622 loss wave leak music highs grad [0.09586 0.07335 0.07858 0.0433  0.01493 0.14715] s 726.7
+3 50 steps 12498 tiles 612 loss wave leak music highs grad [0.10495 0.08019 0.09451 0.04167 0.01024 0.22916] s 730.4
+3 51 steps 12570 tiles 632 loss wave leak music highs grad [0.10497 0.07906 0.10135 0.03849 0.01082 0.16477] s 734.7
+3 52 steps 12640 tiles 618 loss wave leak music highs grad [0.0921  0.06933 0.08262 0.03586 0.01611 0.15308] s 738.5
+3 53 steps 12711 tiles 624 loss wave leak music highs grad [0.10062 0.07523 0.09484 0.04053 0.01432 0.15485] s 742.5
+3 54 steps 12781 tiles 614 loss wave leak music highs grad [0.08901 0.06796 0.07559 0.03704 0.01348 0.16985] s 746.2
+3 55 steps 12851 tiles 616 loss wave leak music highs grad [0.10817 0.08296 0.09198 0.04578 0.0135  0.18819] s 750.0
+3 56 steps 12923 tiles 636 loss wave leak music highs grad [0.09386 0.06991 0.08826 0.03656 0.01604 0.13876] s 754.1
+3 57 steps 12993 tiles 618 loss wave leak music highs grad [0.09579 0.07253 0.086   0.03819 0.01361 0.13244] s 758.0
+3 58 steps 13062 tiles 612 loss wave leak music highs grad [0.0843  0.06286 0.07925 0.03309 0.01385 0.13323] s 761.7
+3 59 steps 13133 tiles 626 loss wave leak music highs grad [0.09725 0.07283 0.09393 0.03317 0.01408 0.1359 ] s 765.8
+3 60 steps 13204 tiles 624 loss wave leak music highs grad [0.09251 0.07189 0.07095 0.04199 0.01348 0.14532] s 769.5
+3 61 steps 13274 tiles 618 loss wave leak music highs grad [0.11951 0.09269 0.10052 0.04548 0.01316 0.20873] s 773.3
+refit3 bytes 4385152 macs_per_hop 9191424 macs_48k 430848000
+4 1 steps 13347 tiles 644 loss wave leak music highs grad [0.09656 0.07315 0.08752 0.03984 0.01165 0.18121] s 777.4
+4 2 steps 13421 tiles 654 loss wave leak music highs grad [0.10737 0.08229 0.09209 0.04626 0.01239 0.22028] s 781.4
+4 3 steps 13494 tiles 648 loss wave leak music highs grad [0.09395 0.06985 0.08981 0.03337 0.01696 0.1572 ] s 785.5
+4 4 steps 13568 tiles 650 loss wave leak music highs grad [0.10453 0.07832 0.09985 0.04087 0.01307 0.1903 ] s 789.6
+4 5 steps 13642 tiles 656 loss wave leak music highs grad [0.098   0.07375 0.09461 0.03731 0.00967 0.14918] s 793.8
+4 6 steps 13717 tiles 664 loss wave leak music highs grad [0.10342 0.07981 0.08514 0.04525 0.01245 0.1744 ] s 798.0
+4 7 steps 13790 tiles 646 loss wave leak music highs grad [0.11312 0.08759 0.08885 0.04983 0.01682 0.20221] s 801.9
+4 8 steps 13863 tiles 642 loss wave leak music highs grad [0.10275 0.08014 0.07861 0.04883 0.01215 0.24096] s 805.8
+4 9 steps 13937 tiles 654 loss wave leak music highs grad [0.10236 0.07703 0.09693 0.03849 0.01263 0.18782] s 810.0
+4 10 steps 14012 tiles 658 loss wave leak music highs grad [0.1058  0.08026 0.09811 0.04086 0.01106 0.17449] s 814.3
+4 11 steps 14087 tiles 662 loss wave leak music highs grad [0.10696 0.08257 0.08707 0.04726 0.01364 0.1819 ] s 818.6
+4 12 steps 14160 tiles 648 loss wave leak music highs grad [0.09364 0.07011 0.083   0.03736 0.01937 0.14994] s 822.6
+4 13 steps 14234 tiles 650 loss wave leak music highs grad [0.09755 0.07271 0.09148 0.0363  0.01764 0.1818 ] s 826.7
+4 14 steps 14307 tiles 646 loss wave leak music highs grad [0.11778 0.09028 0.10198 0.04713 0.01449 0.23146] s 830.7
+4 15 steps 14381 tiles 650 loss wave leak music highs grad [0.09797 0.07477 0.08399 0.03965 0.01473 0.24267] s 834.8
+4 16 steps 14455 tiles 652 loss wave leak music highs grad [0.10568 0.07986 0.09282 0.04472 0.01687 0.17759] s 839.1
+4 17 steps 14528 tiles 646 loss wave leak music highs grad [0.1102  0.08335 0.09573 0.04665 0.01842 0.22213] s 843.2
+4 18 steps 14601 tiles 648 loss wave leak music highs grad [0.10651 0.08197 0.08706 0.05012 0.01279 0.20662] s 847.2
+4 19 steps 14674 tiles 646 loss wave leak music highs grad [0.10353 0.07856 0.09357 0.03923 0.01414 0.2456 ] s 851.1
+4 20 steps 14749 tiles 660 loss wave leak music highs grad [0.09294 0.07042 0.08123 0.03866 0.01457 0.16517] s 855.2
+4 21 steps 14824 tiles 660 loss wave leak music highs grad [0.1049  0.08051 0.08652 0.04754 0.01412 0.20904] s 859.4
+4 22 steps 14897 tiles 644 loss wave leak music highs grad [0.09723 0.0733  0.085   0.03922 0.01823 0.16077] s 863.4
+4 23 steps 14970 tiles 646 loss wave leak music highs grad [0.09588 0.07178 0.08749 0.0379  0.017   0.15408] s 867.4
+4 24 steps 15044 tiles 652 loss wave leak music highs grad [0.09653 0.07457 0.07489 0.04719 0.0137  0.20992] s 871.7
+4 25 steps 15117 tiles 644 loss wave leak music highs grad [0.09795 0.07352 0.08869 0.03966 0.01653 0.18244] s 875.7
+4 26 steps 15191 tiles 654 loss wave leak music highs grad [0.11056 0.08306 0.1073  0.03951 0.01264 0.1787 ] s 880.1
+4 27 steps 15264 tiles 644 loss wave leak music highs grad [0.10094 0.07743 0.08689 0.04138 0.01207 0.21005] s 884.1
+4 28 steps 15338 tiles 654 loss wave leak music highs grad [0.08888 0.06789 0.07746 0.03668 0.01111 0.14908] s 888.2
+4 29 steps 15412 tiles 656 loss wave leak music highs grad [0.09151 0.06993 0.07769 0.03961 0.01258 0.19295] s 892.4
+4 30 steps 15487 tiles 658 loss wave leak music highs grad [0.09499 0.06972 0.09882 0.03175 0.01413 0.16045] s 896.6
+4 31 steps 15561 tiles 656 loss wave leak music highs grad [0.08826 0.06687 0.08129 0.03417 0.01043 0.12178] s 901.1
+4 32 steps 15634 tiles 648 loss wave leak music highs grad [0.0982  0.076   0.07893 0.04453 0.01194 0.19009] s 905.1
+4 33 steps 15708 tiles 654 loss wave leak music highs grad [0.09474 0.07118 0.08886 0.03699 0.01268 0.14622] s 909.2
+4 34 steps 15783 tiles 658 loss wave leak music highs grad [0.109   0.08365 0.09231 0.04553 0.01417 0.21557] s 913.6
+4 35 steps 15855 tiles 640 loss wave leak music highs grad [0.09106 0.0677  0.08943 0.03273 0.01334 0.17383] s 917.6
+4 36 steps 15928 tiles 648 loss wave leak music highs grad [0.10268 0.07824 0.09314 0.03958 0.01123 0.23309] s 921.8
+4 37 steps 16003 tiles 658 loss wave leak music highs grad [0.09802 0.07732 0.07097 0.04859 0.01    0.17068] s 925.9
+4 38 steps 16077 tiles 654 loss wave leak music highs grad [0.11524 0.08755 0.10149 0.04852 0.0154  0.19107] s 930.2
+4 39 steps 16151 tiles 656 loss wave leak music highs grad [0.10373 0.07877 0.08803 0.04716 0.01603 0.18124] s 934.3
+4 40 steps 16226 tiles 666 loss wave leak music highs grad [0.0973  0.07199 0.09385 0.04061 0.01502 0.14742] s 938.6
+4 41 steps 16297 tiles 630 loss wave leak music highs grad [0.11053 0.08401 0.09408 0.04885 0.01714 0.23962] s 942.7
+4 42 steps 16367 tiles 620 loss wave leak music highs grad [0.10696 0.08249 0.0913  0.04197 0.01222 0.22083] s 946.5
+4 43 steps 16439 tiles 638 loss wave leak music highs grad [0.0851  0.06244 0.08826 0.02902 0.01274 0.19249] s 950.6
+4 44 steps 16509 tiles 618 loss wave leak music highs grad [0.10472 0.07907 0.09596 0.04252 0.01338 0.15858] s 954.4
+4 45 steps 16580 tiles 626 loss wave leak music highs grad [0.09363 0.06963 0.09361 0.03354 0.01161 0.14873] s 958.4
+4 46 steps 16650 tiles 622 loss wave leak music highs grad [0.09706 0.07407 0.08393 0.0409  0.01281 0.23599] s 962.4
+4 47 steps 16720 tiles 618 loss wave leak music highs grad [0.10235 0.07712 0.09533 0.04223 0.01176 0.18453] s 966.2
+4 48 steps 16791 tiles 626 loss wave leak music highs grad [0.09957 0.07501 0.09273 0.03974 0.01232 0.15159] s 970.3
+4 49 steps 16862 tiles 624 loss wave leak music highs grad [0.10098 0.07744 0.08776 0.04123 0.01128 0.19656] s 974.3
+4 50 steps 16933 tiles 624 loss wave leak music highs grad [0.11349 0.08512 0.11067 0.04258 0.012   0.20059] s 978.2
+4 51 steps 17003 tiles 618 loss wave leak music highs grad [0.09181 0.06993 0.08162 0.03571 0.01208 0.15725] s 982.1
+4 52 steps 17073 tiles 620 loss wave leak music highs grad [0.09797 0.07519 0.0819  0.04374 0.01231 0.16325] s 986.0
+4 53 steps 17143 tiles 620 loss wave leak music highs grad [0.09816 0.07348 0.09439 0.03907 0.01148 0.16713] s 989.9
+4 54 steps 17214 tiles 624 loss wave leak music highs grad [0.09193 0.06934 0.08179 0.03657 0.01564 0.18258] s 993.9
+4 55 steps 17285 tiles 626 loss wave leak music highs grad [0.09787 0.0744  0.08929 0.03813 0.0109  0.17356] s 997.9
+4 56 steps 17355 tiles 618 loss wave leak music highs grad [0.09205 0.07016 0.07902 0.03923 0.01312 0.18953] s 1001.8
+4 57 steps 17426 tiles 630 loss wave leak music highs grad [0.10192 0.07686 0.09371 0.03842 0.01501 0.17818] s 1005.8
+4 58 steps 17497 tiles 626 loss wave leak music highs grad [0.106   0.08002 0.0974  0.04099 0.01457 0.17737] s 1009.8
+4 59 steps 17569 tiles 638 loss wave leak music highs grad [0.11254 0.08625 0.09699 0.04708 0.01324 0.18046] s 1013.9
+4 60 steps 17639 tiles 616 loss wave leak music highs grad [0.08805 0.06598 0.07945 0.03453 0.0165  0.17327] s 1017.7
+4 61 steps 17710 tiles 624 loss wave leak music highs grad [0.09629 0.07344 0.0834  0.04348 0.01102 0.20451] s 1021.7
+refit4 bytes 4385152 macs_per_hop 9191424 macs_48k 430848000
+Training complete 17710

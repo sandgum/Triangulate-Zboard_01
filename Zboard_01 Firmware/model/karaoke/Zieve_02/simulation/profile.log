@@ -1,0 +1,197 @@
+0x2000 bootloader/bootloader.bin 21440
+0x8000 partition_table/partition-table.bin 3072
+0x10000 zieve_bench.bin 5617824
+[esp_emu::machine] ROM ELF: 4045 symbols loaded
+[esp_emu::machine] ROM ELF loaded, 22 functions patched for interception
+[esp_emu::machine] PSRAM configured as 16384 KB
+[esp_emu::machine] CPU reset at ROM entry: PC=0x2F800000, SP=0x2F07C600
+CONFIG 1 16777216 320
+ESP-ROM:esp32s31-20251218
+Build:Dec 18 2025
+rst:0x1 (POWERON),boot:0x12 (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x2f0740c0,len:0x15f8
+load:0x2f06a2b0,len:0xc94
+load:0x2f06cfb0,len:0x30d4
+entry 0x2f06a2ba
+I (3) boot: ESP-IDF 2ef4b3a9 2nd stage bootloader
+I (3) boot: compile time Dec 15 2026 20:01:30
+I (3) boot: chip revision: v0.0
+I (3) boot.esp32s31: SPI Speed      : 80MHz
+I (3) boot.esp32s31: SPI Mode       : DIO
+I (3) boot.esp32s31: SPI Flash Size : 16MB
+I (3) boot: Partition Table:
+I (3) boot: ## Label            Usage          Type ST Offset   Length
+I (3) boot:  0              nvs        WiFi data 01 02 00009000 00005000
+I (3) boot:  1          otadata         OTA data 01 00 0000e000 00002000
+I (3) boot:  2            ota_0          OTA app 00 10 00010000 007f0000
+I (3) boot:  3            ota_1          OTA app 00 11 00800000 007f0000
+I (3) boot: No factory image, trying OTA 0
+I (3) esp_image: segment 0: paddr=00010020 vaddr=40020020 size=52ccf8h (5426424) map
+I (419) esp_image: segment 1: paddr=0053cd20 vaddr=2f000000 size=032f8h ( 13048) load
+I (420) esp_image: segment 2: paddr=00540020 vaddr=40000020 size=1fed8h (130776) map
+I (431) esp_image: segment 3: paddr=0055ff00 vaddr=2f0032f8 size=0b974h ( 47476) load
+I (438) boot: Loaded app from partition at offset 0x10000
+I (438) boot: Set actual ota_seq=1 in otadata[0]
+W pmu_init: blk_version is less than 1, pvt function not supported in efuse.
+I (440) oct_psram: vendor id    : 0x0d (AP)
+I (440) oct_psram: Latency      : 0x01 (Fixed)
+I (440) oct_psram: DriveStr.    : 0x00 (25 Ohm)
+I (440) oct_psram: dev id       : 0x01 (generation 2)
+I (440) oct_psram: density      : 0x05 (128 Mbit)
+I (440) oct_psram: good-die     : 0x06 (Pass)
+I (440) oct_psram: SRF          : 0x00 (Slow Refresh)
+I (440) oct_psram: BurstType    : 0x00 ( Wrap)
+I (440) oct_psram: BurstLen     : 0x03 (2048 Byte)
+I (440) oct_psram: BitMode      : 0x00 (X8 Mode)
+I (440) oct_psram: Readlatency  : 0x04 (14 cycles@Fixed)
+I (440) oct_psram: DriveStrength: 0x00 (1/1)
+I (440) MSPI Timing: Enter psram timing tuning
+I (542) esp_psram: Found 16MB PSRAM device
+I (542) esp_psram: Speed: 200MHz
+I (542) cpu_start: Multicore app
+I (726) esp_psram: SPI SRAM memory test OK
+I (734) cpu_start: GPIO 59 and 58 are used as console UART I/O pins
+I (734) cpu_start: Pro cpu start user code
+I (734) cpu_start: cpu freq: 320000000 Hz
+I (734) app_init: Application information:
+I (734) app_init: Project name:     zieve_bench
+I (734) app_init: App version:      0.2.0
+I (734) app_init: Compile time:     Dec 15 2026 20:01:25
+I (734) app_init: ELF file SHA256:  344a03139...
+I (734) app_init: ESP-IDF:          2ef4b3a9
+I (734) efuse_init: Min chip rev:     v0.0
+I (734) efuse_init: Max chip rev:     v0.99 
+I (734) efuse_init: Chip rev:         v0.0
+I (734) heap_init: Initializing. RAM available for dynamic allocation:
+I (734) heap_init: At 2F011560 len 00069A50 (422 KiB): RAM
+I (734) heap_init: At 2F07AFB0 len 000041C0 (16 KiB): RAM
+I (734) heap_init: At 2E000000 len 00007FE8 (31 KiB): RTCRAM
+I (734) esp_psram: Adding pool of 16384K of PSRAM memory to heap allocator
+I (734) spi_flash: detected chip: gd
+I (734) spi_flash: flash io: dio
+I (734) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (734) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (735) main_task: Started on CPU0
+I (735) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (735) main_task: Calling app_main()
+ZBENCH_BEGIN
+I (735) main_task: Returned from app_main()
+ZCONFIG core=1 psram=16777216 state=2029308 dsp=2029968 delay=22528
+ZCAL nops=4096 cycles=4099 instructions=4097
+ZHOP rate=48000 hop=-1 cycles=134487 instructions=134483 last128=16812 us=421 err=0.0000 expected=7641.4538 rms=7641.4538 stack=7376
+ZHOP rate=48000 hop=0 cycles=45573094 instructions=45573090 last128=45389256 us=142416 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=0 center=42231135 wide=1797129 highs=7 global_bytes=0 int8_macs=194448
+ZHOP rate=48000 hop=1 cycles=47405522 instructions=47405518 last128=47222282 us=148142 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=1 center=42231135 wide=3629266 highs=7 global_bytes=0 int8_macs=378272
+ZHOP rate=48000 hop=2 cycles=50848543 instructions=50848539 last128=50665303 us=158902 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=2 center=42231135 wide=7072924 highs=7 global_bytes=199360 int8_macs=784264
+ZHOP rate=48000 hop=3 cycles=55596659 instructions=55596655 last128=55413419 us=173739 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=3 center=42231135 wide=11821332 highs=7 global_bytes=545408 int8_macs=1346224
+ZHOP rate=48000 hop=4 cycles=56369382 instructions=56369378 last128=56186142 us=176154 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=4 center=42231135 wide=12593274 highs=7 global_bytes=553472 int8_macs=1441264
+ZHOP rate=48000 hop=5 cycles=62536623 instructions=62536619 last128=62353383 us=195427 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=5 center=42231135 wide=18761183 highs=7 global_bytes=1082368 int8_macs=2173120
+ZHOP rate=48000 hop=6 cycles=62614687 instructions=62614683 last128=62431447 us=195671 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=6 center=42231135 wide=18839293 highs=7 global_bytes=1088320 int8_macs=2182784
+ZHOP rate=48000 hop=7 cycles=63866507 instructions=63866503 last128=63683267 us=199583 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=7 center=42230988 wide=19845440 highs=7 global_bytes=1109632 int8_macs=2306848
+ZHOP rate=48000 hop=8 cycles=64060238 instructions=64060234 last128=63876998 us=200188 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=8 center=42231135 wide=20039006 highs=7 global_bytes=1128320 int8_macs=2330848
+ZHOP rate=48000 hop=9 cycles=68466237 instructions=68466233 last128=68282997 us=213957 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=9 center=42231067 wide=24445550 highs=7 global_bytes=1432000 int8_macs=2850088
+ZHOP rate=48000 hop=10 cycles=69630443 instructions=69630439 last128=69447203 us=217595 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=10 center=42230724 wide=25609382 highs=7 global_bytes=1575104 int8_macs=2994848
+ZHOP rate=48000 hop=11 cycles=68658461 instructions=68658457 last128=68475221 us=214558 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=11 center=42230181 wide=24637834 highs=7 global_bytes=1449216 int8_macs=2873936
+ZHOP rate=48000 hop=12 cycles=68762166 instructions=68762162 last128=68578926 us=214882 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=12 center=42229902 wide=24741798 highs=7 global_bytes=1459328 int8_macs=2886880
+ZHOP rate=48000 hop=13 cycles=69759013 instructions=69759009 last128=69575773 us=217997 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=13 center=42229417 wide=25739141 highs=7 global_bytes=1472960 int8_macs=3009688
+ZHOP rate=48000 hop=14 cycles=71395571 instructions=71395567 last128=71212331 us=223111 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=14 center=42229382 wide=27375720 highs=7 global_bytes=1681088 int8_macs=3213472
+ZHOP rate=48000 hop=15 cycles=69757165 instructions=69757161 last128=69573925 us=217991 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=15 center=42230122 wide=25736753 highs=7 global_bytes=1472320 int8_macs=3009408
+ZHOP rate=48000 hop=16 cycles=69922848 instructions=69922844 last128=69739608 us=218509 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=16 center=42229340 wide=25903116 highs=7 global_bytes=1489408 int8_macs=3030080
+ZHOP rate=48000 hop=17 cycles=74919839 instructions=74919835 last128=74736599 us=234124 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=17 center=42229787 wide=30899696 highs=7 global_bytes=1867264 int8_macs=3622176
+ZHOP rate=48000 hop=18 cycles=79790337 instructions=79790333 last128=79607097 us=249345 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=18 center=42229257 wide=35770632 highs=7 global_bytes=2244928 int8_macs=4202448
+ZHOP rate=48000 hop=19 cycles=81957468 instructions=81957464 last128=81774228 us=256117 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=19 center=42228959 wide=37938153 highs=7 global_bytes=2114304 int8_macs=4450864
+ZHOP rate=48000 hop=20 cycles=92208244 instructions=92208240 last128=92025004 us=288151 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZCOST hop=20 center=42229505 wide=47211735 highs=992464 global_bytes=2257216 int8_macs=5456120
+ZHOP rate=48000 hop=21 cycles=96201094 instructions=96201090 last128=96017854 us=300628 err=35.3004 expected=0.0000 rms=35.3004 stack=5708
+ZCOST hop=21 center=42229399 wide=51204173 highs=992402 global_bytes=2401024 int8_macs=5910288
+ZHOP rate=48000 hop=22 cycles=95769981 instructions=95769977 last128=95586741 us=299281 err=7.6797 expected=7232.9889 rms=7235.2436 stack=5708
+ZCOST hop=22 center=42229386 wide=50771668 highs=992395 global_bytes=2354944 int8_macs=5856440
+ZHOP rate=48000 hop=23 cycles=94884409 instructions=94884405 last128=94701169 us=296514 err=17.3388 expected=6683.3283 rms=6686.5662 stack=5708
+ZCOST hop=23 center=42229692 wide=49885481 highs=992334 global_bytes=2248384 int8_macs=5745768
+ZHOP rate=48000 hop=24 cycles=94542094 instructions=94542090 last128=94358854 us=295444 err=22.4130 expected=6715.5568 rms=6716.2555 stack=5708
+ZCOST hop=24 center=42229564 wide=49543743 highs=992288 global_bytes=2201408 int8_macs=5702856
+ZHOP rate=48000 hop=25 cycles=97295684 instructions=97295680 last128=97112444 us=304049 err=18.0959 expected=5909.3016 rms=5907.7890 stack=5708
+ZCOST hop=25 center=42229662 wide=52298205 highs=992359 global_bytes=2439552 int8_macs=6044064
+ZHOP rate=48000 hop=26 cycles=97744936 instructions=97744932 last128=97561696 us=305453 err=15.1296 expected=5150.6992 rms=5148.7543 stack=5708
+ZCOST hop=26 center=42228882 wide=52748632 highs=992390 global_bytes=2497728 int8_macs=6100304
+ZHOP rate=48000 hop=27 cycles=96306690 instructions=96306686 last128=96123450 us=300958 err=11.7493 expected=5752.0235 rms=5751.4768 stack=5708
+ZCOST hop=27 center=42229091 wide=51310843 highs=992354 global_bytes=2322560 int8_macs=5922216
+ZHOP rate=48000 hop=28 cycles=95144439 instructions=95144435 last128=94961199 us=297326 err=9.1257 expected=5184.0322 rms=5184.3199 stack=5708
+ZCOST hop=28 center=42229210 wide=50148473 highs=992420 global_bytes=2177344 int8_macs=5778688
+ZHOP rate=48000 hop=29 cycles=96088281 instructions=96088277 last128=95905041 us=300276 err=6.5552 expected=4975.6990 rms=4977.3487 stack=5708
+ZCOST hop=29 center=42228714 wide=51092567 highs=992406 global_bytes=2289088 int8_macs=5895800
+ZHOP rate=48000 hop=30 cycles=96468841 instructions=96468837 last128=96285601 us=301465 err=9.1685 expected=4898.2018 rms=4899.3179 stack=5708
+ZCOST hop=30 center=42228840 wide=51473007 highs=992411 global_bytes=2330112 int8_macs=5942304
+ZHOP rate=48000 hop=31 cycles=96271954 instructions=96271950 last128=96088714 us=300850 err=10.6789 expected=4033.9642 rms=4033.7399 stack=5708
+ZCOST hop=31 center=42229191 wide=51276070 highs=992350 global_bytes=2301184 int8_macs=5918296
+ZHOP rate=48000 hop=32 cycles=94914355 instructions=94914351 last128=94731115 us=296607 err=13.9880 expected=4013.3858 rms=4008.3556 stack=5708
+ZCOST hop=32 center=42228394 wide=49918930 highs=992463 global_bytes=2133504 int8_macs=5749944
+ZHOP rate=48000 hop=33 cycles=95197831 instructions=95197827 last128=95014591 us=297493 err=14.2908 expected=3880.3039 rms=3879.0244 stack=5708
+ZCOST hop=33 center=42229019 wide=50201930 highs=992418 global_bytes=2160512 int8_macs=5784464
+ZHOP rate=48000 hop=34 cycles=95509897 instructions=95509893 last128=95326657 us=298468 err=13.4473 expected=6995.5555 rms=7001.1499 stack=5708
+ZCOST hop=34 center=42229099 wide=50513553 highs=992499 global_bytes=2197696 int8_macs=5823360
+ZHOP rate=48000 hop=35 cycles=96235923 instructions=96235919 last128=96052683 us=300737 err=15.3972 expected=6453.3249 rms=6459.1714 stack=5708
+ZCOST hop=35 center=42229018 wide=51239751 highs=992425 global_bytes=2279488 int8_macs=5914296
+ZHOP rate=48000 hop=36 cycles=96135534 instructions=96135530 last128=95952294 us=300423 err=9.9862 expected=6050.1804 rms=6051.9616 stack=5708
+ZCOST hop=36 center=42229105 wide=51139393 highs=993154 global_bytes=2275072 int8_macs=5903072
+ZHOP rate=48000 hop=37 cycles=96566403 instructions=96566399 last128=96383163 us=301770 err=6.2214 expected=5621.4945 rms=5621.8758 stack=5708
+ZCOST hop=37 center=42229388 wide=51567831 highs=992458 global_bytes=2330880 int8_macs=5956536
+ZHOP rate=48000 hop=38 cycles=96750893 instructions=96750889 last128=96567653 us=302346 err=3.5784 expected=6521.6501 rms=6521.7995 stack=5708
+ZCOST hop=38 center=42229028 wide=51755116 highs=993187 global_bytes=2368000 int8_macs=5978976
+ZHOP rate=48000 hop=39 cycles=97094710 instructions=97094706 last128=96911470 us=303421 err=3.5600 expected=5942.4704 rms=5941.9634 stack=5708
+ZCOST hop=39 center=42229094 wide=52098867 highs=993162 global_bytes=2410624 int8_macs=6021112
+ZHOP rate=48000 hop=40 cycles=97344319 instructions=97344315 last128=97161079 us=304201 err=7.5068 expected=6435.4542 rms=6433.8348 stack=5708
+ZCOST hop=40 center=42229622 wide=52347918 highs=992398 global_bytes=2443008 int8_macs=6051552
+ZHOP rate=48000 hop=41 cycles=97573904 instructions=97573900 last128=97390664 us=304918 err=15.2444 expected=5916.6976 rms=5910.7189 stack=5708
+ZCOST hop=41 center=42229388 wide=52577230 highs=992403 global_bytes=2477312 int8_macs=6080544
+ZHOP rate=48000 hop=42 cycles=96791948 instructions=96791944 last128=96608708 us=302475 err=18.6796 expected=5734.5056 rms=5728.6939 stack=5708
+ZCOST hop=42 center=42228838 wide=51795398 highs=992419 global_bytes=2388544 int8_macs=5983536
+ZHOP rate=48000 hop=43 cycles=96098281 instructions=96098277 last128=95915041 us=300307 err=18.2149 expected=5759.7941 rms=5755.7308 stack=5708
+ZCOST hop=43 center=42227852 wide=51102420 highs=992403 global_bytes=2308672 int8_macs=5897976
+ZHOP rate=48000 hop=44 cycles=97319465 instructions=97319461 last128=97136225 us=304123 err=25.5654 expected=5624.8206 rms=5614.8350 stack=5708
+ZCOST hop=44 center=42228320 wide=52323419 highs=992429 global_bytes=2456896 int8_macs=6048936
+ZHOP rate=48000 hop=45 cycles=97229586 instructions=97229582 last128=97046346 us=303842 err=23.0259 expected=5963.7450 rms=5952.1189 stack=5708
+ZCOST hop=45 center=42228695 wide=52232666 highs=992343 global_bytes=2440640 int8_macs=6036968
+ZHOP rate=48000 hop=46 cycles=96186934 instructions=96186930 last128=96003694 us=300584 err=15.1900 expected=6329.0573 rms=6327.0603 stack=5708
+ZCOST hop=46 center=42229305 wide=51188571 highs=992396 global_bytes=2310912 int8_macs=5906872
+ZHOP rate=48000 hop=47 cycles=95209224 instructions=95209220 last128=95025984 us=297529 err=20.2590 expected=6043.1807 rms=6048.4033 stack=5708
+ZCOST hop=47 center=42228626 wide=50211405 highs=992349 global_bytes=2191744 int8_macs=5785960
+ZHOP rate=48000 hop=48 cycles=95597426 instructions=95597422 last128=95414186 us=298742 err=18.5639 expected=5772.2128 rms=5774.7763 stack=5708
+ZCOST hop=48 center=42228426 wide=50599836 highs=992276 global_bytes=2243648 int8_macs=5834384
+ZHOP rate=48000 hop=49 cycles=95944787 instructions=95944783 last128=95761547 us=299827 err=16.7141 expected=5862.5982 rms=5863.5443 stack=5708
+ZCOST hop=49 center=42228061 wide=50945414 highs=992246 global_bytes=2274880 int8_macs=5876648
+ZHOP rate=48000 hop=50 cycles=95388219 instructions=95388215 last128=95204979 us=298088 err=15.3199 expected=4856.9372 rms=4860.6068 stack=5708
+ZCOST hop=50 center=42227724 wide=50391100 highs=992348 global_bytes=2204864 int8_macs=5807688
+ZHOP rate=48000 hop=51 cycles=94928220 instructions=94928216 last128=94744980 us=296651 err=21.6199 expected=4547.8075 rms=4559.0961 stack=5708
+ZCOST hop=51 center=42228492 wide=49931113 highs=992312 global_bytes=2139264 int8_macs=5750632
+ZHOP rate=48000 hop=52 cycles=95414871 instructions=95414867 last128=95231631 us=298171 err=21.4520 expected=4813.7686 rms=4827.3701 stack=5708
+ZCOST hop=52 center=42228234 wide=50418652 highs=992294 global_bytes=2197568 int8_macs=5811656
+ZHOP rate=48000 hop=53 cycles=96343680 instructions=96343676 last128=96160440 us=301074 err=28.9991 expected=4285.9233 rms=4301.3137 stack=5708
+ZCOST hop=53 center=42228572 wide=51347518 highs=992343 global_bytes=2292544 int8_macs=5927144
+ZHOP rate=48000 hop=54 cycles=96179630 instructions=96179626 last128=95996390 us=300561 err=27.8002 expected=3717.8787 rms=3728.7777 stack=5708
+ZCOST hop=54 center=42228530 wide=51183703 highs=992384 global_bytes=2269824 int8_macs=5906440
+ZHOP rate=48000 hop=55 cycles=95556550 instructions=95556546 last128=95373310 us=298614 err=14.5022 expected=3651.9019 rms=3654.0677 stack=5708
+ZCOST hop=55 center=42228902 wide=50559646 highs=992434 global_bytes=2203008 int8_macs=5829136
+ZBENCH_DONE
+
+RESULT {"ms":57666,"cycles":4907623768,"emulatedUs":15887391,"mhz":320,"psram":16777216,"harts":2,"pcs":["2f005002","2f005002"],"batches":19820}

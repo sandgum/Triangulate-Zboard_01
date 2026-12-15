@@ -1,0 +1,198 @@
+0x2000 bootloader/bootloader.bin 21440
+0x8000 partition_table/partition-table.bin 3072
+0x10000 zieve_bench.bin 5616992
+[esp_emu::machine] ROM ELF: 4045 symbols loaded
+[esp_emu::machine] ROM ELF loaded, 22 functions patched for interception
+[esp_emu::machine] PSRAM configured as 16384 KB
+[esp_emu::machine] CPU reset at ROM entry: PC=0x2F800000, SP=0x2F07C600
+CONFIG 1 16777216 320
+ESP-ROM:esp32s31-20251218
+Build:Dec 18 2025
+rst:0x1 (POWERON),boot:0x12 (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x2f0740c0,len:0x15f8
+load:0x2f06a2b0,len:0xc94
+load:0x2f06cfb0,len:0x30d4
+entry 0x2f06a2ba
+I (3) boot: ESP-IDF 2ef4b3a9 2nd stage bootloader
+I (3) boot: compile time Dec 15 2026 20:01:30
+I (3) boot: chip revision: v0.0
+I (3) boot.esp32s31: SPI Speed      : 80MHz
+I (3) boot.esp32s31: SPI Mode       : DIO
+I (3) boot.esp32s31: SPI Flash Size : 16MB
+I (3) boot: Partition Table:
+I (3) boot: ## Label            Usage          Type ST Offset   Length
+I (3) boot:  0              nvs        WiFi data 01 02 00009000 00005000
+I (3) boot:  1          otadata         OTA data 01 00 0000e000 00002000
+I (3) boot:  2            ota_0          OTA app 00 10 00010000 007f0000
+I (3) boot:  3            ota_1          OTA app 00 11 00800000 007f0000
+I (3) boot: No factory image, trying OTA 0
+I (3) esp_image: segment 0: paddr=00010020 vaddr=40020020 size=52ccb8h (5426360) map
+I (419) esp_image: segment 1: paddr=0053cce0 vaddr=2f000000 size=03338h ( 13112) load
+I (420) esp_image: segment 2: paddr=00540020 vaddr=40000020 size=1fbd8h (130008) map
+I (430) esp_image: segment 3: paddr=0055fc00 vaddr=2f003338 size=0b934h ( 47412) load
+I (437) boot: Loaded app from partition at offset 0x10000
+I (437) boot: Set actual ota_seq=1 in otadata[0]
+W pmu_init: blk_version is less than 1, pvt function not supported in efuse.
+I (440) oct_psram: vendor id    : 0x0d (AP)
+I (440) oct_psram: Latency      : 0x01 (Fixed)
+I (440) oct_psram: DriveStr.    : 0x00 (25 Ohm)
+I (440) oct_psram: dev id       : 0x01 (generation 2)
+I (440) oct_psram: density      : 0x05 (128 Mbit)
+I (440) oct_psram: good-die     : 0x06 (Pass)
+I (440) oct_psram: SRF          : 0x00 (Slow Refresh)
+I (440) oct_psram: BurstType    : 0x00 ( Wrap)
+I (440) oct_psram: BurstLen     : 0x03 (2048 Byte)
+I (440) oct_psram: BitMode      : 0x00 (X8 Mode)
+I (440) oct_psram: Readlatency  : 0x04 (14 cycles@Fixed)
+I (440) oct_psram: DriveStrength: 0x00 (1/1)
+I (440) MSPI Timing: Enter psram timing tuning
+I (542) esp_psram: Found 16MB PSRAM device
+I (542) esp_psram: Speed: 200MHz
+I (542) cpu_start: Multicore app
+I (726) esp_psram: SPI SRAM memory test OK
+I (734) cpu_start: GPIO 59 and 58 are used as console UART I/O pins
+I (734) cpu_start: Pro cpu start user code
+I (734) cpu_start: cpu freq: 320000000 Hz
+I (734) app_init: Application information:
+I (734) app_init: Project name:     zieve_bench
+I (734) app_init: App version:      0.2.0
+I (734) app_init: Compile time:     Dec 15 2026 20:01:25
+I (734) app_init: ELF file SHA256:  3c8fd60bc...
+I (734) app_init: ESP-IDF:          2ef4b3a9
+I (734) efuse_init: Min chip rev:     v0.0
+I (734) efuse_init: Max chip rev:     v0.99 
+I (734) efuse_init: Chip rev:         v0.0
+I (734) heap_init: Initializing. RAM available for dynamic allocation:
+I (734) heap_init: At 2F011550 len 00069A60 (422 KiB): RAM
+I (734) heap_init: At 2F07AFB0 len 000041C0 (16 KiB): RAM
+I (734) heap_init: At 2E000000 len 00007FE8 (31 KiB): RTCRAM
+I (734) esp_psram: Adding pool of 16384K of PSRAM memory to heap allocator
+I (734) spi_flash: detected chip: gd
+I (734) spi_flash: flash io: dio
+I (734) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (734) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (735) main_task: Started on CPU0
+I (735) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (735) main_task: Calling app_main()
+ZBENCH_BEGIN
+I (735) main_task: Returned from app_main()
+ZCONFIG core=1 psram=16777216 state=2029308 dsp=2029968 delay=22528
+ZCAL nops=4096 cycles=4099 instructions=4097
+ZHOP rate=48000 hop=-1 cycles=134487 instructions=134483 last128=16812 us=421 err=0.0000 expected=7641.4538 rms=7641.4538 stack=7376
+ZHOP rate=48000 hop=0 cycles=45548385 instructions=45548381 last128=45364547 us=142339 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=1 cycles=47363476 instructions=47363472 last128=47180236 us=148011 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=2 cycles=50786954 instructions=50786950 last128=50603714 us=158709 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=3 cycles=55515966 instructions=55515962 last128=55332726 us=173488 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=4 cycles=56282015 instructions=56282011 last128=56098775 us=175882 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=5 cycles=62425684 instructions=62425680 last128=62242444 us=195081 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=6 cycles=62503440 instructions=62503436 last128=62320200 us=195323 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=7 cycles=63748372 instructions=63748368 last128=63565132 us=199214 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=8 cycles=63940727 instructions=63940723 last128=63757487 us=199815 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=9 cycles=68328435 instructions=68328431 last128=68145195 us=213527 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=10 cycles=69490248 instructions=69490244 last128=69307008 us=217157 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=11 cycles=68519738 instructions=68519734 last128=68336498 us=214124 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=12 cycles=68623067 instructions=68623063 last128=68439827 us=214447 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=13 cycles=69612148 instructions=69612144 last128=69428908 us=217538 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=14 cycles=71246619 instructions=71246615 last128=71063379 us=222646 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=15 cycles=69610481 instructions=69610477 last128=69427241 us=217533 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=16 cycles=69776120 instructions=69776116 last128=69592880 us=218051 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=17 cycles=74747805 instructions=74747801 last128=74564565 us=233587 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=18 cycles=79596944 instructions=79596940 last128=79413704 us=248741 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=19 cycles=81743392 instructions=81743388 last128=81560152 us=255448 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=20 cycles=91938522 instructions=91938518 last128=91755282 us=287308 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=48000 hop=21 cycles=95921174 instructions=95921170 last128=95737934 us=299754 err=35.3004 expected=0.0000 rms=35.3004 stack=5708
+ZHOP rate=48000 hop=22 cycles=95492748 instructions=95492744 last128=95309508 us=298415 err=7.6797 expected=7232.9889 rms=7235.2436 stack=5708
+ZHOP rate=48000 hop=23 cycles=94608957 instructions=94608953 last128=94425717 us=295653 err=17.3388 expected=6683.3283 rms=6686.5662 stack=5708
+ZHOP rate=48000 hop=24 cycles=94266661 instructions=94266657 last128=94083421 us=294584 err=22.4130 expected=6715.5568 rms=6716.2555 stack=5708
+ZHOP rate=48000 hop=25 cycles=97008015 instructions=97008011 last128=96824775 us=303150 err=18.0959 expected=5909.3016 rms=5907.7890 stack=5708
+ZHOP rate=48000 hop=26 cycles=97456637 instructions=97456633 last128=97273397 us=304552 err=15.1296 expected=5150.6992 rms=5148.7543 stack=5708
+ZHOP rate=48000 hop=27 cycles=96022052 instructions=96022048 last128=95838812 us=300069 err=11.7493 expected=5752.0235 rms=5751.4768 stack=5708
+ZHOP rate=48000 hop=28 cycles=94859256 instructions=94859252 last128=94676016 us=296435 err=9.1257 expected=5184.0322 rms=5184.3199 stack=5708
+ZHOP rate=48000 hop=29 cycles=95800455 instructions=95800451 last128=95617215 us=299377 err=6.5552 expected=4975.6990 rms=4977.3487 stack=5708
+ZHOP rate=48000 hop=30 cycles=96180667 instructions=96180663 last128=95997427 us=300565 err=9.1685 expected=4898.2018 rms=4899.3179 stack=5708
+ZHOP rate=48000 hop=31 cycles=95983491 instructions=95983487 last128=95800251 us=299949 err=10.6789 expected=4033.9642 rms=4033.7399 stack=5708
+ZHOP rate=48000 hop=32 cycles=94627781 instructions=94627777 last128=94444541 us=295712 err=13.9880 expected=4013.3858 rms=4008.3556 stack=5708
+ZHOP rate=48000 hop=33 cycles=94910955 instructions=94910951 last128=94727715 us=296597 err=14.2908 expected=3880.3039 rms=3879.0244 stack=5708
+ZHOP rate=48000 hop=34 cycles=95221804 instructions=95221800 last128=95038564 us=297568 err=13.4473 expected=6995.5555 rms=7001.1499 stack=5708
+ZHOP rate=48000 hop=35 cycles=95945943 instructions=95945939 last128=95762703 us=299831 err=15.3972 expected=6453.3249 rms=6459.1714 stack=5708
+ZHOP rate=48000 hop=36 cycles=95845163 instructions=95845159 last128=95661923 us=299516 err=9.9862 expected=6050.1804 rms=6051.9616 stack=5708
+ZHOP rate=48000 hop=37 cycles=96274977 instructions=96274973 last128=96091737 us=300860 err=6.2214 expected=5621.4945 rms=5621.8758 stack=5708
+ZHOP rate=48000 hop=38 cycles=96461479 instructions=96461475 last128=96278239 us=301442 err=3.5784 expected=6521.6501 rms=6521.7995 stack=5708
+ZHOP rate=48000 hop=39 cycles=96805244 instructions=96805240 last128=96622004 us=302517 err=3.5600 expected=5942.4704 rms=5941.9634 stack=5708
+ZHOP rate=48000 hop=40 cycles=97055066 instructions=97055062 last128=96871826 us=303297 err=7.5068 expected=6435.4542 rms=6433.8348 stack=5708
+ZHOP rate=48000 hop=41 cycles=97286123 instructions=97286119 last128=97102883 us=304019 err=15.2444 expected=5916.6976 rms=5910.7189 stack=5708
+ZHOP rate=48000 hop=42 cycles=96505312 instructions=96505308 last128=96322072 us=301579 err=18.6796 expected=5734.5056 rms=5728.6939 stack=5708
+ZHOP rate=48000 hop=43 cycles=95813153 instructions=95813149 last128=95629913 us=299416 err=18.2149 expected=5759.7941 rms=5755.7308 stack=5708
+ZHOP rate=48000 hop=44 cycles=97030985 instructions=97030981 last128=96847745 us=303222 err=25.5654 expected=5624.8206 rms=5614.8350 stack=5708
+ZHOP rate=48000 hop=45 cycles=96942220 instructions=96942216 last128=96758980 us=302945 err=23.0259 expected=5963.7450 rms=5952.1189 stack=5708
+ZHOP rate=48000 hop=46 cycles=95900827 instructions=95900823 last128=95717587 us=299690 err=15.1900 expected=6329.0573 rms=6327.0603 stack=5708
+ZHOP rate=48000 hop=47 cycles=94925127 instructions=94925123 last128=94741887 us=296641 err=20.2590 expected=6043.1807 rms=6048.4033 stack=5708
+ZHOP rate=48000 hop=48 cycles=95313106 instructions=95313102 last128=95129866 us=297854 err=18.5639 expected=5772.2128 rms=5774.7763 stack=5708
+ZHOP rate=48000 hop=49 cycles=95659641 instructions=95659637 last128=95476401 us=298937 err=16.7141 expected=5862.5982 rms=5863.5443 stack=5708
+ZHOP rate=48000 hop=50 cycles=95103405 instructions=95103401 last128=94920165 us=297198 err=15.3199 expected=4856.9372 rms=4860.6068 stack=5708
+ZHOP rate=48000 hop=51 cycles=94643946 instructions=94643942 last128=94460706 us=295763 err=21.6199 expected=4547.8075 rms=4559.0961 stack=5708
+ZHOP rate=48000 hop=52 cycles=95129387 instructions=95129383 last128=94946147 us=297280 err=21.4520 expected=4813.7686 rms=4827.3701 stack=5708
+ZHOP rate=48000 hop=53 cycles=96053615 instructions=96053611 last128=95870375 us=300168 err=28.9991 expected=4285.9233 rms=4301.3137 stack=5708
+ZHOP rate=48000 hop=54 cycles=95889270 instructions=95889266 last128=95706030 us=299654 err=27.8002 expected=3717.8787 rms=3728.7777 stack=5708
+ZHOP rate=48000 hop=55 cycles=95268437 instructions=95268433 last128=95085197 us=297714 err=14.5022 expected=3651.9019 rms=3654.0677 stack=5708
+ZHOP rate=44100 hop=-1 cycles=134487 instructions=134483 last128=16812 us=420 err=0.0000 expected=7737.6973 rms=7737.6973 stack=5708
+ZHOP rate=44100 hop=0 cycles=45548373 instructions=45548369 last128=45364535 us=142339 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=1 cycles=47377963 instructions=47377959 last128=47194723 us=148056 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=2 cycles=50813570 instructions=50813566 last128=50630330 us=158793 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=3 cycles=55562974 instructions=55562970 last128=55379734 us=173635 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=4 cycles=56267262 instructions=56267258 last128=56084022 us=175835 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=5 cycles=62398370 instructions=62398366 last128=62215130 us=194995 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=6 cycles=62472438 instructions=62472434 last128=62289198 us=195227 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=7 cycles=63639397 instructions=63639393 last128=63456157 us=198873 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=8 cycles=63779117 instructions=63779113 last128=63595877 us=199310 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=9 cycles=68191083 instructions=68191079 last128=68007843 us=213097 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=10 cycles=69422942 instructions=69422938 last128=69239702 us=216947 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=11 cycles=68959149 instructions=68959145 last128=68775909 us=215498 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=12 cycles=68702443 instructions=68702439 last128=68519203 us=214695 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=13 cycles=69801047 instructions=69801043 last128=69617807 us=218129 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=14 cycles=72130230 instructions=72130226 last128=71946990 us=225407 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=15 cycles=71160304 instructions=71160300 last128=70977064 us=222376 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=16 cycles=70677463 instructions=70677459 last128=70494223 us=220867 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=17 cycles=75371177 instructions=75371173 last128=75187937 us=235535 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=18 cycles=81047035 instructions=81047031 last128=80863795 us=253272 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=19 cycles=83865217 instructions=83865213 last128=83681977 us=262079 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=20 cycles=94825790 instructions=94825786 last128=94642550 us=296331 err=0.0000 expected=0.0000 rms=0.0000 stack=5708
+ZHOP rate=44100 hop=21 cycles=95357779 instructions=95357775 last128=95174539 us=297993 err=33.1853 expected=0.0000 rms=33.1853 stack=5708
+ZHOP rate=44100 hop=22 cycles=95541465 instructions=95541461 last128=95358225 us=298567 err=7.6740 expected=7351.5016 rms=7349.7490 stack=5708
+ZHOP rate=44100 hop=23 cycles=95813987 instructions=95813983 last128=95630747 us=299419 err=15.4960 expected=6673.3641 rms=6669.6556 stack=5708
+ZHOP rate=44100 hop=24 cycles=96613732 instructions=96613728 last128=96430492 us=301918 err=15.3493 expected=6856.9187 rms=6854.7789 stack=5708
+ZHOP rate=44100 hop=25 cycles=97658974 instructions=97658970 last128=97475734 us=305185 err=15.7540 expected=6097.7133 rms=6101.3101 stack=5708
+ZHOP rate=44100 hop=26 cycles=98274257 instructions=98274253 last128=98091017 us=307107 err=14.2825 expected=5444.9559 rms=5449.4936 stack=5708
+ZHOP rate=44100 hop=27 cycles=96946349 instructions=96946345 last128=96763109 us=302958 err=13.7800 expected=5831.8125 rms=5832.0842 stack=5708
+ZHOP rate=44100 hop=28 cycles=97647420 instructions=97647416 last128=97464180 us=305148 err=9.6845 expected=5133.9706 rms=5133.2433 stack=5708
+ZHOP rate=44100 hop=29 cycles=98354719 instructions=98354715 last128=98171479 us=307359 err=4.9143 expected=5236.2542 rms=5235.8281 stack=5708
+ZHOP rate=44100 hop=30 cycles=97991993 instructions=97991989 last128=97808753 us=306225 err=5.1548 expected=4392.0504 rms=4391.5501 stack=5708
+ZHOP rate=44100 hop=31 cycles=96078481 instructions=96078477 last128=95895241 us=300245 err=4.1339 expected=4378.2390 rms=4378.6533 stack=5708
+ZHOP rate=44100 hop=32 cycles=96116941 instructions=96116937 last128=95933701 us=300366 err=3.7683 expected=4418.2917 rms=4418.0294 stack=5708
+ZHOP rate=44100 hop=33 cycles=96731121 instructions=96731117 last128=96547881 us=302285 err=5.9402 expected=7662.0001 rms=7663.0545 stack=5708
+ZHOP rate=44100 hop=34 cycles=97388951 instructions=97388947 last128=97205711 us=304341 err=3.1291 expected=7571.9874 rms=7572.3871 stack=5708
+ZHOP rate=44100 hop=35 cycles=98014058 instructions=98014054 last128=97830818 us=306294 err=4.3634 expected=6816.6168 rms=6817.1107 stack=5708
+ZHOP rate=44100 hop=36 cycles=98442166 instructions=98442162 last128=98258926 us=307632 err=11.0691 expected=6521.8561 rms=6525.0535 stack=5708
+ZHOP rate=44100 hop=37 cycles=98821358 instructions=98821354 last128=98638118 us=308817 err=10.1578 expected=6477.4470 rms=6479.6774 stack=5708
+ZHOP rate=44100 hop=38 cycles=97983352 instructions=97983348 last128=97800112 us=306198 err=10.5411 expected=6503.3349 rms=6505.0823 stack=5708
+ZHOP rate=44100 hop=39 cycles=96378284 instructions=96378280 last128=96195044 us=301182 err=10.5763 expected=5684.1919 rms=5686.1790 stack=5708
+ZHOP rate=44100 hop=40 cycles=96149290 instructions=96149286 last128=95966050 us=300467 err=8.6039 expected=5638.6986 rms=5638.7421 stack=5708
+ZHOP rate=44100 hop=41 cycles=96553621 instructions=96553617 last128=96370381 us=301730 err=12.5675 expected=6141.8860 rms=6140.6078 stack=5708
+ZHOP rate=44100 hop=42 cycles=96833899 instructions=96833895 last128=96650659 us=302606 err=15.3136 expected=6215.2084 rms=6214.0734 stack=5708
+ZHOP rate=44100 hop=43 cycles=95508327 instructions=95508323 last128=95325087 us=298464 err=15.4052 expected=5628.2366 rms=5631.2764 stack=5708
+ZHOP rate=44100 hop=44 cycles=95175980 instructions=95175976 last128=94992740 us=297425 err=15.4831 expected=6468.2356 rms=6474.4330 stack=5708
+ZHOP rate=44100 hop=45 cycles=95917830 instructions=95917826 last128=95734590 us=299743 err=12.8486 expected=6235.2904 rms=6238.8408 stack=5708
+ZHOP rate=44100 hop=46 cycles=96034947 instructions=96034943 last128=95851707 us=300109 err=11.5027 expected=6089.3821 rms=6093.2685 stack=5708
+ZHOP rate=44100 hop=47 cycles=94959660 instructions=94959656 last128=94776420 us=296749 err=12.8670 expected=5821.8830 rms=5826.7095 stack=5708
+ZHOP rate=44100 hop=48 cycles=94413621 instructions=94413617 last128=94230381 us=295043 err=18.2051 expected=5241.7608 rms=5244.1427 stack=5708
+ZHOP rate=44100 hop=49 cycles=95154901 instructions=95154897 last128=94971661 us=297359 err=16.8013 expected=4631.2010 rms=4630.6840 stack=5708
+ZHOP rate=44100 hop=50 cycles=95633407 instructions=95633403 last128=95450167 us=298855 err=11.3634 expected=4898.0626 rms=4898.6340 stack=5708
+ZHOP rate=44100 hop=51 cycles=95076914 instructions=95076910 last128=94893674 us=297116 err=9.0282 expected=4262.2724 rms=4263.8885 stack=5708
+ZHOP rate=44100 hop=52 cycles=94753884 instructions=94753880 last128=94570644 us=296106 err=6.9075 expected=3797.4227 rms=3799.0577 stack=5708
+ZHOP rate=44100 hop=53 cycles=94687558 instructions=94687554 last128=94504318 us=295899 err=5.9926 expected=3610.3394 rms=3611.7703 stack=5708
+ZHOP rate=44100 hop=54 cycles=95124826 instructions=95124822 last128=94941586 us=297265 err=14.6208 expected=4366.1620 rms=4364.3893 stack=5708
+ZHOP rate=44100 hop=55 cycles=94996835 instructions=94996831 last128=94813595 us=296865 err=18.4343 expected=4316.5068 rms=4311.8545 stack=5708
+ZBENCH_DONE
+
+RESULT {"ms":114112,"cycles":9756258630,"emulatedUs":31039373,"mhz":320,"psram":16777216,"harts":2,"pcs":["2f005002","2f005002"],"batches":39352}

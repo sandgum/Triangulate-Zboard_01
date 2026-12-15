@@ -1,0 +1,21 @@
+model,set,n,backing_loss_90th_db,sudden_drop_90th_db,windows_down_over_3dB_pct,surviving_vocal_db,compiled_residual_db,fewer_deep_dips_tracks,smaller_abrupt_drop_tracks
+Balanced,HTDemucs,100,6.157,2.022,32.856,-13.8,-8.354,0,0
+Balanced,Genre,46,1.684,0.807,1.806,-1.972,-6.291,0,0
+Balanced,Electronic,12,2.377,1.417,5.166,-2.019,-6.251,0,0
+Balanced,True stems 44.1,1,1.782,0.499,2.162,-3.558,-8.147,0,0
+Balanced,True stems 48,1,1.731,0.452,2.908,-3.116,-7.826,0,0
+Steady,HTDemucs,100,3.736,1.536,15.31,-12.765,-8.747,97,95
+Steady,Genre,46,1.261,0.573,0.482,-1.218,-5.796,32,34
+Steady,Electronic,12,1.668,0.967,1.435,-1.312,-5.757,11,10
+Steady,True stems 44.1,1,1.084,0.357,0.038,-2.651,-7.409,1,1
+Steady,True stems 48,1,1.097,0.316,0.736,-2.469,-7.285,1,1
+Wide INT8,HTDemucs,100,5.592,1.998,31.564,-13.417,-8.521,88,84
+Wide INT8,Genre,46,1.695,0.803,1.76,-1.915,-6.239,13,30
+Wide INT8,Electronic,12,2.282,1.393,5.166,-1.991,-6.236,4,6
+Wide INT8,True stems 44.1,1,1.715,0.456,1.935,-3.523,-8.123,1,1
+Wide INT8,True stems 48,1,1.593,0.425,2.558,-3.144,-7.857,1,1
+Strong,HTDemucs,100,8.336,2.782,47.667,-16.364,-7.217,0,0
+Strong,Genre,46,2.276,1.046,4.292,-2.886,-6.632,0,0
+Strong,Electronic,12,3.172,1.802,11.443,-2.967,-6.499,0,0
+Strong,True stems 44.1,1,2.477,0.673,6.525,-4.591,-8.7,0,0
+Strong,True stems 48,1,2.503,0.622,8.059,-4.047,-8.411,0,0

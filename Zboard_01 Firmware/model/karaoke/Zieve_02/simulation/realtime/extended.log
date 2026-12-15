@@ -1,0 +1,1636 @@
+0x2000 bootloader/bootloader.bin 21440
+0x8000 partition_table/partition-table.bin 3072
+0x10000 zieve_bench.bin 7889504
+[esp_emu::machine] ROM ELF: 4045 symbols loaded
+[esp_emu::machine] ROM ELF loaded, 22 functions patched for interception
+[esp_emu::machine] PSRAM configured as 16384 KB
+[esp_emu::machine] CPU reset at ROM entry: PC=0x2F800000, SP=0x2F07C600
+CONFIG 1 16777216 320
+ESP-ROM:esp32s31-20251218
+Build:Dec 18 2025
+rst:0x1 (POWERON),boot:0x12 (SPI_FAST_FLASH_BOOT)
+SPI mode:DIO, clock div:1
+load:0x2f0740c0,len:0x15f8
+load:0x2f06a2b0,len:0xc94
+load:0x2f06cfb0,len:0x30d4
+entry 0x2f06a2ba
+I (3) boot: ESP-IDF 2ef4b3a9 2nd stage bootloader
+I (3) boot: compile time Dec 16 2026 10:24:48
+I (3) boot: chip revision: v0.0
+I (3) boot.esp32s31: SPI Speed      : 80MHz
+I (3) boot.esp32s31: SPI Mode       : DIO
+I (3) boot.esp32s31: SPI Flash Size : 16MB
+I (3) boot: Partition Table:
+I (3) boot: ## Label            Usage          Type ST Offset   Length
+I (3) boot:  0              nvs        WiFi data 01 02 00009000 00005000
+I (3) boot:  1          otadata         OTA data 01 00 0000e000 00002000
+I (3) boot:  2            ota_0          OTA app 00 10 00010000 007f0000
+I (3) boot:  3            ota_1          OTA app 00 11 00800000 007f0000
+I (3) boot: No factory image, trying OTA 0
+I (3) esp_image: segment 0: paddr=00010020 vaddr=40030020 size=74ce90h (7655056) map
+I (589) esp_image: segment 1: paddr=0075ceb8 vaddr=2f000000 size=03160h ( 12640) load
+I (591) esp_image: segment 2: paddr=00760020 vaddr=40000020 size=2a708h (173832) map
+I (604) esp_image: segment 3: paddr=0078a730 vaddr=2f003160 size=0bb0ch ( 47884) load
+I (611) boot: Loaded app from partition at offset 0x10000
+I (611) boot: Set actual ota_seq=1 in otadata[0]
+W pmu_init: blk_version is less than 1, pvt function not supported in efuse.
+I (614) oct_psram: vendor id    : 0x0d (AP)
+I (614) oct_psram: Latency      : 0x01 (Fixed)
+I (614) oct_psram: DriveStr.    : 0x00 (25 Ohm)
+I (614) oct_psram: dev id       : 0x01 (generation 2)
+I (614) oct_psram: density      : 0x05 (128 Mbit)
+I (614) oct_psram: good-die     : 0x06 (Pass)
+I (614) oct_psram: SRF          : 0x00 (Slow Refresh)
+I (614) oct_psram: BurstType    : 0x00 ( Wrap)
+I (614) oct_psram: BurstLen     : 0x03 (2048 Byte)
+I (614) oct_psram: BitMode      : 0x00 (X8 Mode)
+I (614) oct_psram: Readlatency  : 0x04 (14 cycles@Fixed)
+I (614) oct_psram: DriveStrength: 0x00 (1/1)
+I (614) MSPI Timing: Enter psram timing tuning
+I (716) esp_psram: Found 16MB PSRAM device
+I (716) esp_psram: Speed: 200MHz
+I (716) cpu_start: Multicore app
+I (900) esp_psram: SPI SRAM memory test OK
+I (908) cpu_start: GPIO 59 and 58 are used as console UART I/O pins
+I (908) cpu_start: Pro cpu start user code
+I (908) cpu_start: cpu freq: 320000000 Hz
+I (908) app_init: Application information:
+I (908) app_init: Project name:     zieve_bench
+I (908) app_init: App version:      0.2.0
+I (908) app_init: Compile time:     Dec 16 2026 10:25:06
+I (908) app_init: ELF file SHA256:  0bc993158...
+I (908) app_init: ESP-IDF:          2ef4b3a9
+I (908) efuse_init: Min chip rev:     v0.0
+I (908) efuse_init: Max chip rev:     v0.99 
+I (908) efuse_init: Chip rev:         v0.0
+I (908) heap_init: Initializing. RAM available for dynamic allocation:
+I (908) heap_init: At 2F018C90 len 00062320 (392 KiB): RAM
+I (908) heap_init: At 2F07AFB0 len 000041C0 (16 KiB): RAM
+I (908) heap_init: At 2E000000 len 00007FE8 (31 KiB): RTCRAM
+I (908) esp_psram: Adding pool of 16384K of PSRAM memory to heap allocator
+I (908) spi_flash: detected chip: gd
+I (908) spi_flash: flash io: dio
+I (908) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (908) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (909) main_task: Started on CPU0
+I (909) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (909) main_task: Calling app_main()
+ZBENCH_BEGIN
+ZISA expect=-2560 result=-2560
+ZCHECK kernels=14 rows=60
+ZMEM phase=start external=16774784 internal=428071 dma=396063 largest_int=344064 largest_ext=16515072 low_int=428071 low_ext=16774784
+ZMEM phase=weights external=12360024 internal=428071 dma=396063 largest_int=344064 largest_ext=12320768 low_int=428071 low_ext=12360024
+ZCONFIG core=1 psram=16777216 state=2737168 dsp=2737824 delay=22528
+ZMEM phase=running external=9622196 internal=419771 dma=387763 largest_int=344064 largest_ext=9437184 low_int=419771 low_ext=9622196
+ZCAL nops=4096 cycles=4099 instructions=4097
+ZPASS loaded=0
+ZHOP rate=48000 hop=-1 cycles=40679 instructions=40676 last128=5086 us=127 err=0.0000 expected=7641.4538 rms=7641.4538 stack=6608
+I (958) main_task: Returned from app_main()
+ZHOP rate=48000 hop=0 cycles=1728712 instructions=1728709 last128=1685846 us=5402 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=0 center=958068 wide=87124 highs=8
+ZHOP rate=48000 hop=1 cycles=1907620 instructions=1907617 last128=1864597 us=5961 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=1 center=958035 wide=265908 highs=8
+ZHOP rate=48000 hop=2 cycles=1988674 instructions=1988671 last128=1945651 us=6215 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=2 center=958035 wide=346962 highs=8
+ZHOP rate=48000 hop=3 cycles=2207205 instructions=2207202 last128=2164182 us=6897 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=3 center=958035 wide=565493 highs=8
+ZHOP rate=48000 hop=4 cycles=2190531 instructions=2190528 last128=2147508 us=6845 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=4 center=958035 wide=548819 highs=8
+ZHOP rate=48000 hop=5 cycles=2583951 instructions=2583948 last128=2540928 us=8075 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=5 center=1083191 wide=816325 highs=8
+ZHOP rate=48000 hop=6 cycles=2583951 instructions=2583948 last128=2540928 us=8075 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=6 center=1083191 wide=816325 highs=8
+ZHOP rate=48000 hop=7 cycles=2589705 instructions=2589702 last128=2546682 us=8093 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=7 center=1085055 wide=799645 highs=8
+ZHOP rate=48000 hop=8 cycles=2588448 instructions=2588445 last128=2545425 us=8089 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=8 center=1083798 wide=799645 highs=8
+ZHOP rate=48000 hop=9 cycles=2822995 instructions=2822992 last128=2779972 us=8822 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=9 center=1083952 wide=1034796 highs=8
+ZHOP rate=48000 hop=10 cycles=2823127 instructions=2823124 last128=2780104 us=8822 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=10 center=1084084 wide=1034796 highs=8
+ZHOP rate=48000 hop=11 cycles=2822500 instructions=2822497 last128=2779477 us=8820 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=11 center=1083457 wide=1034796 highs=8
+ZHOP rate=48000 hop=12 cycles=2822395 instructions=2822392 last128=2779372 us=8820 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=12 center=1083352 wide=1034796 highs=8
+ZHOP rate=48000 hop=13 cycles=2805648 instructions=2805645 last128=2762625 us=8768 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=13 center=1083279 wide=1018122 highs=8
+ZHOP rate=48000 hop=14 cycles=2805667 instructions=2805664 last128=2762644 us=8768 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=14 center=1083298 wide=1018122 highs=8
+ZHOP rate=48000 hop=15 cycles=2805908 instructions=2805905 last128=2762885 us=8768 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=15 center=1083539 wide=1018122 highs=8
+ZHOP rate=48000 hop=16 cycles=2805368 instructions=2805365 last128=2762345 us=8767 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=16 center=1083007 wide=1018122 highs=8
+ZHOP rate=48000 hop=17 cycles=3040132 instructions=3040129 last128=2997109 us=9500 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=17 center=1082639 wide=1253274 highs=8
+ZHOP rate=48000 hop=18 cycles=3234325 instructions=3234322 last128=3191302 us=10107 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=18 center=1082955 wide=1446389 highs=8
+ZHOP rate=48000 hop=19 cycles=3331259 instructions=3331256 last128=3288236 us=10410 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=19 center=1082891 wide=1544145 highs=8
+ZHOP rate=48000 hop=20 cycles=4080454 instructions=4080451 last128=4037431 us=12751 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=48000 hop=20 center=1082553 wide=2039188 highs=255246
+ZHOP rate=48000 hop=21 cycles=4049327 instructions=4049324 last128=4006304 us=12654 err=38.9273 expected=0.0000 rms=38.9273 stack=3340
+ZCOST rate=48000 hop=21 center=1082730 wide=2007914 highs=255246
+ZHOP rate=48000 hop=22 cycles=4049456 instructions=4049453 last128=4006433 us=12654 err=52.3237 expected=7232.9889 rms=7218.2795 stack=3340
+ZCOST rate=48000 hop=22 center=1082853 wide=2007914 highs=255246
+ZHOP rate=48000 hop=23 cycles=4049090 instructions=4049087 last128=4006067 us=12653 err=103.0568 expected=6683.3283 rms=6632.6219 stack=3340
+ZCOST rate=48000 hop=23 center=1082401 wide=2007914 highs=255246
+ZHOP rate=48000 hop=24 cycles=4049426 instructions=4049423 last128=4006403 us=12654 err=154.0946 expected=6715.5568 rms=6646.8692 stack=3340
+ZCOST rate=48000 hop=24 center=1082633 wide=2007914 highs=255246
+ZHOP rate=48000 hop=25 cycles=4032921 instructions=4032918 last128=3989898 us=12603 err=181.1115 expected=5909.3016 rms=5859.3620 stack=3340
+ZCOST rate=48000 hop=25 center=1082948 wide=1991240 highs=256004
+ZHOP rate=48000 hop=26 cycles=4033341 instructions=4033338 last128=3990318 us=12604 err=206.8552 expected=5150.6992 rms=5084.9848 stack=3340
+ZCOST rate=48000 hop=26 center=1083466 wide=1991240 highs=256004
+ZHOP rate=48000 hop=27 cycles=4033579 instructions=4033576 last128=3990556 us=12605 err=194.4001 expected=5752.0235 rms=5678.8894 stack=3340
+ZCOST rate=48000 hop=27 center=1083678 wide=1991240 highs=256004
+ZHOP rate=48000 hop=28 cycles=4033770 instructions=4033767 last128=3990747 us=12605 err=168.4657 expected=5184.0322 rms=5135.9448 stack=3340
+ZCOST rate=48000 hop=28 center=1083833 wide=1991240 highs=256004
+ZHOP rate=48000 hop=29 cycles=4033760 instructions=4033757 last128=3990737 us=12605 err=144.5818 expected=4975.6990 rms=4922.9231 stack=3340
+ZCOST rate=48000 hop=29 center=1083825 wide=1991240 highs=256004
+ZHOP rate=48000 hop=30 cycles=4033085 instructions=4033082 last128=3990062 us=12603 err=127.9507 expected=4898.2018 rms=4842.5259 stack=3340
+ZCOST rate=48000 hop=30 center=1083188 wide=1991240 highs=256004
+ZHOP rate=48000 hop=31 cycles=4033236 instructions=4033233 last128=3990213 us=12604 err=115.4430 expected=4033.9642 rms=3976.2001 stack=3340
+ZCOST rate=48000 hop=31 center=1083275 wide=1991240 highs=256004
+ZHOP rate=48000 hop=32 cycles=4033036 instructions=4033033 last128=3990013 us=12603 err=95.3074 expected=4013.3858 rms=3983.8523 stack=3340
+ZCOST rate=48000 hop=32 center=1083109 wide=1991240 highs=256004
+ZHOP rate=48000 hop=33 cycles=4032670 instructions=4032667 last128=3989647 us=12602 err=65.9445 expected=3880.3039 rms=3858.2429 stack=3340
+ZCOST rate=48000 hop=33 center=1082695 wide=1991240 highs=256004
+ZHOP rate=48000 hop=34 cycles=4032924 instructions=4032921 last128=3989901 us=12603 err=41.0661 expected=6995.5555 rms=6979.2854 stack=3340
+ZCOST rate=48000 hop=34 center=1082989 wide=1991240 highs=256004
+ZHOP rate=48000 hop=35 cycles=4033083 instructions=4033080 last128=3990060 us=12603 err=39.1176 expected=6453.3249 rms=6433.5151 stack=3340
+ZCOST rate=48000 hop=35 center=1083118 wide=1991240 highs=256004
+ZHOP rate=48000 hop=36 cycles=4033044 instructions=4033041 last128=3990021 us=12603 err=50.4688 expected=6050.1804 rms=6020.7058 stack=3340
+ZCOST rate=48000 hop=36 center=1083115 wide=1991240 highs=256004
+ZHOP rate=48000 hop=37 cycles=4033546 instructions=4033543 last128=3990523 us=12605 err=83.4885 expected=5621.4945 rms=5577.3052 stack=3340
+ZCOST rate=48000 hop=37 center=1083613 wide=1991240 highs=256004
+ZHOP rate=48000 hop=38 cycles=4033108 instructions=4033105 last128=3990085 us=12603 err=111.8410 expected=6521.6501 rms=6444.1492 stack=3340
+ZCOST rate=48000 hop=38 center=1083207 wide=1991240 highs=256004
+ZHOP rate=48000 hop=39 cycles=4032853 instructions=4032850 last128=3989830 us=12603 err=104.5977 expected=5942.4704 rms=5864.3451 stack=3340
+ZCOST rate=48000 hop=39 center=1082948 wide=1991240 highs=256004
+ZHOP rate=48000 hop=40 cycles=4033014 instructions=4033011 last128=3989991 us=12603 err=99.6795 expected=6435.4542 rms=6376.3469 stack=3340
+ZCOST rate=48000 hop=40 center=1082985 wide=1991240 highs=256004
+ZHOP rate=48000 hop=41 cycles=4032821 instructions=4032818 last128=3989798 us=12602 err=85.4927 expected=5916.6976 rms=5877.0324 stack=3340
+ZCOST rate=48000 hop=41 center=1082756 wide=1991240 highs=256004
+ZHOP rate=48000 hop=42 cycles=4032331 instructions=4032328 last128=3989308 us=12601 err=90.7492 expected=5734.5056 rms=5702.9142 stack=3340
+ZCOST rate=48000 hop=42 center=1082082 wide=1991240 highs=256004
+ZHOP rate=48000 hop=43 cycles=4032397 instructions=4032394 last128=3989374 us=12601 err=86.1488 expected=5759.7941 rms=5741.4069 stack=3340
+ZCOST rate=48000 hop=43 center=1082182 wide=1991240 highs=256004
+ZHOP rate=48000 hop=44 cycles=4033246 instructions=4033243 last128=3990223 us=12604 err=96.1443 expected=5624.8206 rms=5597.9395 stack=3340
+ZCOST rate=48000 hop=44 center=1082901 wide=1991240 highs=256004
+ZHOP rate=48000 hop=45 cycles=4034253 instructions=4034250 last128=3991230 us=12607 err=116.2978 expected=5963.7450 rms=5929.4167 stack=3340
+ZCOST rate=48000 hop=45 center=1083796 wide=1991240 highs=256004
+ZHOP rate=48000 hop=46 cycles=4034036 instructions=4034033 last128=3991013 us=12606 err=101.1768 expected=6329.0573 rms=6315.2636 stack=3340
+ZCOST rate=48000 hop=46 center=1083445 wide=1991240 highs=256004
+ZHOP rate=48000 hop=47 cycles=4034327 instructions=4034324 last128=3991304 us=12607 err=121.6007 expected=6043.1807 rms=6025.0179 stack=3340
+ZCOST rate=48000 hop=47 center=1083618 wide=1991240 highs=256004
+ZHOP rate=48000 hop=48 cycles=4033507 instructions=4033504 last128=3990484 us=12605 err=144.0490 expected=5772.2128 rms=5719.3009 stack=3340
+ZCOST rate=48000 hop=48 center=1082846 wide=1991240 highs=256004
+ZHOP rate=48000 hop=49 cycles=4033578 instructions=4033575 last128=3990555 us=12605 err=131.7783 expected=5862.5982 rms=5808.8736 stack=3340
+ZCOST rate=48000 hop=49 center=1082927 wide=1991240 highs=256004
+ZHOP rate=48000 hop=50 cycles=4034264 instructions=4034261 last128=3991241 us=12607 err=124.3890 expected=4856.9372 rms=4811.5060 stack=3340
+ZCOST rate=48000 hop=50 center=1083445 wide=1991240 highs=256004
+ZHOP rate=48000 hop=51 cycles=4033779 instructions=4033776 last128=3990756 us=12605 err=136.5093 expected=4547.8075 rms=4488.7303 stack=3340
+ZCOST rate=48000 hop=51 center=1083080 wide=1991240 highs=256004
+ZHOP rate=48000 hop=52 cycles=4033641 instructions=4033638 last128=3990618 us=12605 err=133.5983 expected=4813.7686 rms=4748.8825 stack=3340
+ZCOST rate=48000 hop=52 center=1083230 wide=1991240 highs=256004
+ZHOP rate=48000 hop=53 cycles=4032679 instructions=4032676 last128=3989656 us=12602 err=133.3764 expected=4285.9233 rms=4230.8499 stack=3340
+ZCOST rate=48000 hop=53 center=1082500 wide=1991240 highs=256004
+ZHOP rate=48000 hop=54 cycles=4032763 instructions=4032760 last128=3989740 us=12602 err=102.3133 expected=3717.8787 rms=3683.6666 stack=3340
+ZCOST rate=48000 hop=54 center=1082790 wide=1991240 highs=256004
+ZHOP rate=48000 hop=55 cycles=4033059 instructions=4033056 last128=3990036 us=12603 err=59.7036 expected=3651.9019 rms=3631.9544 stack=3340
+ZCOST rate=48000 hop=55 center=1083010 wide=1991240 highs=256004
+ZHOP rate=48000 hop=56 cycles=4033601 instructions=4033598 last128=3990578 us=12605 err=53.7257 expected=3602.2006 rms=3596.7683 stack=3340
+ZCOST rate=48000 hop=56 center=1083498 wide=1991240 highs=256004
+ZHOP rate=48000 hop=57 cycles=4034187 instructions=4034184 last128=3991164 us=12607 err=57.6874 expected=4473.9885 rms=4463.1333 stack=3340
+ZCOST rate=48000 hop=57 center=1082895 wide=1991998 highs=256004
+ZHOP rate=48000 hop=58 cycles=4034044 instructions=4034041 last128=3991021 us=12606 err=69.9046 expected=4094.6272 rms=4079.3935 stack=3340
+ZCOST rate=48000 hop=58 center=1083399 wide=1991240 highs=256004
+ZHOP rate=48000 hop=59 cycles=4033312 instructions=4033309 last128=3990289 us=12604 err=128.0831 expected=4052.2663 rms=4011.9764 stack=3340
+ZCOST rate=48000 hop=59 center=1082553 wide=1991240 highs=256004
+ZHOP rate=48000 hop=60 cycles=4032856 instructions=4032853 last128=3989833 us=12603 err=156.4898 expected=4294.4421 rms=4239.7677 stack=3340
+ZCOST rate=48000 hop=60 center=1082051 wide=1991240 highs=256004
+ZHOP rate=48000 hop=61 cycles=4033126 instructions=4033123 last128=3990103 us=12603 err=112.6113 expected=4333.1619 rms=4301.7699 stack=3340
+ZCOST rate=48000 hop=61 center=1082245 wide=1991240 highs=256004
+ZHOP rate=48000 hop=62 cycles=4033665 instructions=4033662 last128=3990642 us=12605 err=134.2974 expected=3943.3763 rms=3911.2805 stack=3340
+ZCOST rate=48000 hop=62 center=1082772 wide=1991240 highs=256004
+ZHOP rate=48000 hop=63 cycles=4035351 instructions=4035348 last128=3992328 us=12610 err=183.9738 expected=4239.7734 rms=4189.2639 stack=3340
+ZCOST rate=48000 hop=63 center=1084510 wide=1991240 highs=255246
+ZHOP rate=48000 hop=64 cycles=4035066 instructions=4035063 last128=3992043 us=12610 err=191.8388 expected=4206.7698 rms=4172.2974 stack=3340
+ZCOST rate=48000 hop=64 center=1084275 wide=1991240 highs=255246
+ZHOP rate=48000 hop=65 cycles=4034602 instructions=4034599 last128=3991579 us=12608 err=152.3402 expected=4148.1179 rms=4125.8269 stack=3340
+ZCOST rate=48000 hop=65 center=1083817 wide=1991240 highs=256004
+ZHOP rate=48000 hop=66 cycles=4033797 instructions=4033794 last128=3990774 us=12606 err=163.7556 expected=4595.0887 rms=4559.6818 stack=3340
+ZCOST rate=48000 hop=66 center=1082924 wide=1991240 highs=256004
+ZHOP rate=48000 hop=67 cycles=4033976 instructions=4033973 last128=3990953 us=12606 err=193.7717 expected=5125.8151 rms=5086.7041 stack=3340
+ZCOST rate=48000 hop=67 center=1083225 wide=1991240 highs=256004
+ZHOP rate=48000 hop=68 cycles=4033724 instructions=4033721 last128=3990701 us=12605 err=215.7086 expected=5183.9434 rms=5144.1315 stack=3340
+ZCOST rate=48000 hop=68 center=1082957 wide=1991240 highs=256004
+ZHOP rate=48000 hop=69 cycles=4033799 instructions=4033796 last128=3990776 us=12606 err=203.3353 expected=5205.7998 rms=5162.5827 stack=3340
+ZCOST rate=48000 hop=69 center=1082998 wide=1991240 highs=256004
+ZHOP rate=48000 hop=70 cycles=4033515 instructions=4033512 last128=3990492 us=12605 err=149.4936 expected=4860.6389 rms=4832.5452 stack=3340
+ZCOST rate=48000 hop=70 center=1082954 wide=1991240 highs=256004
+ZHOP rate=48000 hop=71 cycles=4033719 instructions=4033716 last128=3990696 us=12605 err=57.0451 expected=4666.6095 rms=4659.8679 stack=3340
+ZCOST rate=48000 hop=71 center=1083390 wide=1991240 highs=256004
+ZHOP rate=48000 hop=72 cycles=4033573 instructions=4033570 last128=3990550 us=12605 err=114.8460 expected=4464.7901 rms=4449.6671 stack=3340
+ZCOST rate=48000 hop=72 center=1083614 wide=1991240 highs=256004
+ZHOP rate=48000 hop=73 cycles=4033663 instructions=4033660 last128=3990640 us=12605 err=44.4867 expected=4307.4961 rms=4298.6415 stack=3340
+ZCOST rate=48000 hop=73 center=1083768 wide=1991240 highs=256004
+ZHOP rate=48000 hop=74 cycles=4033656 instructions=4033653 last128=3990633 us=12605 err=35.1265 expected=4497.1622 rms=4490.7141 stack=3340
+ZCOST rate=48000 hop=74 center=1083683 wide=1991240 highs=256004
+ZHOP rate=48000 hop=75 cycles=4033022 instructions=4033019 last128=3989999 us=12603 err=47.0379 expected=4244.5313 rms=4229.0512 stack=3340
+ZCOST rate=48000 hop=75 center=1082973 wide=1991240 highs=256004
+ZHOP rate=48000 hop=76 cycles=4033414 instructions=4033411 last128=3990391 us=12604 err=52.1768 expected=4092.1190 rms=4089.7475 stack=3340
+ZCOST rate=48000 hop=76 center=1082925 wide=1991240 highs=256004
+ZHOP rate=48000 hop=77 cycles=4033898 instructions=4033895 last128=3990875 us=12606 err=72.7480 expected=4162.9445 rms=4168.0856 stack=3340
+ZCOST rate=48000 hop=77 center=1083151 wide=1991240 highs=256004
+ZHOP rate=48000 hop=78 cycles=4033759 instructions=4033756 last128=3990736 us=12605 err=56.4497 expected=3780.0376 rms=3786.3554 stack=3340
+ZCOST rate=48000 hop=78 center=1083344 wide=1991240 highs=256004
+ZHOP rate=48000 hop=79 cycles=4033458 instructions=4033455 last128=3990435 us=12604 err=59.6817 expected=4013.5840 rms=4028.9862 stack=3340
+ZCOST rate=48000 hop=79 center=1083091 wide=1991240 highs=256004
+ZHOP rate=48000 hop=80 cycles=4033395 instructions=4033392 last128=3990372 us=12604 err=83.0715 expected=4293.1817 rms=4302.6407 stack=3340
+ZCOST rate=48000 hop=80 center=1083082 wide=1991240 highs=256004
+ZHOP rate=48000 hop=81 cycles=4033596 instructions=4033593 last128=3990573 us=12605 err=74.4637 expected=4318.2032 rms=4312.7452 stack=3340
+ZCOST rate=48000 hop=81 center=1083313 wide=1991240 highs=256004
+ZHOP rate=48000 hop=82 cycles=4033560 instructions=4033557 last128=3990537 us=12605 err=75.3029 expected=4363.1592 rms=4351.5768 stack=3340
+ZCOST rate=48000 hop=82 center=1083183 wide=1991240 highs=256004
+ZHOP rate=48000 hop=83 cycles=4033523 instructions=4033520 last128=3990500 us=12605 err=95.2250 expected=4362.3999 rms=4349.5411 stack=3340
+ZCOST rate=48000 hop=83 center=1083068 wide=1991240 highs=256004
+ZHOP rate=48000 hop=84 cycles=4034017 instructions=4034014 last128=3990994 us=12606 err=104.2965 expected=4123.9277 rms=4097.6208 stack=3340
+ZCOST rate=48000 hop=84 center=1083312 wide=1991240 highs=256004
+ZHOP rate=48000 hop=85 cycles=4033788 instructions=4033785 last128=3990765 us=12606 err=105.5140 expected=3962.2255 rms=3929.6992 stack=3340
+ZCOST rate=48000 hop=85 center=1082915 wide=1991240 highs=256004
+ZHOP rate=48000 hop=86 cycles=4034102 instructions=4034099 last128=3991079 us=12607 err=111.4975 expected=3785.0322 rms=3748.1385 stack=3340
+ZCOST rate=48000 hop=86 center=1083147 wide=1991240 highs=256004
+ZHOP rate=48000 hop=87 cycles=4034328 instructions=4034325 last128=3991305 us=12607 err=107.8125 expected=3881.6121 rms=3848.3597 stack=3340
+ZCOST rate=48000 hop=87 center=1082678 wide=1991998 highs=256004
+ZHOP rate=48000 hop=88 cycles=4033637 instructions=4033634 last128=3990614 us=12605 err=115.2062 expected=3498.7294 rms=3475.8820 stack=3340
+ZCOST rate=48000 hop=88 center=1082654 wide=1991240 highs=256004
+ZHOP rate=48000 hop=89 cycles=4034473 instructions=4034470 last128=3991450 us=12608 err=100.7539 expected=3758.9292 rms=3745.5893 stack=3340
+ZCOST rate=48000 hop=89 center=1082757 wide=1991998 highs=256004
+ZHOP rate=48000 hop=90 cycles=4034197 instructions=4034194 last128=3991174 us=12607 err=97.3277 expected=4067.5366 rms=4055.3486 stack=3340
+ZCOST rate=48000 hop=90 center=1083220 wide=1991240 highs=256004
+ZHOP rate=48000 hop=91 cycles=4033796 instructions=4033793 last128=3990773 us=12606 err=89.4143 expected=4101.1821 rms=4089.3575 stack=3340
+ZCOST rate=48000 hop=91 center=1082927 wide=1991240 highs=256004
+ZHOP rate=48000 hop=92 cycles=4033228 instructions=4033225 last128=3990205 us=12604 err=117.0917 expected=4734.4726 rms=4691.2978 stack=3340
+ZCOST rate=48000 hop=92 center=1082399 wide=1991240 highs=256004
+ZHOP rate=48000 hop=93 cycles=4033309 instructions=4033306 last128=3990286 us=12604 err=178.4077 expected=4842.0256 rms=4746.4660 stack=3340
+ZCOST rate=48000 hop=93 center=1082574 wide=1991240 highs=256004
+ZHOP rate=48000 hop=94 cycles=4033974 instructions=4033971 last128=3990951 us=12606 err=179.6917 expected=4540.6016 rms=4443.0060 stack=3340
+ZCOST rate=48000 hop=94 center=1083175 wide=1991240 highs=256004
+ZHOP rate=48000 hop=95 cycles=4033339 instructions=4033336 last128=3990316 us=12604 err=149.8357 expected=4392.3940 rms=4314.2038 stack=3340
+ZCOST rate=48000 hop=95 center=1082476 wide=1991240 highs=256004
+ZHOP rate=48000 hop=96 cycles=4033320 instructions=4033317 last128=3990297 us=12604 err=134.6288 expected=4222.6738 rms=4161.1704 stack=3340
+ZCOST rate=48000 hop=96 center=1082441 wide=1991240 highs=256004
+ZHOP rate=48000 hop=97 cycles=4033600 instructions=4033597 last128=3990577 us=12605 err=149.6510 expected=4370.3836 rms=4313.2609 stack=3340
+ZCOST rate=48000 hop=97 center=1082717 wide=1991240 highs=256004
+ZHOP rate=48000 hop=98 cycles=4033311 instructions=4033308 last128=3990288 us=12604 err=135.4403 expected=4410.8632 rms=4361.2976 stack=3340
+ZCOST rate=48000 hop=98 center=1082494 wide=1991240 highs=256004
+ZHOP rate=48000 hop=99 cycles=4033607 instructions=4033604 last128=3990584 us=12605 err=94.0682 expected=4189.7304 rms=4159.9431 stack=3340
+ZCOST rate=48000 hop=99 center=1082872 wide=1991240 highs=256004
+ZHOP rate=48000 hop=100 cycles=4034014 instructions=4034011 last128=3990991 us=12606 err=72.7814 expected=4256.9402 rms=4231.9515 stack=3340
+ZCOST rate=48000 hop=100 center=1083477 wide=1991240 highs=256004
+ZHOP rate=48000 hop=101 cycles=4034279 instructions=4034276 last128=3991256 us=12607 err=67.9780 expected=4350.0359 rms=4325.9906 stack=3340
+ZCOST rate=48000 hop=101 center=1083894 wide=1991240 highs=256004
+ZHOP rate=48000 hop=102 cycles=4033155 instructions=4033152 last128=3990132 us=12604 err=56.2147 expected=4289.9371 rms=4277.1231 stack=3340
+ZCOST rate=48000 hop=102 center=1082842 wide=1991240 highs=256004
+ZHOP rate=48000 hop=103 cycles=4034473 instructions=4034470 last128=3991450 us=12608 err=63.0430 expected=4330.6089 rms=4319.2184 stack=3340
+ZCOST rate=48000 hop=103 center=1084144 wide=1991240 highs=256004
+ZHOP rate=48000 hop=104 cycles=4034737 instructions=4034734 last128=3991714 us=12608 err=76.6383 expected=4354.0301 rms=4335.5754 stack=3340
+ZCOST rate=48000 hop=104 center=1084524 wide=1991240 highs=256004
+ZHOP rate=48000 hop=105 cycles=4035233 instructions=4035230 last128=3992210 us=12610 err=74.7824 expected=4689.6824 rms=4670.4564 stack=3340
+ZCOST rate=48000 hop=105 center=1084320 wide=1991240 highs=255246
+ZHOP rate=48000 hop=106 cycles=4034294 instructions=4034291 last128=3991271 us=12607 err=57.1511 expected=3550.5059 rms=3523.3772 stack=3340
+ZCOST rate=48000 hop=106 center=1083641 wide=1991240 highs=256004
+ZHOP rate=48000 hop=107 cycles=4035086 instructions=4035083 last128=3992063 us=12610 err=64.5522 expected=3475.5205 rms=3442.9868 stack=3340
+ZCOST rate=48000 hop=107 center=1083598 wide=1991998 highs=256004
+ZHOP rate=48000 hop=108 cycles=4033761 instructions=4033758 last128=3990738 us=12605 err=58.6027 expected=3310.7646 rms=3290.9743 stack=3340
+ZCOST rate=48000 hop=108 center=1083316 wide=1991240 highs=256004
+ZHOP rate=48000 hop=109 cycles=4032809 instructions=4032806 last128=3989786 us=12602 err=62.6838 expected=3376.2139 rms=3351.5840 stack=3340
+ZCOST rate=48000 hop=109 center=1082516 wide=1991240 highs=256004
+ZHOP rate=48000 hop=110 cycles=4032921 instructions=4032918 last128=3989898 us=12603 err=58.2381 expected=3070.2764 rms=3046.4478 stack=3340
+ZCOST rate=48000 hop=110 center=1082628 wide=1991240 highs=256004
+ZHOP rate=48000 hop=111 cycles=4032440 instructions=4032437 last128=3989417 us=12601 err=50.4000 expected=3013.6722 rms=2998.4717 stack=3340
+ZCOST rate=48000 hop=111 center=1082403 wide=1991240 highs=256004
+ZHOP rate=48000 hop=112 cycles=4033290 instructions=4033287 last128=3990267 us=12604 err=47.4080 expected=3420.0807 rms=3406.4757 stack=3340
+ZCOST rate=48000 hop=112 center=1082568 wide=1991998 highs=256004
+ZHOP rate=48000 hop=113 cycles=4032973 instructions=4032970 last128=3989950 us=12603 err=108.3460 expected=3803.0721 rms=3753.3191 stack=3340
+ZCOST rate=48000 hop=113 center=1083000 wide=1991240 highs=256004
+ZHOP rate=48000 hop=114 cycles=4033228 instructions=4033225 last128=3990205 us=12603 err=123.2362 expected=3996.6407 rms=3960.1729 stack=3340
+ZCOST rate=48000 hop=114 center=1082554 wide=1991998 highs=256004
+ZHOP rate=48000 hop=115 cycles=4032842 instructions=4032839 last128=3989819 us=12603 err=129.0835 expected=4792.4240 rms=4732.6682 stack=3340
+ZCOST rate=48000 hop=115 center=1082903 wide=1991240 highs=256004
+ZHOP rate=48000 hop=116 cycles=4032733 instructions=4032730 last128=3989710 us=12602 err=284.7627 expected=5352.6683 rms=5183.7423 stack=3340
+ZCOST rate=48000 hop=116 center=1082798 wide=1991240 highs=256004
+ZHOP rate=48000 hop=117 cycles=4033039 instructions=4033036 last128=3990016 us=12603 err=276.9206 expected=4928.9543 rms=4812.7194 stack=3340
+ZCOST rate=48000 hop=117 center=1083120 wide=1991240 highs=256004
+ZHOP rate=48000 hop=118 cycles=4032648 instructions=4032645 last128=3989625 us=12602 err=167.0660 expected=4582.2304 rms=4526.5871 stack=3340
+ZCOST rate=48000 hop=118 center=1082739 wide=1991240 highs=256004
+ZHOP rate=48000 hop=119 cycles=4032916 instructions=4032913 last128=3989893 us=12603 err=124.9924 expected=4539.3637 rms=4508.6468 stack=3340
+ZCOST rate=48000 hop=119 center=1083005 wide=1991240 highs=256004
+ZHOP rate=48000 hop=120 cycles=4032663 instructions=4032660 last128=3989640 us=12602 err=189.1011 expected=4241.4874 rms=4185.8262 stack=3340
+ZCOST rate=48000 hop=120 center=1082712 wide=1991240 highs=256004
+ZHOP rate=48000 hop=121 cycles=4032717 instructions=4032714 last128=3989694 us=12602 err=130.1466 expected=4275.6812 rms=4237.5285 stack=3340
+ZCOST rate=48000 hop=121 center=1082796 wide=1991240 highs=256004
+ZHOP rate=48000 hop=122 cycles=4032656 instructions=4032653 last128=3989633 us=12602 err=94.8068 expected=4516.8528 rms=4474.7554 stack=3340
+ZCOST rate=48000 hop=122 center=1082707 wide=1991240 highs=256004
+ZHOP rate=48000 hop=123 cycles=4032567 instructions=4032564 last128=3989544 us=12602 err=125.3523 expected=4691.5863 rms=4629.8348 stack=3340
+ZCOST rate=48000 hop=123 center=1082598 wide=1991240 highs=256004
+ZHOP rate=48000 hop=124 cycles=4032776 instructions=4032773 last128=3989753 us=12602 err=104.0945 expected=5523.5837 rms=5485.7627 stack=3340
+ZCOST rate=48000 hop=124 center=1082825 wide=1991240 highs=256004
+ZHOP rate=48000 hop=125 cycles=4032597 instructions=4032594 last128=3989574 us=12602 err=104.4438 expected=6398.5709 rms=6375.2474 stack=3340
+ZCOST rate=48000 hop=125 center=1082676 wide=1991240 highs=256004
+ZHOP rate=48000 hop=126 cycles=4032748 instructions=4032745 last128=3989725 us=12602 err=120.7793 expected=7285.2806 rms=7269.0344 stack=3340
+ZCOST rate=48000 hop=126 center=1082835 wide=1991240 highs=256004
+ZHOP rate=48000 hop=127 cycles=4033183 instructions=4033180 last128=3990160 us=12604 err=100.6602 expected=6802.6049 rms=6800.3390 stack=3340
+ZCOST rate=48000 hop=127 center=1083190 wide=1991240 highs=256004
+ZHOP rate=48000 hop=128 cycles=4032806 instructions=4032803 last128=3989783 us=12602 err=87.1288 expected=6648.1304 rms=6647.6015 stack=3340
+ZCOST rate=48000 hop=128 center=1082847 wide=1991240 highs=256004
+ZHOP rate=48000 hop=129 cycles=4033202 instructions=4033199 last128=3990179 us=12604 err=95.1008 expected=6669.0034 rms=6662.9199 stack=3340
+ZCOST rate=48000 hop=129 center=1083187 wide=1991240 highs=256004
+ZHOP rate=48000 hop=130 cycles=4033279 instructions=4033276 last128=3990256 us=12604 err=98.2662 expected=6681.7483 rms=6665.9059 stack=3340
+ZCOST rate=48000 hop=130 center=1083250 wide=1991240 highs=256004
+ZHOP rate=48000 hop=131 cycles=4033005 instructions=4033002 last128=3989982 us=12603 err=103.5119 expected=6680.1409 rms=6659.5143 stack=3340
+ZCOST rate=48000 hop=131 center=1083024 wide=1991240 highs=256004
+ZHOP rate=48000 hop=132 cycles=4032006 instructions=4032003 last128=3988983 us=12600 err=106.5351 expected=6721.4644 rms=6705.6976 stack=3340
+ZCOST rate=48000 hop=132 center=1082055 wide=1991240 highs=256004
+ZHOP rate=48000 hop=133 cycles=4031802 instructions=4031799 last128=3988779 us=12599 err=116.7297 expected=6614.6918 rms=6586.2824 stack=3340
+ZCOST rate=48000 hop=133 center=1081821 wide=1991240 highs=256004
+ZHOP rate=48000 hop=134 cycles=4032015 instructions=4032012 last128=3988992 us=12600 err=106.7356 expected=6092.2676 rms=6046.5220 stack=3340
+ZCOST rate=48000 hop=134 center=1082030 wide=1991240 highs=256004
+ZHOP rate=48000 hop=135 cycles=4031974 instructions=4031971 last128=3988951 us=12600 err=79.0996 expected=5344.9352 rms=5312.6825 stack=3340
+ZCOST rate=48000 hop=135 center=1081985 wide=1991240 highs=256004
+ZHOP rate=48000 hop=136 cycles=4031713 instructions=4031710 last128=3988690 us=12599 err=67.8736 expected=6140.6792 rms=6112.4961 stack=3340
+ZCOST rate=48000 hop=136 center=1081770 wide=1991240 highs=256004
+ZHOP rate=48000 hop=137 cycles=4031927 instructions=4031924 last128=3988904 us=12600 err=61.3027 expected=6057.6102 rms=6043.2594 stack=3340
+ZCOST rate=48000 hop=137 center=1081998 wide=1991240 highs=256004
+ZHOP rate=48000 hop=138 cycles=4031955 instructions=4031952 last128=3988932 us=12600 err=52.7054 expected=5884.3041 rms=5891.6961 stack=3340
+ZCOST rate=48000 hop=138 center=1082036 wide=1991240 highs=256004
+ZHOP rate=48000 hop=139 cycles=4032425 instructions=4032422 last128=3989402 us=12601 err=48.9036 expected=6117.6555 rms=6111.4858 stack=3340
+ZCOST rate=48000 hop=139 center=1082452 wide=1991240 highs=256004
+ZHOP rate=48000 hop=140 cycles=4032534 instructions=4032531 last128=3989511 us=12602 err=58.1784 expected=5896.8390 rms=5880.3140 stack=3340
+ZCOST rate=48000 hop=140 center=1082533 wide=1991240 highs=256004
+ZHOP rate=48000 hop=141 cycles=4032480 instructions=4032477 last128=3989457 us=12601 err=68.5412 expected=5726.7036 rms=5708.1546 stack=3340
+ZCOST rate=48000 hop=141 center=1082423 wide=1991240 highs=256004
+ZHOP rate=48000 hop=142 cycles=4032528 instructions=4032525 last128=3989505 us=12602 err=89.7949 expected=5404.1865 rms=5392.6213 stack=3340
+ZCOST rate=48000 hop=142 center=1082481 wide=1991240 highs=256004
+ZHOP rate=48000 hop=143 cycles=4032202 instructions=4032199 last128=3989179 us=12601 err=85.6152 expected=5025.4843 rms=5019.5629 stack=3340
+ZCOST rate=48000 hop=143 center=1082223 wide=1991240 highs=256004
+ZHOP rate=48000 hop=144 cycles=4032156 instructions=4032153 last128=3989133 us=12600 err=93.4714 expected=5202.4577 rms=5196.8688 stack=3340
+ZCOST rate=48000 hop=144 center=1082221 wide=1991240 highs=256004
+ZHOP rate=48000 hop=145 cycles=4032251 instructions=4032248 last128=3989228 us=12601 err=47.0618 expected=3510.0656 rms=3479.5283 stack=3340
+ZCOST rate=48000 hop=145 center=1082290 wide=1991240 highs=256004
+ZHOP rate=48000 hop=146 cycles=4032102 instructions=4032099 last128=3989079 us=12600 err=47.0393 expected=3773.6525 rms=3736.2138 stack=3340
+ZCOST rate=48000 hop=146 center=1082131 wide=1991240 highs=256004
+ZHOP rate=48000 hop=147 cycles=4032062 instructions=4032059 last128=3989039 us=12600 err=28.2046 expected=3786.3208 rms=3781.9353 stack=3340
+ZCOST rate=48000 hop=147 center=1082109 wide=1991240 highs=256004
+ZHOP rate=48000 hop=148 cycles=4032088 instructions=4032085 last128=3989065 us=12600 err=45.3104 expected=4148.3223 rms=4174.5859 stack=3340
+ZCOST rate=48000 hop=148 center=1082137 wide=1991240 highs=256004
+ZHOP rate=48000 hop=149 cycles=4032169 instructions=4032166 last128=3989146 us=12600 err=58.6483 expected=4052.4100 rms=4092.9421 stack=3340
+ZCOST rate=48000 hop=149 center=1082250 wide=1991240 highs=256004
+ZHOP rate=48000 hop=150 cycles=4032196 instructions=4032193 last128=3989173 us=12601 err=34.8342 expected=3724.9641 rms=3737.4720 stack=3340
+ZCOST rate=48000 hop=150 center=1082277 wide=1991240 highs=256004
+ZHOP rate=48000 hop=151 cycles=4031806 instructions=4031803 last128=3988783 us=12599 err=22.6858 expected=3904.9334 rms=3896.8146 stack=3340
+ZCOST rate=48000 hop=151 center=1081923 wide=1991240 highs=256004
+ZHOP rate=48000 hop=152 cycles=4031922 instructions=4031919 last128=3988899 us=12600 err=48.0065 expected=3788.7412 rms=3765.3752 stack=3340
+ZCOST rate=48000 hop=152 center=1082021 wide=1991240 highs=256004
+ZHOP rate=48000 hop=153 cycles=4031754 instructions=4031751 last128=3988731 us=12599 err=51.7146 expected=3422.7375 rms=3397.7316 stack=3340
+ZCOST rate=48000 hop=153 center=1081827 wide=1991240 highs=256004
+ZHOP rate=48000 hop=154 cycles=4033684 instructions=4033681 last128=3990661 us=12605 err=61.5700 expected=3666.8505 rms=3648.7659 stack=3340
+ZCOST rate=48000 hop=154 center=1083815 wide=1991240 highs=256004
+ZHOP rate=48000 hop=155 cycles=4034041 instructions=4034038 last128=3991018 us=12606 err=69.5199 expected=4025.1439 rms=3991.1991 stack=3340
+ZCOST rate=48000 hop=155 center=1084170 wide=1991240 highs=256004
+ZHOP rate=48000 hop=156 cycles=4032787 instructions=4032784 last128=3989764 us=12602 err=90.8054 expected=3838.9964 rms=3787.8607 stack=3340
+ZCOST rate=48000 hop=156 center=1082926 wide=1991240 highs=256004
+ZHOP rate=48000 hop=157 cycles=4032462 instructions=4032459 last128=3989439 us=12601 err=99.4706 expected=3686.4268 rms=3625.3309 stack=3340
+ZCOST rate=48000 hop=157 center=1082573 wide=1991240 highs=256004
+ZHOP rate=48000 hop=158 cycles=4034095 instructions=4034092 last128=3991072 us=12606 err=78.5460 expected=3811.1476 rms=3762.5921 stack=3340
+ZCOST rate=48000 hop=158 center=1084206 wide=1991240 highs=256004
+ZHOP rate=48000 hop=159 cycles=4033194 instructions=4033191 last128=3990171 us=12604 err=92.6066 expected=4793.3977 rms=4748.6591 stack=3340
+ZCOST rate=48000 hop=159 center=1083305 wide=1991240 highs=256004
+ZHOP rate=48000 hop=160 cycles=4032875 instructions=4032872 last128=3989852 us=12603 err=84.1064 expected=6020.6385 rms=6013.5794 stack=3340
+ZCOST rate=48000 hop=160 center=1082928 wide=1991240 highs=256004
+ZHOP rate=48000 hop=161 cycles=4033071 instructions=4033068 last128=3990048 us=12603 err=70.9537 expected=4512.7339 rms=4486.6134 stack=3340
+ZCOST rate=48000 hop=161 center=1083132 wide=1991240 highs=256004
+ZHOP rate=48000 hop=162 cycles=4033607 instructions=4033604 last128=3990584 us=12605 err=80.7356 expected=4257.7198 rms=4213.4538 stack=3340
+ZCOST rate=48000 hop=162 center=1083646 wide=1991240 highs=256004
+ZHOP rate=48000 hop=163 cycles=4033698 instructions=4033695 last128=3990675 us=12605 err=81.2850 expected=4121.2673 rms=4074.0321 stack=3340
+ZCOST rate=48000 hop=163 center=1083781 wide=1991240 highs=256004
+ZHOP rate=48000 hop=164 cycles=4033188 instructions=4033185 last128=3990165 us=12604 err=81.8483 expected=3767.8183 rms=3716.9395 stack=3340
+ZCOST rate=48000 hop=164 center=1083263 wide=1991240 highs=256004
+ZHOP rate=48000 hop=165 cycles=4032964 instructions=4032961 last128=3989941 us=12603 err=108.8549 expected=3977.8340 rms=3914.6067 stack=3340
+ZCOST rate=48000 hop=165 center=1083031 wide=1991240 highs=256004
+ZHOP rate=48000 hop=166 cycles=4034435 instructions=4034432 last128=3991412 us=12608 err=105.5872 expected=4492.3544 rms=4433.4303 stack=3340
+ZCOST rate=48000 hop=166 center=1083777 wide=1991998 highs=256004
+ZHOP rate=48000 hop=167 cycles=4033151 instructions=4033148 last128=3990128 us=12604 err=62.5432 expected=3990.0887 rms=3956.7045 stack=3340
+ZCOST rate=48000 hop=167 center=1083092 wide=1991240 highs=256004
+ZHOP rate=48000 hop=168 cycles=4032345 instructions=4032342 last128=3989322 us=12601 err=33.6381 expected=2991.5218 rms=2986.4028 stack=3340
+ZCOST rate=48000 hop=168 center=1082374 wide=1991240 highs=256004
+ZHOP rate=48000 hop=169 cycles=4032781 instructions=4032778 last128=3989758 us=12602 err=167.2353 expected=3295.8313 rms=3362.0772 stack=3340
+ZCOST rate=48000 hop=169 center=1082696 wide=1991240 highs=256004
+ZHOP rate=48000 hop=170 cycles=4032684 instructions=4032681 last128=3989661 us=12602 err=130.5812 expected=3537.0935 rms=3585.7946 stack=3340
+ZCOST rate=48000 hop=170 center=1082419 wide=1991240 highs=256004
+ZHOP rate=48000 hop=171 cycles=4032518 instructions=4032515 last128=3989495 us=12602 err=103.8581 expected=3166.0569 rms=3196.4301 stack=3340
+ZCOST rate=48000 hop=171 center=1082063 wide=1991240 highs=256004
+ZHOP rate=48000 hop=172 cycles=4033113 instructions=4033110 last128=3990090 us=12603 err=129.9056 expected=2965.0578 rms=2987.7947 stack=3340
+ZCOST rate=48000 hop=172 center=1082456 wide=1991240 highs=256004
+ZHOP rate=48000 hop=173 cycles=4033431 instructions=4033428 last128=3990408 us=12604 err=108.6932 expected=3668.1530 rms=3670.2530 stack=3340
+ZCOST rate=48000 hop=173 center=1082628 wide=1991240 highs=256004
+ZHOP rate=48000 hop=174 cycles=4034575 instructions=4034572 last128=3991552 us=12608 err=112.1754 expected=3476.6756 rms=3488.5827 stack=3340
+ZCOST rate=48000 hop=174 center=1082703 wide=1991998 highs=256004
+ZHOP rate=48000 hop=175 cycles=4033668 instructions=4033665 last128=3990645 us=12605 err=130.1976 expected=3610.9214 rms=3636.1734 stack=3340
+ZCOST rate=48000 hop=175 center=1082567 wide=1991240 highs=256004
+ZHOP rate=48000 hop=176 cycles=4034281 instructions=4034278 last128=3991258 us=12607 err=130.6992 expected=3323.0808 rms=3362.1928 stack=3340
+ZCOST rate=48000 hop=176 center=1083098 wide=1991240 highs=256004
+ZHOP rate=48000 hop=177 cycles=4034200 instructions=4034197 last128=3991177 us=12607 err=124.0277 expected=3219.6100 rms=3249.2445 stack=3340
+ZCOST rate=48000 hop=177 center=1083173 wide=1991240 highs=256004
+ZHOP rate=48000 hop=178 cycles=4034135 instructions=4034132 last128=3991112 us=12607 err=117.6915 expected=3401.6952 rms=3419.3480 stack=3340
+ZCOST rate=48000 hop=178 center=1083088 wide=1991240 highs=256004
+ZHOP rate=48000 hop=179 cycles=4034729 instructions=4034726 last128=3991706 us=12608 err=103.2759 expected=3291.2339 rms=3295.8161 stack=3340
+ZCOST rate=48000 hop=179 center=1083716 wide=1991240 highs=256004
+ZHOP rate=48000 hop=180 cycles=4034581 instructions=4034578 last128=3991558 us=12608 err=88.7554 expected=3404.3062 rms=3416.0768 stack=3340
+ZCOST rate=48000 hop=180 center=1083544 wide=1991240 highs=256004
+ZHOP rate=48000 hop=181 cycles=4034312 instructions=4034309 last128=3991289 us=12607 err=121.0429 expected=4962.7808 rms=4963.4015 stack=3340
+ZCOST rate=48000 hop=181 center=1083397 wide=1991240 highs=256004
+ZHOP rate=48000 hop=182 cycles=4033954 instructions=4033951 last128=3990931 us=12606 err=139.7752 expected=4513.1551 rms=4490.2615 stack=3340
+ZCOST rate=48000 hop=182 center=1083097 wide=1991240 highs=256004
+ZHOP rate=48000 hop=183 cycles=4033771 instructions=4033768 last128=3990748 us=12605 err=165.0530 expected=4506.6935 rms=4435.1305 stack=3340
+ZCOST rate=48000 hop=183 center=1082876 wide=1991240 highs=256004
+ZHOP rate=48000 hop=184 cycles=4033880 instructions=4033877 last128=3990857 us=12606 err=131.3458 expected=4223.2152 rms=4147.4241 stack=3340
+ZCOST rate=48000 hop=184 center=1083001 wide=1991240 highs=256004
+ZHOP rate=48000 hop=185 cycles=4034507 instructions=4034504 last128=3991484 us=12608 err=124.7472 expected=3895.2057 rms=3825.8201 stack=3340
+ZCOST rate=48000 hop=185 center=1083668 wide=1991240 highs=256004
+ZHOP rate=48000 hop=186 cycles=4034716 instructions=4034713 last128=3991693 us=12608 err=130.6205 expected=3689.4221 rms=3613.1434 stack=3340
+ZCOST rate=48000 hop=186 center=1083072 wide=1991998 highs=256004
+ZHOP rate=48000 hop=187 cycles=4033580 instructions=4033577 last128=3990557 us=12605 err=129.0828 expected=3575.1506 rms=3516.4069 stack=3340
+ZCOST rate=48000 hop=187 center=1082831 wide=1991240 highs=256004
+ZHOP rate=48000 hop=188 cycles=4033419 instructions=4033416 last128=3990396 us=12604 err=114.8037 expected=3491.2792 rms=3442.3869 stack=3340
+ZCOST rate=48000 hop=188 center=1082760 wide=1991240 highs=256004
+ZHOP rate=48000 hop=189 cycles=4033926 instructions=4033923 last128=3990903 us=12606 err=71.9108 expected=3273.7532 rms=3247.9367 stack=3340
+ZCOST rate=48000 hop=189 center=1083247 wide=1991240 highs=256004
+ZHOP rate=48000 hop=190 cycles=4033821 instructions=4033818 last128=3990798 us=12605 err=47.3176 expected=3412.4352 rms=3418.0729 stack=3340
+ZCOST rate=48000 hop=190 center=1082457 wide=1991998 highs=256004
+ZHOP rate=48000 hop=191 cycles=4033045 instructions=4033042 last128=3990022 us=12603 err=59.0926 expected=3452.1543 rms=3446.1492 stack=3340
+ZCOST rate=48000 hop=191 center=1082438 wide=1991240 highs=256004
+ZHOP rate=44100 hop=-1 cycles=40679 instructions=40676 last128=5086 us=127 err=0.0000 expected=7737.6973 rms=7737.6973 stack=3340
+ZHOP rate=44100 hop=0 cycles=1729055 instructions=1729052 last128=1686189 us=5403 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=0 center=958035 wide=87124 highs=8
+ZHOP rate=44100 hop=1 cycles=1907996 instructions=1907993 last128=1864973 us=5962 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=1 center=958035 wide=265908 highs=8
+ZHOP rate=44100 hop=2 cycles=1989050 instructions=1989047 last128=1946027 us=6216 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=2 center=958035 wide=346962 highs=8
+ZHOP rate=44100 hop=3 cycles=2207581 instructions=2207578 last128=2164558 us=6899 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=3 center=958035 wide=565493 highs=8
+ZHOP rate=44100 hop=4 cycles=2190907 instructions=2190904 last128=2147884 us=6847 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=4 center=958035 wide=548819 highs=8
+ZHOP rate=44100 hop=5 cycles=2584327 instructions=2584324 last128=2541304 us=8076 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=5 center=1083191 wide=816325 highs=8
+ZHOP rate=44100 hop=6 cycles=2584327 instructions=2584324 last128=2541304 us=8076 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=6 center=1083191 wide=816325 highs=8
+ZHOP rate=44100 hop=7 cycles=2592030 instructions=2592027 last128=2549007 us=8100 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=7 center=1085072 wide=799645 highs=8
+ZHOP rate=44100 hop=8 cycles=2590592 instructions=2590589 last128=2547569 us=8096 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=8 center=1083634 wide=799645 highs=8
+ZHOP rate=44100 hop=9 cycles=2825656 instructions=2825653 last128=2782633 us=8830 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=9 center=1084305 wide=1034796 highs=8
+ZHOP rate=44100 hop=10 cycles=2825827 instructions=2825824 last128=2782804 us=8831 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=10 center=1084476 wide=1034796 highs=8
+ZHOP rate=44100 hop=11 cycles=2824887 instructions=2824884 last128=2781864 us=8828 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=11 center=1083536 wide=1034796 highs=8
+ZHOP rate=44100 hop=12 cycles=2824875 instructions=2824872 last128=2781852 us=8828 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=12 center=1083524 wide=1034796 highs=8
+ZHOP rate=44100 hop=13 cycles=2808081 instructions=2808078 last128=2765058 us=8775 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=13 center=1083404 wide=1018122 highs=8
+ZHOP rate=44100 hop=14 cycles=2808502 instructions=2808499 last128=2765479 us=8777 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=14 center=1083825 wide=1018122 highs=8
+ZHOP rate=44100 hop=15 cycles=2808290 instructions=2808287 last128=2765267 us=8776 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=15 center=1083613 wide=1018122 highs=8
+ZHOP rate=44100 hop=16 cycles=2807391 instructions=2807388 last128=2764368 us=8773 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=16 center=1082726 wide=1018122 highs=8
+ZHOP rate=44100 hop=17 cycles=3042801 instructions=3042798 last128=2999778 us=9509 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=17 center=1082988 wide=1253274 highs=8
+ZHOP rate=44100 hop=18 cycles=3236835 instructions=3236832 last128=3193812 us=10115 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=18 center=1083145 wide=1446389 highs=8
+ZHOP rate=44100 hop=19 cycles=3332998 instructions=3332995 last128=3289975 us=10416 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=19 center=1082306 wide=1544145 highs=8
+ZHOP rate=44100 hop=20 cycles=4082845 instructions=4082842 last128=4039822 us=12759 err=0.0000 expected=0.0000 rms=0.0000 stack=3340
+ZCOST rate=44100 hop=20 center=1082780 wide=2039188 highs=255246
+ZHOP rate=44100 hop=21 cycles=4051254 instructions=4051251 last128=4008231 us=12660 err=42.5943 expected=0.0000 rms=42.5943 stack=3340
+ZCOST rate=44100 hop=21 center=1082457 wide=2007914 highs=255246
+ZHOP rate=44100 hop=22 cycles=4051093 instructions=4051090 last128=4008070 us=12660 err=64.5729 expected=7351.5016 rms=7333.8434 stack=3340
+ZCOST rate=44100 hop=22 center=1082212 wide=2007914 highs=255246
+ZHOP rate=44100 hop=23 cycles=4051445 instructions=4051442 last128=4008422 us=12661 err=93.7349 expected=6673.3641 rms=6635.8265 stack=3340
+ZCOST rate=44100 hop=23 center=1082582 wide=2007914 highs=255246
+ZHOP rate=44100 hop=24 cycles=4051738 instructions=4051735 last128=4008715 us=12662 err=155.5830 expected=6856.9187 rms=6821.1084 stack=3340
+ZCOST rate=44100 hop=24 center=1082913 wide=2007914 highs=255246
+ZHOP rate=44100 hop=25 cycles=4036318 instructions=4036315 last128=3993295 us=12613 err=200.7193 expected=6097.7133 rms=6042.7970 stack=3340
+ZCOST rate=44100 hop=25 center=1084243 wide=1991240 highs=255246
+ZHOP rate=44100 hop=26 cycles=4035453 instructions=4035450 last128=3992430 us=12611 err=193.8579 expected=5444.9559 rms=5374.1474 stack=3340
+ZCOST rate=44100 hop=26 center=1083348 wide=1991240 highs=255246
+ZHOP rate=44100 hop=27 cycles=4035571 instructions=4035568 last128=3992548 us=12611 err=180.3116 expected=5831.8125 rms=5801.7535 stack=3340
+ZCOST rate=44100 hop=27 center=1083468 wide=1991240 highs=255246
+ZHOP rate=44100 hop=28 cycles=4035364 instructions=4035361 last128=3992341 us=12610 err=158.8050 expected=5133.9706 rms=5087.5870 stack=3340
+ZCOST rate=44100 hop=28 center=1083305 wide=1991240 highs=255246
+ZHOP rate=44100 hop=29 cycles=4035152 instructions=4035149 last128=3992129 us=12610 err=157.8078 expected=5236.2542 rms=5170.1613 stack=3340
+ZCOST rate=44100 hop=29 center=1083095 wide=1991240 highs=255246
+ZHOP rate=44100 hop=30 cycles=4035495 instructions=4035492 last128=3992472 us=12611 err=115.2515 expected=4392.0504 rms=4338.1323 stack=3340
+ZCOST rate=44100 hop=30 center=1083348 wide=1991240 highs=255246
+ZHOP rate=44100 hop=31 cycles=4035778 instructions=4035775 last128=3992755 us=12612 err=92.4437 expected=4378.2390 rms=4340.0745 stack=3340
+ZCOST rate=44100 hop=31 center=1082900 wide=1991998 highs=256004
+ZHOP rate=44100 hop=32 cycles=4035545 instructions=4035542 last128=3992522 us=12611 err=74.4564 expected=4418.2917 rms=4381.5796 stack=3340
+ZCOST rate=44100 hop=32 center=1083390 wide=1991240 highs=255246
+ZHOP rate=44100 hop=33 cycles=4035474 instructions=4035471 last128=3992451 us=12611 err=38.3910 expected=7662.0001 rms=7648.4396 stack=3340
+ZCOST rate=44100 hop=33 center=1083295 wide=1991240 highs=255246
+ZHOP rate=44100 hop=34 cycles=4036009 instructions=4036006 last128=3992986 us=12612 err=44.7632 expected=7571.9874 rms=7548.5095 stack=3340
+ZCOST rate=44100 hop=34 center=1083848 wide=1991240 highs=255246
+ZHOP rate=44100 hop=35 cycles=4035693 instructions=4035690 last128=3992670 us=12611 err=48.7452 expected=6816.6168 rms=6782.6167 stack=3340
+ZCOST rate=44100 hop=35 center=1083604 wide=1991240 highs=255246
+ZHOP rate=44100 hop=36 cycles=4035712 instructions=4035709 last128=3992689 us=12612 err=71.0185 expected=6521.8561 rms=6470.1605 stack=3340
+ZCOST rate=44100 hop=36 center=1083599 wide=1991240 highs=255246
+ZHOP rate=44100 hop=37 cycles=4035568 instructions=4035565 last128=3992545 us=12611 err=109.1439 expected=6477.4470 rms=6392.2847 stack=3340
+ZCOST rate=44100 hop=37 center=1083441 wide=1991240 highs=255246
+ZHOP rate=44100 hop=38 cycles=4035037 instructions=4035034 last128=3992014 us=12609 err=107.2995 expected=6503.3349 rms=6422.1539 stack=3340
+ZCOST rate=44100 hop=38 center=1082940 wide=1991240 highs=255246
+ZHOP rate=44100 hop=39 cycles=4034504 instructions=4034501 last128=3991481 us=12608 err=133.5476 expected=5684.1919 rms=5589.0716 stack=3340
+ZCOST rate=44100 hop=39 center=1082485 wide=1991240 highs=256004
+ZHOP rate=44100 hop=40 cycles=4034498 instructions=4034495 last128=3991475 us=12608 err=137.4882 expected=5638.6986 rms=5554.2911 stack=3340
+ZCOST rate=44100 hop=40 center=1082251 wide=1991240 highs=256004
+ZHOP rate=44100 hop=41 cycles=4035032 instructions=4035029 last128=3992009 us=12609 err=127.4774 expected=6141.8860 rms=6080.7716 stack=3340
+ZCOST rate=44100 hop=41 center=1082781 wide=1991240 highs=255246
+ZHOP rate=44100 hop=42 cycles=4036359 instructions=4036356 last128=3993336 us=12614 err=133.3961 expected=6215.2084 rms=6141.0508 stack=3340
+ZCOST rate=44100 hop=42 center=1083954 wide=1991240 highs=255246
+ZHOP rate=44100 hop=43 cycles=4036307 instructions=4036304 last128=3993284 us=12613 err=119.3165 expected=5628.2366 rms=5596.3921 stack=3340
+ZCOST rate=44100 hop=43 center=1083768 wide=1991240 highs=255246
+ZHOP rate=44100 hop=44 cycles=4035907 instructions=4035904 last128=3992884 us=12612 err=96.1049 expected=6468.2356 rms=6448.5398 stack=3340
+ZCOST rate=44100 hop=44 center=1083502 wide=1991240 highs=255246
+ZHOP rate=44100 hop=45 cycles=4035656 instructions=4035653 last128=3992633 us=12611 err=128.6371 expected=6235.2904 rms=6185.1032 stack=3340
+ZCOST rate=44100 hop=45 center=1083097 wide=1991240 highs=255246
+ZHOP rate=44100 hop=46 cycles=4035136 instructions=4035133 last128=3992113 us=12610 err=135.1081 expected=6089.3821 rms=6033.6822 stack=3340
+ZCOST rate=44100 hop=46 center=1082587 wide=1991240 highs=255246
+ZHOP rate=44100 hop=47 cycles=4035401 instructions=4035398 last128=3992378 us=12611 err=172.3380 expected=5821.8830 rms=5743.6591 stack=3340
+ZCOST rate=44100 hop=47 center=1082852 wide=1991240 highs=255246
+ZHOP rate=44100 hop=48 cycles=4036037 instructions=4036034 last128=3993014 us=12613 err=207.2106 expected=5241.7608 rms=5114.4606 stack=3340
+ZCOST rate=44100 hop=48 center=1083488 wide=1991240 highs=255246
+ZHOP rate=44100 hop=49 cycles=4035694 instructions=4035691 last128=3992671 us=12611 err=249.0234 expected=4631.2010 rms=4486.6863 stack=3340
+ZCOST rate=44100 hop=49 center=1083225 wide=1991240 highs=255246
+ZHOP rate=44100 hop=50 cycles=4035522 instructions=4035519 last128=3992499 us=12611 err=229.5594 expected=4898.0626 rms=4756.2368 stack=3340
+ZCOST rate=44100 hop=50 center=1083099 wide=1991240 highs=255246
+ZHOP rate=44100 hop=51 cycles=4035465 instructions=4035462 last128=3992442 us=12611 err=162.4293 expected=4262.2724 rms=4174.8702 stack=3340
+ZCOST rate=44100 hop=51 center=1083116 wide=1991240 highs=255246
+ZHOP rate=44100 hop=52 cycles=4036151 instructions=4036148 last128=3993128 us=12613 err=101.2228 expected=3797.4227 rms=3744.6038 stack=3340
+ZCOST rate=44100 hop=52 center=1083582 wide=1991240 highs=255246
+ZHOP rate=44100 hop=53 cycles=4035691 instructions=4035688 last128=3992668 us=12611 err=65.1791 expected=3610.3394 rms=3584.6211 stack=3340
+ZCOST rate=44100 hop=53 center=1083056 wide=1991240 highs=255246
+ZHOP rate=44100 hop=54 cycles=4036385 instructions=4036382 last128=3993362 us=12614 err=65.6380 expected=4366.1620 rms=4348.6843 stack=3340
+ZCOST rate=44100 hop=54 center=1083480 wide=1991240 highs=255246
+ZHOP rate=44100 hop=55 cycles=4035801 instructions=4035798 last128=3992778 us=12612 err=63.3817 expected=4316.5068 rms=4304.9184 stack=3340
+ZCOST rate=44100 hop=55 center=1082852 wide=1991240 highs=255246
+ZHOP rate=44100 hop=56 cycles=4035686 instructions=4035683 last128=3992663 us=12611 err=84.2572 expected=4067.6540 rms=4045.9504 stack=3340
+ZCOST rate=44100 hop=56 center=1082751 wide=1991240 highs=255246
+ZHOP rate=44100 hop=57 cycles=4035567 instructions=4035564 last128=3992544 us=12611 err=110.0123 expected=4408.5535 rms=4377.5137 stack=3340
+ZCOST rate=44100 hop=57 center=1082682 wide=1991240 highs=255246
+ZHOP rate=44100 hop=58 cycles=4036874 instructions=4036871 last128=3993851 us=12615 err=102.8102 expected=4501.6243 rms=4486.9295 stack=3340
+ZCOST rate=44100 hop=58 center=1083416 wide=1991998 highs=256004
+ZHOP rate=44100 hop=59 cycles=4037043 instructions=4037040 last128=3994020 us=12616 err=107.1153 expected=4471.2780 rms=4444.8551 stack=3340
+ZCOST rate=44100 hop=59 center=1084366 wide=1991240 highs=255246
+ZHOP rate=44100 hop=60 cycles=4036432 instructions=4036429 last128=3993409 us=12614 err=126.9764 expected=4599.1216 rms=4564.0374 stack=3340
+ZCOST rate=44100 hop=60 center=1083773 wide=1991240 highs=255246
+ZHOP rate=44100 hop=61 cycles=4036209 instructions=4036206 last128=3993186 us=12613 err=128.4051 expected=4639.9403 rms=4591.4367 stack=3340
+ZCOST rate=44100 hop=61 center=1083492 wide=1991240 highs=255246
+ZHOP rate=44100 hop=62 cycles=4035999 instructions=4035996 last128=3992976 us=12612 err=133.6250 expected=4992.7071 rms=4934.8652 stack=3340
+ZCOST rate=44100 hop=62 center=1083258 wide=1991240 highs=255246
+ZHOP rate=44100 hop=63 cycles=4035463 instructions=4035460 last128=3992440 us=12611 err=130.5443 expected=5140.4722 rms=5095.2771 stack=3340
+ZCOST rate=44100 hop=63 center=1082604 wide=1991240 highs=255246
+ZHOP rate=44100 hop=64 cycles=4036124 instructions=4036121 last128=3993101 us=12613 err=160.4948 expected=5066.6783 rms=5021.1744 stack=3340
+ZCOST rate=44100 hop=64 center=1083343 wide=1991240 highs=255246
+ZHOP rate=44100 hop=65 cycles=4036421 instructions=4036418 last128=3993398 us=12614 err=174.8068 expected=4630.7855 rms=4575.7014 stack=3340
+ZCOST rate=44100 hop=65 center=1083486 wide=1991240 highs=255246
+ZHOP rate=44100 hop=66 cycles=4036828 instructions=4036825 last128=3993805 us=12615 err=148.9763 expected=4631.1884 rms=4579.7807 stack=3340
+ZCOST rate=44100 hop=66 center=1083937 wide=1991240 highs=255246
+ZHOP rate=44100 hop=67 cycles=4036628 instructions=4036625 last128=3993605 us=12614 err=70.8283 expected=4563.9818 rms=4529.9786 stack=3340
+ZCOST rate=44100 hop=67 center=1083843 wide=1991240 highs=255246
+ZHOP rate=44100 hop=68 cycles=4036471 instructions=4036468 last128=3993448 us=12614 err=133.8215 expected=4299.6429 rms=4256.2515 stack=3340
+ZCOST rate=44100 hop=68 center=1083832 wide=1991240 highs=255246
+ZHOP rate=44100 hop=69 cycles=4036232 instructions=4036229 last128=3993209 us=12613 err=82.0143 expected=4163.7019 rms=4129.1940 stack=3340
+ZCOST rate=44100 hop=69 center=1083547 wide=1991240 highs=255246
+ZHOP rate=44100 hop=70 cycles=4035988 instructions=4035985 last128=3992965 us=12612 err=54.4709 expected=3832.8225 rms=3817.9621 stack=3340
+ZCOST rate=44100 hop=70 center=1083251 wide=1991240 highs=255246
+ZHOP rate=44100 hop=71 cycles=4035590 instructions=4035587 last128=3992567 us=12611 err=38.1374 expected=3853.4714 rms=3850.0982 stack=3340
+ZCOST rate=44100 hop=71 center=1082985 wide=1991240 highs=255246
+ZHOP rate=44100 hop=72 cycles=4036312 instructions=4036309 last128=3993289 us=12613 err=57.7780 expected=3755.0858 rms=3756.1430 stack=3340
+ZCOST rate=44100 hop=72 center=1083691 wide=1991240 highs=255246
+ZHOP rate=44100 hop=73 cycles=4035758 instructions=4035755 last128=3992735 us=12612 err=106.3224 expected=4112.2377 rms=4100.3016 stack=3340
+ZCOST rate=44100 hop=73 center=1083297 wide=1991240 highs=255246
+ZHOP rate=44100 hop=74 cycles=4036426 instructions=4036423 last128=3993403 us=12613 err=88.3264 expected=4126.3300 rms=4117.1653 stack=3340
+ZCOST rate=44100 hop=74 center=1083118 wide=1991998 highs=256004
+ZHOP rate=44100 hop=75 cycles=4035450 instructions=4035447 last128=3992427 us=12611 err=122.9747 expected=4561.3869 rms=4534.0175 stack=3340
+ZCOST rate=44100 hop=75 center=1082857 wide=1991240 highs=255246
+ZHOP rate=44100 hop=76 cycles=4036166 instructions=4036163 last128=3993143 us=12613 err=127.7975 expected=5005.6656 rms=4953.2713 stack=3340
+ZCOST rate=44100 hop=76 center=1083401 wide=1991240 highs=255246
+ZHOP rate=44100 hop=77 cycles=4035901 instructions=4035898 last128=3992878 us=12612 err=125.6168 expected=4706.7768 rms=4662.6386 stack=3340
+ZCOST rate=44100 hop=77 center=1083204 wide=1991240 highs=255246
+ZHOP rate=44100 hop=78 cycles=4036294 instructions=4036291 last128=3993271 us=12613 err=162.4950 expected=4760.3550 rms=4687.5795 stack=3340
+ZCOST rate=44100 hop=78 center=1083485 wide=1991240 highs=255246
+ZHOP rate=44100 hop=79 cycles=4035840 instructions=4035837 last128=3992817 us=12612 err=193.7860 expected=4704.0123 rms=4614.3607 stack=3340
+ZCOST rate=44100 hop=79 center=1083019 wide=1991240 highs=255246
+ZHOP rate=44100 hop=80 cycles=4035953 instructions=4035950 last128=3992930 us=12612 err=209.2978 expected=4666.1507 rms=4545.6335 stack=3340
+ZCOST rate=44100 hop=80 center=1082994 wide=1991240 highs=255246
+ZHOP rate=44100 hop=81 cycles=4036046 instructions=4036043 last128=3993023 us=12613 err=197.8951 expected=4530.9126 rms=4430.8608 stack=3340
+ZCOST rate=44100 hop=81 center=1082999 wide=1991240 highs=255246
+ZHOP rate=44100 hop=82 cycles=4035963 instructions=4035960 last128=3992940 us=12612 err=171.6635 expected=4464.4387 rms=4380.7236 stack=3340
+ZCOST rate=44100 hop=82 center=1083014 wide=1991240 highs=255246
+ZHOP rate=44100 hop=83 cycles=4036570 instructions=4036567 last128=3993547 us=12614 err=123.9452 expected=4278.0633 rms=4232.2698 stack=3340
+ZCOST rate=44100 hop=83 center=1082776 wide=1991998 highs=256004
+ZHOP rate=44100 hop=84 cycles=4035916 instructions=4035913 last128=3992893 us=12612 err=115.3796 expected=4177.7415 rms=4142.2045 stack=3340
+ZCOST rate=44100 hop=84 center=1082739 wide=1991240 highs=255246
+ZHOP rate=44100 hop=85 cycles=4036113 instructions=4036110 last128=3993090 us=12613 err=153.9446 expected=5034.5232 rms=4954.9474 stack=3340
+ZCOST rate=44100 hop=85 center=1082860 wide=1991240 highs=255246
+ZHOP rate=44100 hop=86 cycles=4036257 instructions=4036254 last128=3993234 us=12613 err=164.9748 expected=5296.4430 rms=5208.2231 stack=3340
+ZCOST rate=44100 hop=86 center=1083248 wide=1991240 highs=255246
+ZHOP rate=44100 hop=87 cycles=4035796 instructions=4035793 last128=3992773 us=12612 err=157.1521 expected=5215.8347 rms=5132.0625 stack=3340
+ZCOST rate=44100 hop=87 center=1082929 wide=1991240 highs=255246
+ZHOP rate=44100 hop=88 cycles=4035585 instructions=4035582 last128=3992562 us=12611 err=161.0460 expected=5100.8608 rms=5024.3596 stack=3340
+ZCOST rate=44100 hop=88 center=1082762 wide=1991240 highs=255246
+ZHOP rate=44100 hop=89 cycles=4035471 instructions=4035468 last128=3992448 us=12611 err=125.3760 expected=4943.7083 rms=4918.6369 stack=3340
+ZCOST rate=44100 hop=89 center=1082850 wide=1991240 highs=255246
+ZHOP rate=44100 hop=90 cycles=4035369 instructions=4035366 last128=3992346 us=12610 err=122.0493 expected=4566.3069 rms=4523.4902 stack=3340
+ZCOST rate=44100 hop=90 center=1082578 wide=1991240 highs=255246
+ZHOP rate=44100 hop=91 cycles=4035516 instructions=4035513 last128=3992493 us=12611 err=185.6222 expected=4658.7105 rms=4593.3564 stack=3340
+ZCOST rate=44100 hop=91 center=1082705 wide=1991240 highs=255246
+ZHOP rate=44100 hop=92 cycles=4036134 instructions=4036131 last128=3993111 us=12613 err=164.4888 expected=4681.2661 rms=4620.7373 stack=3340
+ZCOST rate=44100 hop=92 center=1083313 wide=1991240 highs=255246
+ZHOP rate=44100 hop=93 cycles=4036656 instructions=4036653 last128=3993633 us=12614 err=159.5112 expected=4487.8747 rms=4417.8108 stack=3340
+ZCOST rate=44100 hop=93 center=1084075 wide=1991240 highs=255246
+ZHOP rate=44100 hop=94 cycles=4036041 instructions=4036038 last128=3993018 us=12613 err=117.9261 expected=4272.6835 rms=4227.9523 stack=3340
+ZCOST rate=44100 hop=94 center=1083584 wide=1991240 highs=255246
+ZHOP rate=44100 hop=95 cycles=4036464 instructions=4036461 last128=3993441 us=12614 err=99.7329 expected=4330.9166 rms=4309.8482 stack=3340
+ZCOST rate=44100 hop=95 center=1084013 wide=1991240 highs=255246
+ZHOP rate=44100 hop=96 cycles=4036816 instructions=4036813 last128=3993793 us=12615 err=97.9568 expected=4170.5158 rms=4167.0463 stack=3340
+ZCOST rate=44100 hop=96 center=1084257 wide=1991240 highs=255246
+ZHOP rate=44100 hop=97 cycles=4036719 instructions=4036716 last128=3993696 us=12615 err=94.5637 expected=4261.3068 rms=4262.3492 stack=3340
+ZCOST rate=44100 hop=97 center=1084224 wide=1991240 highs=255246
+ZHOP rate=44100 hop=98 cycles=4036862 instructions=4036859 last128=3993839 us=12615 err=98.2091 expected=4552.4082 rms=4570.4804 stack=3340
+ZCOST rate=44100 hop=98 center=1084091 wide=1991240 highs=255246
+ZHOP rate=44100 hop=99 cycles=4037317 instructions=4037314 last128=3994294 us=12617 err=62.7116 expected=3860.2015 rms=3877.0764 stack=3340
+ZCOST rate=44100 hop=99 center=1083797 wide=1991998 highs=256004
+ZHOP rate=44100 hop=100 cycles=4035922 instructions=4035919 last128=3992899 us=12612 err=34.6048 expected=3510.2989 rms=3519.4417 stack=3340
+ZCOST rate=44100 hop=100 center=1083387 wide=1991240 highs=255246
+ZHOP rate=44100 hop=101 cycles=4035489 instructions=4035486 last128=3992466 us=12611 err=40.4423 expected=3313.8201 rms=3321.1149 stack=3340
+ZCOST rate=44100 hop=101 center=1082972 wide=1991240 highs=255246
+ZHOP rate=44100 hop=102 cycles=4034969 instructions=4034966 last128=3991946 us=12609 err=50.8283 expected=3737.8892 rms=3723.0186 stack=3340
+ZCOST rate=44100 hop=102 center=1082622 wide=1991240 highs=255246
+ZHOP rate=44100 hop=103 cycles=4035613 instructions=4035610 last128=3992590 us=12612 err=47.5573 expected=3121.2751 rms=3105.9791 stack=3340
+ZCOST rate=44100 hop=103 center=1082581 wide=1991998 highs=256004
+ZHOP rate=44100 hop=104 cycles=4035432 instructions=4035429 last128=3992409 us=12611 err=56.5168 expected=3160.3423 rms=3136.7959 stack=3340
+ZCOST rate=44100 hop=104 center=1083227 wide=1991240 highs=255246
+ZHOP rate=44100 hop=105 cycles=4035123 instructions=4035120 last128=3992100 us=12610 err=62.9427 expected=3979.2166 rms=3951.8611 stack=3340
+ZCOST rate=44100 hop=105 center=1083034 wide=1991240 highs=255246
+ZHOP rate=44100 hop=106 cycles=4034999 instructions=4034996 last128=3991976 us=12609 err=75.3514 expected=4627.0529 rms=4608.0422 stack=3340
+ZCOST rate=44100 hop=106 center=1082850 wide=1991240 highs=255246
+ZHOP rate=44100 hop=107 cycles=4035448 instructions=4035445 last128=3992425 us=12611 err=104.6465 expected=5144.7473 rms=5102.6736 stack=3340
+ZCOST rate=44100 hop=107 center=1083277 wide=1991240 highs=255246
+ZHOP rate=44100 hop=108 cycles=4035184 instructions=4035181 last128=3992161 us=12610 err=148.8972 expected=5136.9525 rms=5058.5317 stack=3340
+ZCOST rate=44100 hop=108 center=1083021 wide=1991240 highs=255246
+ZHOP rate=44100 hop=109 cycles=4035113 instructions=4035110 last128=3992090 us=12610 err=196.8153 expected=4980.4283 rms=4885.0569 stack=3340
+ZCOST rate=44100 hop=109 center=1082894 wide=1991240 highs=255246
+ZHOP rate=44100 hop=110 cycles=4035004 instructions=4035001 last128=3991981 us=12609 err=205.2769 expected=4824.5060 rms=4730.7518 stack=3340
+ZCOST rate=44100 hop=110 center=1082911 wide=1991240 highs=255246
+ZHOP rate=44100 hop=111 cycles=4034868 instructions=4034865 last128=3991845 us=12609 err=155.8427 expected=4556.2805 rms=4489.4386 stack=3340
+ZCOST rate=44100 hop=111 center=1082721 wide=1991240 highs=255246
+ZHOP rate=44100 hop=112 cycles=4035182 instructions=4035179 last128=3992159 us=12610 err=171.1028 expected=4471.3148 rms=4380.7463 stack=3340
+ZCOST rate=44100 hop=112 center=1083103 wide=1991240 highs=255246
+ZHOP rate=44100 hop=113 cycles=4034997 instructions=4034994 last128=3991974 us=12609 err=165.4102 expected=4309.3763 rms=4219.0195 stack=3340
+ZCOST rate=44100 hop=113 center=1082920 wide=1991240 highs=255246
+ZHOP rate=44100 hop=114 cycles=4034929 instructions=4034926 last128=3991906 us=12609 err=148.6681 expected=4620.2320 rms=4533.2553 stack=3340
+ZCOST rate=44100 hop=114 center=1082826 wide=1991240 highs=255246
+ZHOP rate=44100 hop=115 cycles=4034907 instructions=4034904 last128=3991884 us=12609 err=153.9036 expected=5210.1629 rms=5112.1247 stack=3340
+ZCOST rate=44100 hop=115 center=1082772 wide=1991240 highs=255246
+ZHOP rate=44100 hop=116 cycles=4034729 instructions=4034726 last128=3991706 us=12608 err=121.8055 expected=5833.9210 rms=5797.3343 stack=3340
+ZCOST rate=44100 hop=116 center=1082568 wide=1991240 highs=256004
+ZHOP rate=44100 hop=117 cycles=4034913 instructions=4034910 last128=3991890 us=12609 err=135.5707 expected=6711.9869 rms=6684.1151 stack=3340
+ZCOST rate=44100 hop=117 center=1082706 wide=1991240 highs=255246
+ZHOP rate=44100 hop=118 cycles=4034788 instructions=4034785 last128=3991765 us=12609 err=119.4212 expected=6549.4070 rms=6532.5921 stack=3340
+ZCOST rate=44100 hop=118 center=1082471 wide=1991240 highs=256004
+ZHOP rate=44100 hop=119 cycles=4035307 instructions=4035304 last128=3992284 us=12610 err=105.3494 expected=6367.6062 rms=6340.0926 stack=3340
+ZCOST rate=44100 hop=119 center=1083032 wide=1991240 highs=255246
+ZHOP rate=44100 hop=120 cycles=4035357 instructions=4035354 last128=3992334 us=12610 err=78.1273 expected=6564.2127 rms=6541.4698 stack=3340
+ZCOST rate=44100 hop=120 center=1083104 wide=1991240 highs=255246
+ZHOP rate=44100 hop=121 cycles=4035474 instructions=4035471 last128=3992451 us=12611 err=79.4141 expected=6302.4639 rms=6292.4623 stack=3340
+ZCOST rate=44100 hop=121 center=1083243 wide=1991240 highs=255246
+ZHOP rate=44100 hop=122 cycles=4034811 instructions=4034808 last128=3991788 us=12609 err=95.7217 expected=6192.3104 rms=6179.3630 stack=3340
+ZCOST rate=44100 hop=122 center=1082548 wide=1991240 highs=256004
+ZHOP rate=44100 hop=123 cycles=4034267 instructions=4034264 last128=3991244 us=12607 err=116.4513 expected=5886.5347 rms=5862.9886 stack=3340
+ZCOST rate=44100 hop=123 center=1082062 wide=1991240 highs=256004
+ZHOP rate=44100 hop=124 cycles=4033937 instructions=4033934 last128=3990914 us=12606 err=115.5949 expected=5982.7530 rms=5945.3181 stack=3340
+ZCOST rate=44100 hop=124 center=1081768 wide=1991240 highs=256004
+ZHOP rate=44100 hop=125 cycles=4034312 instructions=4034309 last128=3991289 us=12607 err=104.9844 expected=5534.9329 rms=5492.8421 stack=3340
+ZCOST rate=44100 hop=125 center=1082147 wide=1991240 highs=256004
+ZHOP rate=44100 hop=126 cycles=4033999 instructions=4033996 last128=3990976 us=12606 err=86.8406 expected=5389.5889 rms=5376.5575 stack=3340
+ZCOST rate=44100 hop=126 center=1081846 wide=1991240 highs=256004
+ZHOP rate=44100 hop=127 cycles=4034214 instructions=4034211 last128=3991191 us=12607 err=67.4193 expected=5582.2325 rms=5604.9846 stack=3340
+ZCOST rate=44100 hop=127 center=1082181 wide=1991240 highs=256004
+ZHOP rate=44100 hop=128 cycles=4034550 instructions=4034547 last128=3991527 us=12608 err=65.1535 expected=5653.5064 rms=5677.3917 stack=3340
+ZCOST rate=44100 hop=128 center=1082443 wide=1991240 highs=256004
+ZHOP rate=44100 hop=129 cycles=4035015 instructions=4035012 last128=3991992 us=12609 err=76.0020 expected=5760.2556 rms=5768.0851 stack=3340
+ZCOST rate=44100 hop=129 center=1082744 wide=1991240 highs=255246
+ZHOP rate=44100 hop=130 cycles=4034937 instructions=4034934 last128=3991914 us=12609 err=75.1678 expected=5867.6952 rms=5865.3476 stack=3340
+ZCOST rate=44100 hop=130 center=1082652 wide=1991240 highs=255246
+ZHOP rate=44100 hop=131 cycles=4034359 instructions=4034356 last128=3991336 us=12607 err=90.3418 expected=5495.7421 rms=5499.0988 stack=3340
+ZCOST rate=44100 hop=131 center=1082134 wide=1991240 highs=256004
+ZHOP rate=44100 hop=132 cycles=4034788 instructions=4034785 last128=3991765 us=12609 err=89.9171 expected=5477.0855 rms=5478.6148 stack=3340
+ZCOST rate=44100 hop=132 center=1082465 wide=1991240 highs=256004
+ZHOP rate=44100 hop=133 cycles=4034709 instructions=4034706 last128=3991686 us=12608 err=106.4837 expected=5053.7630 rms=5054.6296 stack=3340
+ZCOST rate=44100 hop=133 center=1082546 wide=1991240 highs=256004
+ZHOP rate=44100 hop=134 cycles=4034486 instructions=4034483 last128=3991463 us=12608 err=100.7075 expected=5112.8005 rms=5122.7934 stack=3340
+ZCOST rate=44100 hop=134 center=1082279 wide=1991240 highs=256004
+ZHOP rate=44100 hop=135 cycles=4034729 instructions=4034726 last128=3991706 us=12608 err=61.7702 expected=3564.3832 rms=3530.1777 stack=3340
+ZCOST rate=44100 hop=135 center=1082526 wide=1991240 highs=256004
+ZHOP rate=44100 hop=136 cycles=4034594 instructions=4034591 last128=3991571 us=12608 err=62.1308 expected=3474.1809 rms=3427.6637 stack=3340
+ZCOST rate=44100 hop=136 center=1082365 wide=1991240 highs=256004
+ZHOP rate=44100 hop=137 cycles=4035123 instructions=4035120 last128=3992100 us=12610 err=43.1245 expected=3417.5157 rms=3429.8439 stack=3340
+ZCOST rate=44100 hop=137 center=1082149 wide=1991998 highs=256004
+ZHOP rate=44100 hop=138 cycles=4034469 instructions=4034466 last128=3991446 us=12608 err=41.7187 expected=3659.3889 rms=3683.3908 stack=3340
+ZCOST rate=44100 hop=138 center=1082314 wide=1991240 highs=256004
+ZHOP rate=44100 hop=139 cycles=4034273 instructions=4034270 last128=3991250 us=12607 err=22.4281 expected=3387.4693 rms=3394.5852 stack=3340
+ZCOST rate=44100 hop=139 center=1082124 wide=1991240 highs=256004
+ZHOP rate=44100 hop=140 cycles=4034694 instructions=4034691 last128=3991671 us=12608 err=19.8845 expected=3515.7296 rms=3511.6019 stack=3340
+ZCOST rate=44100 hop=140 center=1081908 wide=1991998 highs=256004
+ZHOP rate=44100 hop=141 cycles=4034131 instructions=4034128 last128=3991108 us=12607 err=27.6815 expected=2981.1319 rms=2972.5807 stack=3340
+ZCOST rate=44100 hop=141 center=1082054 wide=1991240 highs=256004
+ZHOP rate=44100 hop=142 cycles=4036354 instructions=4036351 last128=3993331 us=12614 err=31.4138 expected=3070.4413 rms=3059.2019 stack=3340
+ZCOST rate=44100 hop=142 center=1084323 wide=1991240 highs=255246
+ZHOP rate=44100 hop=143 cycles=4036125 instructions=4036122 last128=3993102 us=12613 err=24.6532 expected=3077.3819 rms=3076.7661 stack=3340
+ZCOST rate=44100 hop=143 center=1084056 wide=1991240 highs=255246
+ZHOP rate=44100 hop=144 cycles=4035232 instructions=4035229 last128=3992209 us=12610 err=35.5108 expected=3203.9848 rms=3205.7103 stack=3340
+ZCOST rate=44100 hop=144 center=1083139 wide=1991240 highs=255246
+ZHOP rate=44100 hop=145 cycles=4034608 instructions=4034605 last128=3991585 us=12608 err=40.2310 expected=3202.7827 rms=3199.1009 stack=3340
+ZCOST rate=44100 hop=145 center=1082519 wide=1991240 highs=256004
+ZHOP rate=44100 hop=146 cycles=4036397 instructions=4036394 last128=3993374 us=12614 err=64.9447 expected=3053.9413 rms=3027.1080 stack=3340
+ZCOST rate=44100 hop=146 center=1084226 wide=1991240 highs=255246
+ZHOP rate=44100 hop=147 cycles=4035820 instructions=4035817 last128=3992797 us=12612 err=64.3616 expected=3336.5735 rms=3302.5158 stack=3340
+ZCOST rate=44100 hop=147 center=1083693 wide=1991240 highs=255246
+ZHOP rate=44100 hop=148 cycles=4035688 instructions=4035685 last128=3992665 us=12611 err=69.1190 expected=4774.2638 rms=4753.7522 stack=3340
+ZCOST rate=44100 hop=148 center=1083605 wide=1991240 highs=255246
+ZHOP rate=44100 hop=149 cycles=4035819 instructions=4035816 last128=3992796 us=12612 err=63.2711 expected=5271.5943 rms=5269.7761 stack=3340
+ZCOST rate=44100 hop=149 center=1083712 wide=1991240 highs=255246
+ZHOP rate=44100 hop=150 cycles=4036197 instructions=4036194 last128=3993174 us=12613 err=77.9527 expected=4084.7290 rms=4047.0467 stack=3340
+ZCOST rate=44100 hop=150 center=1084100 wide=1991240 highs=255246
+ZHOP rate=44100 hop=151 cycles=4035563 instructions=4035560 last128=3992540 us=12611 err=102.5709 expected=4042.3198 rms=3983.6881 stack=3340
+ZCOST rate=44100 hop=151 center=1083494 wide=1991240 highs=255246
+ZHOP rate=44100 hop=152 cycles=4035475 instructions=4035472 last128=3992452 us=12611 err=92.0917 expected=3699.5922 rms=3654.8750 stack=3340
+ZCOST rate=44100 hop=152 center=1083412 wide=1991240 highs=255246
+ZHOP rate=44100 hop=153 cycles=4035683 instructions=4035680 last128=3992660 us=12611 err=82.3975 expected=3543.8035 rms=3502.6355 stack=3340
+ZCOST rate=44100 hop=153 center=1083600 wide=1991240 highs=255246
+ZHOP rate=44100 hop=154 cycles=4035614 instructions=4035611 last128=3992591 us=12611 err=80.5175 expected=3996.1985 rms=3958.8482 stack=3340
+ZCOST rate=44100 hop=154 center=1083411 wide=1991240 highs=255246
+ZHOP rate=44100 hop=155 cycles=4035099 instructions=4035096 last128=3992076 us=12610 err=59.6293 expected=3829.5311 rms=3810.8928 stack=3340
+ZCOST rate=44100 hop=155 center=1082608 wide=1991240 highs=255246
+ZHOP rate=44100 hop=156 cycles=4035158 instructions=4035155 last128=3992135 us=12610 err=45.1683 expected=2909.4308 rms=2904.8348 stack=3340
+ZCOST rate=44100 hop=156 center=1082777 wide=1991240 highs=255246
+ZHOP rate=44100 hop=157 cycles=4034867 instructions=4034864 last128=3991844 us=12609 err=195.9712 expected=3113.5051 rms=3185.9240 stack=3340
+ZCOST rate=44100 hop=157 center=1082308 wide=1991240 highs=255246
+ZHOP rate=44100 hop=158 cycles=4035248 instructions=4035245 last128=3992225 us=12610 err=143.7949 expected=3553.0295 rms=3600.0993 stack=3340
+ZCOST rate=44100 hop=158 center=1082373 wide=1991240 highs=255246
+ZHOP rate=44100 hop=159 cycles=4035667 instructions=4035664 last128=3992644 us=12611 err=78.0337 expected=2958.1965 rms=2982.2592 stack=3340
+ZCOST rate=44100 hop=159 center=1082822 wide=1991240 highs=255246
+ZHOP rate=44100 hop=160 cycles=4035585 instructions=4035582 last128=3992562 us=12611 err=107.6876 expected=3304.2612 rms=3317.7079 stack=3340
+ZCOST rate=44100 hop=160 center=1082732 wide=1991240 highs=255246
+ZHOP rate=44100 hop=161 cycles=4035388 instructions=4035385 last128=3992365 us=12611 err=119.6619 expected=4119.8872 rms=4105.4332 stack=3340
+ZCOST rate=44100 hop=161 center=1082467 wide=1991240 highs=255246
+ZHOP rate=44100 hop=162 cycles=4036075 instructions=4036072 last128=3993052 us=12613 err=114.5890 expected=3971.4929 rms=3982.4216 stack=3340
+ZCOST rate=44100 hop=162 center=1082788 wide=1991240 highs=255246
+ZHOP rate=44100 hop=163 cycles=4037149 instructions=4037146 last128=3994126 us=12616 err=113.4148 expected=3817.3920 rms=3838.0959 stack=3340
+ZCOST rate=44100 hop=163 center=1082981 wide=1991998 highs=256004
+ZHOP rate=44100 hop=164 cycles=4036872 instructions=4036869 last128=3993849 us=12615 err=128.2102 expected=3735.1323 rms=3745.0741 stack=3340
+ZCOST rate=44100 hop=164 center=1083413 wide=1991240 highs=255246
+ZHOP rate=44100 hop=165 cycles=4037321 instructions=4037318 last128=3994298 us=12617 err=131.2448 expected=3794.3927 rms=3799.5045 stack=3340
+ZCOST rate=44100 hop=165 center=1083882 wide=1991240 highs=255246
+ZHOP rate=44100 hop=166 cycles=4037095 instructions=4037092 last128=3994072 us=12616 err=125.5360 expected=3348.6520 rms=3353.8601 stack=3340
+ZCOST rate=44100 hop=166 center=1083700 wide=1991240 highs=255246
+ZHOP rate=44100 hop=167 cycles=4037015 instructions=4037012 last128=3993992 us=12616 err=117.2187 expected=3264.6423 rms=3268.1868 stack=3340
+ZCOST rate=44100 hop=167 center=1083642 wide=1991240 highs=255246
+ZHOP rate=44100 hop=168 cycles=4036508 instructions=4036505 last128=3993485 us=12614 err=154.0133 expected=5279.8797 rms=5242.5457 stack=3340
+ZCOST rate=44100 hop=168 center=1083369 wide=1991240 highs=255246
+ZHOP rate=44100 hop=169 cycles=4036051 instructions=4036048 last128=3993028 us=12613 err=232.3093 expected=4916.9989 rms=4816.1547 stack=3340
+ZCOST rate=44100 hop=169 center=1082878 wide=1991240 highs=255246
+ZHOP rate=44100 hop=170 cycles=4036036 instructions=4036033 last128=3993013 us=12613 err=218.5421 expected=4940.8023 rms=4801.5464 stack=3340
+ZCOST rate=44100 hop=170 center=1083031 wide=1991240 highs=255246
+ZHOP rate=44100 hop=171 cycles=4036697 instructions=4036694 last128=3993674 us=12615 err=102.3535 expected=4565.8311 rms=4497.3833 stack=3340
+ZCOST rate=44100 hop=171 center=1083806 wide=1991240 highs=255246
+ZHOP rate=44100 hop=172 cycles=4036492 instructions=4036489 last128=3993469 us=12614 err=95.0315 expected=3727.5565 rms=3675.9297 stack=3340
+ZCOST rate=44100 hop=172 center=1083611 wide=1991240 highs=255246
+ZHOP rate=44100 hop=173 cycles=4036088 instructions=4036085 last128=3993065 us=12613 err=89.1596 expected=3444.1366 rms=3402.7531 stack=3340
+ZCOST rate=44100 hop=173 center=1083187 wide=1991240 highs=255246
+ZHOP rate=44100 hop=174 cycles=4036173 instructions=4036170 last128=3993150 us=12613 err=126.0809 expected=4055.6197 rms=3987.2832 stack=3340
+ZCOST rate=44100 hop=174 center=1083316 wide=1991240 highs=255246
+ZHOP rate=44100 hop=175 cycles=4035958 instructions=4035955 last128=3992935 us=12612 err=147.7680 expected=3941.3000 rms=3853.9804 stack=3340
+ZCOST rate=44100 hop=175 center=1082376 wide=1991998 highs=256004
+ZHOP rate=44100 hop=176 cycles=4035354 instructions=4035351 last128=3992331 us=12610 err=92.8691 expected=3738.0392 rms=3693.1701 stack=3340
+ZCOST rate=44100 hop=176 center=1082545 wide=1991240 highs=255246
+ZHOP rate=44100 hop=177 cycles=4036083 instructions=4036080 last128=3993060 us=12613 err=73.2206 expected=3603.2085 rms=3575.3341 stack=3340
+ZCOST rate=44100 hop=177 center=1082463 wide=1991998 highs=256004
+ZHOP rate=44100 hop=178 cycles=4035663 instructions=4035660 last128=3992640 us=12611 err=84.7135 expected=3758.6224 rms=3750.1970 stack=3340
+ZCOST rate=44100 hop=178 center=1082706 wide=1991240 highs=255246
+ZHOP rate=44100 hop=179 cycles=4037362 instructions=4037359 last128=3994339 us=12617 err=156.2026 expected=4433.0447 rms=4422.8184 stack=3340
+ZCOST rate=44100 hop=179 center=1084317 wide=1991240 highs=255246
+ZHOP rate=44100 hop=180 cycles=4037037 instructions=4037034 last128=3994014 us=12616 err=160.5880 expected=4360.5143 rms=4331.7759 stack=3340
+ZCOST rate=44100 hop=180 center=1084158 wide=1991240 highs=255246
+ZHOP rate=44100 hop=181 cycles=4036433 instructions=4036430 last128=3993410 us=12614 err=148.6877 expected=4591.9053 rms=4574.1224 stack=3340
+ZCOST rate=44100 hop=181 center=1083708 wide=1991240 highs=255246
+ZHOP rate=44100 hop=182 cycles=4036634 instructions=4036631 last128=3993611 us=12614 err=115.5174 expected=4083.2057 rms=4072.8095 stack=3340
+ZCOST rate=44100 hop=182 center=1083673 wide=1991240 highs=255246
+ZHOP rate=44100 hop=183 cycles=4036601 instructions=4036598 last128=3993578 us=12614 err=93.5850 expected=4204.8223 rms=4197.4363 stack=3340
+ZCOST rate=44100 hop=183 center=1083722 wide=1991240 highs=255246
+ZHOP rate=44100 hop=184 cycles=4036189 instructions=4036186 last128=3993166 us=12613 err=107.6162 expected=3829.8230 rms=3815.0793 stack=3340
+ZCOST rate=44100 hop=184 center=1083230 wide=1991240 highs=255246
+ZHOP rate=44100 hop=185 cycles=4035737 instructions=4035734 last128=3992714 us=12612 err=122.8941 expected=3854.3009 rms=3831.5428 stack=3340
+ZCOST rate=44100 hop=185 center=1082770 wide=1991240 highs=255246
+ZHOP rate=44100 hop=186 cycles=4035652 instructions=4035649 last128=3992629 us=12611 err=149.0606 expected=3559.6778 rms=3525.6777 stack=3340
+ZCOST rate=44100 hop=186 center=1081964 wide=1991998 highs=256004
+ZHOP rate=44100 hop=187 cycles=4035183 instructions=4035180 last128=3992160 us=12610 err=129.1075 expected=3201.1007 rms=3166.1885 stack=3340
+ZCOST rate=44100 hop=187 center=1082384 wide=1991240 highs=255246
+ZHOP rate=44100 hop=188 cycles=4034834 instructions=4034831 last128=3991811 us=12609 err=108.1862 expected=3589.8151 rms=3560.6224 stack=3340
+ZCOST rate=44100 hop=188 center=1082273 wide=1991240 highs=255246
+ZHOP rate=44100 hop=189 cycles=4034174 instructions=4034171 last128=3991151 us=12607 err=143.0796 expected=4157.2603 rms=4095.7697 stack=3340
+ZCOST rate=44100 hop=189 center=1081855 wide=1991240 highs=256004
+ZHOP rate=44100 hop=190 cycles=4034004 instructions=4034001 last128=3990981 us=12606 err=119.5523 expected=4458.5083 rms=4403.7133 stack=3340
+ZCOST rate=44100 hop=190 center=1081705 wide=1991240 highs=256004
+ZHOP rate=44100 hop=191 cycles=4034997 instructions=4034994 last128=3991974 us=12609 err=144.2336 expected=4596.1134 rms=4528.5770 stack=3340
+ZCOST rate=44100 hop=191 center=1082404 wide=1991240 highs=255246
+ZLOAD elapsed_us=6714047 busy_us=0 periods=0
+ZPASS loaded=1
+ZMEM phase=reserved external=5919388 internal=221635 dma=189627 largest_int=143360 largest_ext=5898240 low_int=221635 low_ext=5919388
+ZMEM phase=pressure external=5919388 internal=217431 dma=185423 largest_int=143360 largest_ext=5898240 low_int=217431 low_ext=5919388
+ZHOP rate=48000 hop=-1 cycles=286210 instructions=286207 last128=35683 us=894 err=2876.2896 expected=7641.4538 rms=5312.7710 stack=3340
+ZHOP rate=48000 hop=0 cycles=1974178 instructions=1974175 last128=1716406 us=6170 err=137.3336 expected=0.0000 rms=137.3336 stack=3340
+ZCOST rate=48000 hop=0 center=958032 wide=87882 highs=8
+ZHOP rate=48000 hop=1 cycles=2153119 instructions=2153116 last128=1895945 us=6728 err=162.7692 expected=0.0000 rms=162.7692 stack=3340
+ZCOST rate=48000 hop=1 center=958032 wide=266666 highs=8
+ZHOP rate=48000 hop=2 cycles=2234173 instructions=2234170 last128=1976999 us=6982 err=162.9113 expected=0.0000 rms=162.9113 stack=3340
+ZCOST rate=48000 hop=2 center=958032 wide=346962 highs=8
+ZHOP rate=48000 hop=3 cycles=2452704 instructions=2452701 last128=2195530 us=7665 err=162.9163 expected=0.0000 rms=162.9163 stack=3340
+ZCOST rate=48000 hop=3 center=958032 wide=566251 highs=8
+ZHOP rate=48000 hop=4 cycles=2436030 instructions=2436027 last128=2178856 us=7613 err=162.9194 expected=0.0000 rms=162.9194 stack=3340
+ZCOST rate=48000 hop=4 center=958032 wide=549577 highs=8
+ZHOP rate=48000 hop=5 cycles=2828692 instructions=2828689 last128=2571518 us=8840 err=162.9060 expected=0.0000 rms=162.9060 stack=3340
+ZCOST rate=48000 hop=5 center=1083946 wide=816325 highs=8
+ZHOP rate=48000 hop=6 cycles=2828692 instructions=2828689 last128=2571518 us=8840 err=162.9081 expected=0.0000 rms=162.9081 stack=3340
+ZCOST rate=48000 hop=6 center=1083946 wide=816325 highs=8
+ZHOP rate=48000 hop=7 cycles=2834446 instructions=2834443 last128=2577272 us=8858 err=162.9157 expected=0.0000 rms=162.9157 stack=3340
+ZCOST rate=48000 hop=7 center=1085810 wide=799645 highs=8
+ZHOP rate=48000 hop=8 cycles=2833189 instructions=2833186 last128=2576015 us=8854 err=162.9175 expected=0.0000 rms=162.9175 stack=3340
+ZCOST rate=48000 hop=8 center=1084553 wide=799645 highs=8
+ZHOP rate=48000 hop=9 cycles=3068494 instructions=3068491 last128=2811320 us=9589 err=162.9106 expected=0.0000 rms=162.9106 stack=3340
+ZCOST rate=48000 hop=9 center=1084707 wide=1034796 highs=8
+ZHOP rate=48000 hop=10 cycles=3068626 instructions=3068623 last128=2811452 us=9589 err=162.9172 expected=0.0000 rms=162.9172 stack=3340
+ZCOST rate=48000 hop=10 center=1084839 wide=1034796 highs=8
+ZHOP rate=48000 hop=11 cycles=3067999 instructions=3067996 last128=2810825 us=9587 err=162.9166 expected=0.0000 rms=162.9166 stack=3340
+ZCOST rate=48000 hop=11 center=1084212 wide=1034796 highs=8
+ZHOP rate=48000 hop=12 cycles=3067894 instructions=3067891 last128=2810720 us=9587 err=162.9086 expected=0.0000 rms=162.9086 stack=3340
+ZCOST rate=48000 hop=12 center=1084107 wide=1034796 highs=8
+ZHOP rate=48000 hop=13 cycles=3051147 instructions=3051144 last128=2793973 us=9535 err=162.9163 expected=0.0000 rms=162.9163 stack=3340
+ZCOST rate=48000 hop=13 center=1084034 wide=1018122 highs=8
+ZHOP rate=48000 hop=14 cycles=3051166 instructions=3051163 last128=2793992 us=9535 err=162.9157 expected=0.0000 rms=162.9157 stack=3340
+ZCOST rate=48000 hop=14 center=1084053 wide=1018122 highs=8
+ZHOP rate=48000 hop=15 cycles=3051407 instructions=3051404 last128=2794233 us=9536 err=162.9124 expected=0.0000 rms=162.9124 stack=3340
+ZCOST rate=48000 hop=15 center=1084294 wide=1018122 highs=8
+ZHOP rate=48000 hop=16 cycles=3050867 instructions=3050864 last128=2793693 us=9534 err=162.9146 expected=0.0000 rms=162.9146 stack=3340
+ZCOST rate=48000 hop=16 center=1083762 wide=1018122 highs=8
+ZHOP rate=48000 hop=17 cycles=3285631 instructions=3285628 last128=3028457 us=10267 err=162.9160 expected=0.0000 rms=162.9160 stack=3340
+ZCOST rate=48000 hop=17 center=1083394 wide=1253274 highs=8
+ZHOP rate=48000 hop=18 cycles=3479066 instructions=3479063 last128=3221892 us=10872 err=162.9157 expected=0.0000 rms=162.9157 stack=3340
+ZCOST rate=48000 hop=18 center=1083710 wide=1446389 highs=8
+ZHOP rate=48000 hop=19 cycles=3576758 instructions=3576755 last128=3319584 us=11177 err=162.9157 expected=0.0000 rms=162.9157 stack=3340
+ZCOST rate=48000 hop=19 center=1083646 wide=1543387 highs=8
+ZHOP rate=48000 hop=20 cycles=4325953 instructions=4325950 last128=4068779 us=13519 err=162.9169 expected=0.0000 rms=162.9169 stack=3340
+ZCOST rate=48000 hop=20 center=1083308 wide=2039188 highs=256004
+ZHOP rate=48000 hop=21 cycles=4294826 instructions=4294823 last128=4037652 us=13421 err=167.0372 expected=0.0000 rms=167.0372 stack=3340
+ZCOST rate=48000 hop=21 center=1083485 wide=2007914 highs=256004
+ZHOP rate=48000 hop=22 cycles=4294955 instructions=4294952 last128=4037781 us=13422 err=2753.0402 expected=7232.9889 rms=4982.6724 stack=3340
+ZCOST rate=48000 hop=22 center=1083608 wide=2007914 highs=256004
+ZHOP rate=48000 hop=23 cycles=4294589 instructions=4294586 last128=4037415 us=13421 err=2579.9919 expected=6683.3283 rms=4698.9471 stack=3340
+ZCOST rate=48000 hop=23 center=1083156 wide=2007914 highs=256004
+ZHOP rate=48000 hop=24 cycles=4294925 instructions=4294922 last128=4037751 us=13422 err=2601.7449 expected=6715.5568 rms=4637.1830 stack=3340
+ZCOST rate=48000 hop=24 center=1083388 wide=2007914 highs=256004
+ZHOP rate=48000 hop=25 cycles=4278420 instructions=4278417 last128=4021246 us=13370 err=2288.6808 expected=5909.3016 rms=4113.2946 stack=3340
+ZCOST rate=48000 hop=25 center=1083703 wide=1991240 highs=256004
+ZHOP rate=48000 hop=26 cycles=4278840 instructions=4278837 last128=4021666 us=13371 err=1975.9362 expected=5150.6992 rms=3597.4209 stack=3340
+ZCOST rate=48000 hop=26 center=1084221 wide=1991240 highs=256004
+ZHOP rate=48000 hop=27 cycles=4279078 instructions=4279075 last128=4021904 us=13372 err=2347.5522 expected=5752.0235 rms=3843.1207 stack=3340
+ZCOST rate=48000 hop=27 center=1084433 wide=1991240 highs=256004
+ZHOP rate=48000 hop=28 cycles=4279269 instructions=4279266 last128=4022095 us=13373 err=1974.6615 expected=5184.0322 rms=3624.2515 stack=3340
+ZCOST rate=48000 hop=28 center=1084588 wide=1991240 highs=256004
+ZHOP rate=48000 hop=29 cycles=4279259 instructions=4279256 last128=4022085 us=13373 err=1985.5098 expected=4975.6990 rms=3337.1153 stack=3340
+ZCOST rate=48000 hop=29 center=1084580 wide=1991240 highs=256004
+ZHOP rate=48000 hop=30 cycles=4278584 instructions=4278581 last128=4021410 us=13371 err=2051.8673 expected=4898.2018 rms=3213.2921 stack=3340
+ZCOST rate=48000 hop=30 center=1083943 wide=1991240 highs=256004
+ZHOP rate=48000 hop=31 cycles=4278735 instructions=4278732 last128=4021561 us=13371 err=1574.9494 expected=4033.9642 rms=2749.8932 stack=3340
+ZCOST rate=48000 hop=31 center=1084030 wide=1991240 highs=256004
+ZHOP rate=48000 hop=32 cycles=4278535 instructions=4278532 last128=4021361 us=13370 err=1699.4247 expected=4013.3858 rms=2603.6232 stack=3340
+ZCOST rate=48000 hop=32 center=1083864 wide=1991240 highs=256004
+ZHOP rate=48000 hop=33 cycles=4278169 instructions=4278166 last128=4020995 us=13369 err=1485.6481 expected=3880.3039 rms=2703.2007 stack=3340
+ZCOST rate=48000 hop=33 center=1083450 wide=1991240 highs=256004
+ZHOP rate=48000 hop=34 cycles=4278423 instructions=4278420 last128=4021249 us=13370 err=2742.5867 expected=6995.5555 rms=4614.9649 stack=3340
+ZCOST rate=48000 hop=34 center=1083744 wide=1991240 highs=256004
+ZHOP rate=48000 hop=35 cycles=4278582 instructions=4278579 last128=4021408 us=13371 err=2593.0527 expected=6453.3249 rms=4207.0953 stack=3340
+ZCOST rate=48000 hop=35 center=1083873 wide=1991240 highs=256004
+ZHOP rate=48000 hop=36 cycles=4278543 instructions=4278540 last128=4021369 us=13370 err=2370.3703 expected=6050.1804 rms=4007.3844 stack=3340
+ZCOST rate=48000 hop=36 center=1083870 wide=1991240 highs=256004
+ZHOP rate=48000 hop=37 cycles=4279045 instructions=4279042 last128=4021871 us=13372 err=1970.5035 expected=5621.4945 rms=4054.9496 stack=3340
+ZCOST rate=48000 hop=37 center=1084368 wide=1991240 highs=256004
+ZHOP rate=48000 hop=38 cycles=4278607 instructions=4278604 last128=4021433 us=13371 err=2497.8138 expected=6521.6501 rms=4398.8740 stack=3340
+ZCOST rate=48000 hop=38 center=1083962 wide=1991240 highs=256004
+ZHOP rate=48000 hop=39 cycles=4278352 instructions=4278349 last128=4021178 us=13370 err=2466.8239 expected=5942.4704 rms=3761.0572 stack=3340
+ZCOST rate=48000 hop=39 center=1083703 wide=1991240 highs=256004
+ZHOP rate=48000 hop=40 cycles=4278513 instructions=4278510 last128=4021339 us=13370 err=2553.8577 expected=6435.4542 rms=4241.5504 stack=3340
+ZCOST rate=48000 hop=40 center=1083740 wide=1991240 highs=256004
+ZHOP rate=48000 hop=41 cycles=4278320 instructions=4278317 last128=4021146 us=13370 err=2321.1332 expected=5916.6976 rms=3929.9358 stack=3340
+ZCOST rate=48000 hop=41 center=1083511 wide=1991240 highs=256004
+ZHOP rate=48000 hop=42 cycles=4277830 instructions=4277827 last128=4020656 us=13368 err=2136.7713 expected=5734.5056 rms=3984.5893 stack=3340
+ZCOST rate=48000 hop=42 center=1082837 wide=1991240 highs=256004
+ZHOP rate=48000 hop=43 cycles=4277896 instructions=4277893 last128=4020722 us=13368 err=2107.9119 expected=5759.7941 rms=4046.2614 stack=3340
+ZCOST rate=48000 hop=43 center=1082937 wide=1991240 highs=256004
+ZHOP rate=48000 hop=44 cycles=4278745 instructions=4278742 last128=4021571 us=13371 err=2089.0601 expected=5624.8206 rms=3913.4437 stack=3340
+ZCOST rate=48000 hop=44 center=1083656 wide=1991240 highs=256004
+ZHOP rate=48000 hop=45 cycles=4279752 instructions=4279749 last128=4022578 us=13374 err=2357.5360 expected=5963.7450 rms=4010.4028 stack=3340
+ZCOST rate=48000 hop=45 center=1084551 wide=1991240 highs=256004
+ZHOP rate=48000 hop=46 cycles=4279535 instructions=4279532 last128=4022361 us=13373 err=2454.0773 expected=6329.0573 rms=4308.1560 stack=3340
+ZCOST rate=48000 hop=46 center=1084200 wide=1991240 highs=256004
+ZHOP rate=48000 hop=47 cycles=4279826 instructions=4279823 last128=4022652 us=13374 err=2326.0483 expected=6043.1807 rms=4155.0908 stack=3340
+ZCOST rate=48000 hop=47 center=1084373 wide=1991240 highs=256004
+ZHOP rate=48000 hop=48 cycles=4279006 instructions=4279003 last128=4021832 us=13372 err=2230.2168 expected=5772.2128 rms=3932.9872 stack=3340
+ZCOST rate=48000 hop=48 center=1083601 wide=1991240 highs=256004
+ZHOP rate=48000 hop=49 cycles=4279077 instructions=4279074 last128=4021903 us=13372 err=2368.4590 expected=5862.5982 rms=3864.2128 stack=3340
+ZCOST rate=48000 hop=49 center=1083682 wide=1991240 highs=256004
+ZHOP rate=48000 hop=50 cycles=4279763 instructions=4279760 last128=4022589 us=13374 err=1904.9230 expected=4856.9372 rms=3328.2058 stack=3340
+ZCOST rate=48000 hop=50 center=1084200 wide=1991240 highs=256004
+ZHOP rate=48000 hop=51 cycles=4279278 instructions=4279275 last128=4022104 us=13373 err=1808.0815 expected=4547.8075 rms=3049.4866 stack=3340
+ZCOST rate=48000 hop=51 center=1083835 wide=1991240 highs=256004
+ZHOP rate=48000 hop=52 cycles=4279140 instructions=4279137 last128=4021966 us=13372 err=1904.9587 expected=4813.7686 rms=3250.0956 stack=3340
+ZCOST rate=48000 hop=52 center=1083985 wide=1991240 highs=256004
+ZHOP rate=48000 hop=53 cycles=4278178 instructions=4278175 last128=4021004 us=13369 err=1558.7333 expected=4285.9233 rms=3022.2588 stack=3340
+ZCOST rate=48000 hop=53 center=1083255 wide=1991240 highs=256004
+ZHOP rate=48000 hop=54 cycles=4278262 instructions=4278259 last128=4021088 us=13370 err=1351.1481 expected=3717.8787 rms=2650.0523 stack=3340
+ZCOST rate=48000 hop=54 center=1083545 wide=1991240 highs=256004
+ZHOP rate=48000 hop=55 cycles=4278558 instructions=4278555 last128=4021384 us=13370 err=1334.7899 expected=3651.9019 rms=2581.2846 stack=3340
+ZCOST rate=48000 hop=55 center=1083765 wide=1991240 highs=256004
+ZHOP rate=48000 hop=56 cycles=4279100 instructions=4279097 last128=4021926 us=13372 err=1302.9809 expected=3602.2006 rms=2510.3820 stack=3340
+ZCOST rate=48000 hop=56 center=1084253 wide=1991240 highs=256004
+ZHOP rate=48000 hop=57 cycles=4279076 instructions=4279073 last128=4021902 us=13372 err=1687.2778 expected=4473.9885 rms=3055.2492 stack=3340
+ZCOST rate=48000 hop=57 center=1083801 wide=1991240 highs=256004
+ZHOP rate=48000 hop=58 cycles=4279543 instructions=4279540 last128=4022369 us=13374 err=1553.7756 expected=4094.6272 rms=2769.8286 stack=3340
+ZCOST rate=48000 hop=58 center=1084154 wide=1991240 highs=256004
+ZHOP rate=48000 hop=59 cycles=4278811 instructions=4278808 last128=4021637 us=13371 err=1606.7992 expected=4052.2663 rms=2646.9974 stack=3340
+ZCOST rate=48000 hop=59 center=1083308 wide=1991240 highs=256004
+ZHOP rate=48000 hop=60 cycles=4278355 instructions=4278352 last128=4021181 us=13370 err=1662.2854 expected=4294.4421 rms=2901.6764 stack=3340
+ZCOST rate=48000 hop=60 center=1082806 wide=1991240 highs=256004
+ZHOP rate=48000 hop=61 cycles=4278625 instructions=4278622 last128=4021451 us=13371 err=1636.6848 expected=4333.1619 rms=2947.7855 stack=3340
+ZCOST rate=48000 hop=61 center=1083000 wide=1991240 highs=256004
+ZHOP rate=48000 hop=62 cycles=4279164 instructions=4279161 last128=4021990 us=13372 err=1553.8304 expected=3943.3763 rms=2619.2307 stack=3340
+ZCOST rate=48000 hop=62 center=1083527 wide=1991240 highs=256004
+ZHOP rate=48000 hop=63 cycles=4280850 instructions=4280847 last128=4023676 us=13378 err=1595.5809 expected=4239.7734 rms=2913.7184 stack=3340
+ZCOST rate=48000 hop=63 center=1085265 wide=1991240 highs=256004
+ZHOP rate=48000 hop=64 cycles=4280565 instructions=4280562 last128=4023391 us=13377 err=1591.2499 expected=4206.7698 rms=2886.3065 stack=3340
+ZCOST rate=48000 hop=64 center=1085030 wide=1991240 highs=256004
+ZHOP rate=48000 hop=65 cycles=4280101 instructions=4280098 last128=4022927 us=13375 err=1586.1200 expected=4148.1179 rms=2810.7908 stack=3340
+ZCOST rate=48000 hop=65 center=1084572 wide=1991240 highs=256004
+ZHOP rate=48000 hop=66 cycles=4279296 instructions=4279293 last128=4022122 us=13373 err=1809.1746 expected=4595.0887 rms=3049.8990 stack=3340
+ZCOST rate=48000 hop=66 center=1083679 wide=1991240 highs=256004
+ZHOP rate=48000 hop=67 cycles=4279475 instructions=4279472 last128=4022301 us=13373 err=1907.5890 expected=5125.8151 rms=3517.8478 stack=3340
+ZCOST rate=48000 hop=67 center=1083980 wide=1991240 highs=256004
+ZHOP rate=48000 hop=68 cycles=4279223 instructions=4279220 last128=4022049 us=13373 err=2065.0773 expected=5183.9434 rms=3557.3205 stack=3340
+ZCOST rate=48000 hop=68 center=1083712 wide=1991240 highs=256004
+ZHOP rate=48000 hop=69 cycles=4279298 instructions=4279295 last128=4022124 us=13373 err=2034.9010 expected=5205.7998 rms=3567.2963 stack=3340
+ZCOST rate=48000 hop=69 center=1083753 wide=1991240 highs=256004
+ZHOP rate=48000 hop=70 cycles=4279014 instructions=4279011 last128=4021840 us=13372 err=1873.4316 expected=4860.6389 rms=3372.6549 stack=3340
+ZCOST rate=48000 hop=70 center=1083709 wide=1991240 highs=256004
+ZHOP rate=48000 hop=71 cycles=4279218 instructions=4279215 last128=4022044 us=13372 err=1774.6401 expected=4666.6095 rms=3221.0927 stack=3340
+ZCOST rate=48000 hop=71 center=1084145 wide=1991240 highs=256004
+ZHOP rate=48000 hop=72 cycles=4279072 instructions=4279069 last128=4021898 us=13372 err=1644.0276 expected=4464.7901 rms=3133.8837 stack=3340
+ZCOST rate=48000 hop=72 center=1084369 wide=1991240 highs=256004
+ZHOP rate=48000 hop=73 cycles=4279162 instructions=4279159 last128=4021988 us=13372 err=1634.8471 expected=4307.4961 rms=2985.3616 stack=3340
+ZCOST rate=48000 hop=73 center=1084523 wide=1991240 highs=256004
+ZHOP rate=48000 hop=74 cycles=4279155 instructions=4279152 last128=4021981 us=13372 err=1599.5559 expected=4497.1622 rms=3224.7308 stack=3340
+ZCOST rate=48000 hop=74 center=1084438 wide=1991240 highs=256004
+ZHOP rate=48000 hop=75 cycles=4278521 instructions=4278518 last128=4021347 us=13370 err=1534.0325 expected=4244.5313 rms=3031.0788 stack=3340
+ZCOST rate=48000 hop=75 center=1083728 wide=1991240 highs=256004
+ZHOP rate=48000 hop=76 cycles=4278913 instructions=4278910 last128=4021739 us=13372 err=1494.4361 expected=4092.1190 rms=2873.8784 stack=3340
+ZCOST rate=48000 hop=76 center=1083680 wide=1991240 highs=256004
+ZHOP rate=48000 hop=77 cycles=4279397 instructions=4279394 last128=4022223 us=13373 err=1483.7533 expected=4162.9445 rms=2978.7077 stack=3340
+ZCOST rate=48000 hop=77 center=1083906 wide=1991240 highs=256004
+ZHOP rate=48000 hop=78 cycles=4279258 instructions=4279255 last128=4022084 us=13373 err=1366.6754 expected=3780.0376 rms=2697.8976 stack=3340
+ZCOST rate=48000 hop=78 center=1084099 wide=1991240 highs=256004
+ZHOP rate=48000 hop=79 cycles=4278957 instructions=4278954 last128=4021783 us=13372 err=1414.9154 expected=4013.5840 rms=2893.9138 stack=3340
+ZCOST rate=48000 hop=79 center=1083846 wide=1991240 highs=256004
+ZHOP rate=48000 hop=80 cycles=4278894 instructions=4278891 last128=4021720 us=13371 err=1507.3781 expected=4293.1817 rms=3096.1767 stack=3340
+ZCOST rate=48000 hop=80 center=1083837 wide=1991240 highs=256004
+ZHOP rate=48000 hop=81 cycles=4279095 instructions=4279092 last128=4021921 us=13372 err=1510.0274 expected=4318.2032 rms=3119.3937 stack=3340
+ZCOST rate=48000 hop=81 center=1084068 wide=1991240 highs=256004
+ZHOP rate=48000 hop=82 cycles=4279059 instructions=4279056 last128=4021885 us=13372 err=1551.6882 expected=4363.1592 rms=3109.9993 stack=3340
+ZCOST rate=48000 hop=82 center=1083938 wide=1991240 highs=256004
+ZHOP rate=48000 hop=83 cycles=4279022 instructions=4279019 last128=4021848 us=13372 err=1513.1543 expected=4362.3999 rms=3151.8554 stack=3340
+ZCOST rate=48000 hop=83 center=1083823 wide=1991240 highs=256004
+ZHOP rate=48000 hop=84 cycles=4279516 instructions=4279513 last128=4022342 us=13373 err=1496.0002 expected=4123.9277 rms=2918.0144 stack=3340
+ZCOST rate=48000 hop=84 center=1084067 wide=1991240 highs=256004
+ZHOP rate=48000 hop=85 cycles=4279287 instructions=4279284 last128=4022113 us=13373 err=1435.3875 expected=3962.2255 rms=2801.2159 stack=3340
+ZCOST rate=48000 hop=85 center=1083670 wide=1991240 highs=256004
+ZHOP rate=48000 hop=86 cycles=4279601 instructions=4279598 last128=4022427 us=13374 err=1391.3369 expected=3785.0322 rms=2648.9278 stack=3340
+ZCOST rate=48000 hop=86 center=1083902 wide=1991240 highs=256004
+ZHOP rate=48000 hop=87 cycles=4279217 instructions=4279214 last128=4022043 us=13372 err=1402.3992 expected=3881.6121 rms=2745.1938 stack=3340
+ZCOST rate=48000 hop=87 center=1083584 wide=1991240 highs=256004
+ZHOP rate=48000 hop=88 cycles=4279136 instructions=4279133 last128=4021962 us=13372 err=1290.0300 expected=3498.7294 rms=2484.4881 stack=3340
+ZCOST rate=48000 hop=88 center=1083409 wide=1991240 highs=256004
+ZHOP rate=48000 hop=89 cycles=4279362 instructions=4279359 last128=4022188 us=13373 err=1321.3536 expected=3758.9292 rms=2704.5003 stack=3340
+ZCOST rate=48000 hop=89 center=1083663 wide=1991240 highs=256004
+ZHOP rate=48000 hop=90 cycles=4279696 instructions=4279693 last128=4022522 us=13374 err=1500.0837 expected=4067.5366 rms=2860.5797 stack=3340
+ZCOST rate=48000 hop=90 center=1083975 wide=1991240 highs=256004
+ZHOP rate=48000 hop=91 cycles=4279295 instructions=4279292 last128=4022121 us=13372 err=1516.2786 expected=4101.1821 rms=2930.7523 stack=3340
+ZCOST rate=48000 hop=91 center=1083682 wide=1991240 highs=256004
+ZHOP rate=48000 hop=92 cycles=4278727 instructions=4278724 last128=4021553 us=13371 err=1742.1712 expected=4734.4726 rms=3362.5578 stack=3340
+ZCOST rate=48000 hop=92 center=1083154 wide=1991240 highs=256004
+ZHOP rate=48000 hop=93 cycles=4278808 instructions=4278805 last128=4021634 us=13371 err=1820.2906 expected=4842.0256 rms=3404.3107 stack=3340
+ZCOST rate=48000 hop=93 center=1083329 wide=1991240 highs=256004
+ZHOP rate=48000 hop=94 cycles=4279473 instructions=4279470 last128=4022299 us=13373 err=1792.8171 expected=4540.6016 rms=3099.4046 stack=3340
+ZCOST rate=48000 hop=94 center=1083930 wide=1991240 highs=256004
+ZHOP rate=48000 hop=95 cycles=4278838 instructions=4278835 last128=4021664 us=13371 err=1807.8373 expected=4392.3940 rms=2924.3668 stack=3340
+ZCOST rate=48000 hop=95 center=1083231 wide=1991240 highs=256004
+ZHOP rate=48000 hop=96 cycles=4278819 instructions=4278816 last128=4021645 us=13371 err=1693.9570 expected=4222.6738 rms=2856.3661 stack=3340
+ZCOST rate=48000 hop=96 center=1083196 wide=1991240 highs=256004
+ZHOP rate=48000 hop=97 cycles=4279099 instructions=4279096 last128=4021925 us=13372 err=1711.2797 expected=4370.3836 rms=2984.1192 stack=3340
+ZCOST rate=48000 hop=97 center=1083472 wide=1991240 highs=256004
+ZHOP rate=48000 hop=98 cycles=4278810 instructions=4278807 last128=4021636 us=13371 err=1728.9324 expected=4410.8632 rms=3043.5141 stack=3340
+ZCOST rate=48000 hop=98 center=1083249 wide=1991240 highs=256004
+ZHOP rate=48000 hop=99 cycles=4279106 instructions=4279103 last128=4021932 us=13372 err=1575.6143 expected=4189.7304 rms=2947.4220 stack=3340
+ZCOST rate=48000 hop=99 center=1083627 wide=1991240 highs=256004
+ZHOP rate=48000 hop=100 cycles=4279513 instructions=4279510 last128=4022339 us=13373 err=1587.8810 expected=4256.9402 rms=2997.1210 stack=3340
+ZCOST rate=48000 hop=100 center=1084232 wide=1991240 highs=256004
+ZHOP rate=48000 hop=101 cycles=4279778 instructions=4279775 last128=4022604 us=13374 err=1640.8240 expected=4350.0359 rms=3051.1480 stack=3340
+ZCOST rate=48000 hop=101 center=1084649 wide=1991240 highs=256004
+ZHOP rate=48000 hop=102 cycles=4278654 instructions=4278651 last128=4021480 us=13371 err=1699.4819 expected=4289.9371 rms=2936.6532 stack=3340
+ZCOST rate=48000 hop=102 center=1083597 wide=1991240 highs=256004
+ZHOP rate=48000 hop=103 cycles=4279972 instructions=4279969 last128=4022798 us=13375 err=1638.9671 expected=4330.6089 rms=2995.2959 stack=3340
+ZCOST rate=48000 hop=103 center=1084899 wide=1991240 highs=256004
+ZHOP rate=48000 hop=104 cycles=4280236 instructions=4280233 last128=4023062 us=13376 err=1672.4097 expected=4354.0301 rms=3022.8606 stack=3340
+ZCOST rate=48000 hop=104 center=1085279 wide=1991240 highs=256004
+ZHOP rate=48000 hop=105 cycles=4280732 instructions=4280729 last128=4023558 us=13377 err=1757.4948 expected=4689.6824 rms=3293.6284 stack=3340
+ZCOST rate=48000 hop=105 center=1085075 wide=1991240 highs=256004
+ZHOP rate=48000 hop=106 cycles=4279793 instructions=4279790 last128=4022619 us=13374 err=1537.8969 expected=3550.5059 rms=2241.9745 stack=3340
+ZCOST rate=48000 hop=106 center=1084396 wide=1991240 highs=256004
+ZHOP rate=48000 hop=107 cycles=4279975 instructions=4279972 last128=4022801 us=13375 err=1496.0956 expected=3475.5205 rms=2206.9426 stack=3340
+ZCOST rate=48000 hop=107 center=1084504 wide=1991240 highs=256004
+ZHOP rate=48000 hop=108 cycles=4279260 instructions=4279257 last128=4022086 us=13373 err=1373.4074 expected=3310.7646 rms=2168.7232 stack=3340
+ZCOST rate=48000 hop=108 center=1084071 wide=1991240 highs=256004
+ZHOP rate=48000 hop=109 cycles=4278308 instructions=4278305 last128=4021134 us=13370 err=1397.2732 expected=3376.2139 rms=2219.3801 stack=3340
+ZCOST rate=48000 hop=109 center=1083271 wide=1991240 highs=256004
+ZHOP rate=48000 hop=110 cycles=4278420 instructions=4278417 last128=4021246 us=13370 err=1236.6499 expected=3070.2764 rms=2051.6198 stack=3340
+ZCOST rate=48000 hop=110 center=1083383 wide=1991240 highs=256004
+ZHOP rate=48000 hop=111 cycles=4277939 instructions=4277936 last128=4020765 us=13368 err=1172.7417 expected=3013.6722 rms=2050.5969 stack=3340
+ZCOST rate=48000 hop=111 center=1083158 wide=1991240 highs=256004
+ZHOP rate=48000 hop=112 cycles=4278179 instructions=4278176 last128=4021005 us=13369 err=1356.3506 expected=3420.0807 rms=2297.4177 stack=3340
+ZCOST rate=48000 hop=112 center=1083474 wide=1991240 highs=256004
+ZHOP rate=48000 hop=113 cycles=4278472 instructions=4278469 last128=4021298 us=13370 err=1633.6081 expected=3803.0721 rms=2411.0366 stack=3340
+ZCOST rate=48000 hop=113 center=1083755 wide=1991240 highs=256004
+ZHOP rate=48000 hop=114 cycles=4278117 instructions=4278114 last128=4020943 us=13369 err=1574.2683 expected=3996.6407 rms=2701.8108 stack=3340
+ZCOST rate=48000 hop=114 center=1083460 wide=1991240 highs=256004
+ZHOP rate=48000 hop=115 cycles=4278341 instructions=4278338 last128=4021167 us=13370 err=1846.1173 expected=4792.4240 rms=3309.6216 stack=3340
+ZCOST rate=48000 hop=115 center=1083658 wide=1991240 highs=256004
+ZHOP rate=48000 hop=116 cycles=4278232 instructions=4278229 last128=4021058 us=13369 err=2256.0681 expected=5352.6683 rms=3469.2427 stack=3340
+ZCOST rate=48000 hop=116 center=1083553 wide=1991240 highs=256004
+ZHOP rate=48000 hop=117 cycles=4278538 instructions=4278535 last128=4021364 us=13370 err=1985.0252 expected=4928.9543 rms=3308.6762 stack=3340
+ZCOST rate=48000 hop=117 center=1083875 wide=1991240 highs=256004
+ZHOP rate=48000 hop=118 cycles=4278147 instructions=4278144 last128=4020973 us=13369 err=1838.1519 expected=4582.2304 rms=3103.4316 stack=3340
+ZCOST rate=48000 hop=118 center=1083494 wide=1991240 highs=256004
+ZHOP rate=48000 hop=119 cycles=4278415 instructions=4278412 last128=4021241 us=13370 err=1885.9239 expected=4539.3637 rms=2943.0175 stack=3340
+ZCOST rate=48000 hop=119 center=1083760 wide=1991240 highs=256004
+ZHOP rate=48000 hop=120 cycles=4278162 instructions=4278159 last128=4020988 us=13369 err=1759.1807 expected=4241.4874 rms=2763.2504 stack=3340
+ZCOST rate=48000 hop=120 center=1083467 wide=1991240 highs=256004
+ZHOP rate=48000 hop=121 cycles=4278216 instructions=4278213 last128=4021042 us=13369 err=1774.1765 expected=4275.6812 rms=2804.2173 stack=3340
+ZCOST rate=48000 hop=121 center=1083551 wide=1991240 highs=256004
+ZHOP rate=48000 hop=122 cycles=4278155 instructions=4278152 last128=4020981 us=13369 err=1912.4776 expected=4516.8528 rms=2882.3337 stack=3340
+ZCOST rate=48000 hop=122 center=1083462 wide=1991240 highs=256004
+ZHOP rate=48000 hop=123 cycles=4278066 instructions=4278063 last128=4020892 us=13369 err=1965.0707 expected=4691.5863 rms=3026.1753 stack=3340
+ZCOST rate=48000 hop=123 center=1083353 wide=1991240 highs=256004
+ZHOP rate=48000 hop=124 cycles=4278275 instructions=4278272 last128=4021101 us=13370 err=2317.5887 expected=5523.5837 rms=3491.4463 stack=3340
+ZCOST rate=48000 hop=124 center=1083580 wide=1991240 highs=256004
+ZHOP rate=48000 hop=125 cycles=4278096 instructions=4278093 last128=4020922 us=13369 err=2497.5325 expected=6398.5709 rms=4275.2557 stack=3340
+ZCOST rate=48000 hop=125 center=1083431 wide=1991240 highs=256004
+ZHOP rate=48000 hop=126 cycles=4278247 instructions=4278244 last128=4021073 us=13369 err=2957.2910 expected=7285.2806 rms=4725.4022 stack=3340
+ZCOST rate=48000 hop=126 center=1083590 wide=1991240 highs=256004
+ZHOP rate=48000 hop=127 cycles=4278682 instructions=4278679 last128=4021508 us=13371 err=2687.4180 expected=6802.6049 rms=4486.7821 stack=3340
+ZCOST rate=48000 hop=127 center=1083945 wide=1991240 highs=256004
+ZHOP rate=48000 hop=128 cycles=4278305 instructions=4278302 last128=4021131 us=13370 err=2629.2476 expected=6648.1304 rms=4371.1972 stack=3340
+ZCOST rate=48000 hop=128 center=1083602 wide=1991240 highs=256004
+ZHOP rate=48000 hop=129 cycles=4278701 instructions=4278698 last128=4021527 us=13371 err=2634.9663 expected=6669.0034 rms=4416.6232 stack=3340
+ZCOST rate=48000 hop=129 center=1083942 wide=1991240 highs=256004
+ZHOP rate=48000 hop=130 cycles=4278778 instructions=4278775 last128=4021604 us=13371 err=2667.4126 expected=6681.7483 rms=4393.0516 stack=3340
+ZCOST rate=48000 hop=130 center=1084005 wide=1991240 highs=256004
+ZHOP rate=48000 hop=131 cycles=4278504 instructions=4278501 last128=4021330 us=13370 err=2633.0095 expected=6680.1409 rms=4425.1059 stack=3340
+ZCOST rate=48000 hop=131 center=1083779 wide=1991240 highs=256004
+ZHOP rate=48000 hop=132 cycles=4277505 instructions=4277502 last128=4020331 us=13367 err=2581.9496 expected=6721.4644 rms=4541.2577 stack=3340
+ZCOST rate=48000 hop=132 center=1082810 wide=1991240 highs=256004
+ZHOP rate=48000 hop=133 cycles=4277301 instructions=4277298 last128=4020127 us=13366 err=2530.4380 expected=6614.6918 rms=4500.8149 stack=3340
+ZCOST rate=48000 hop=133 center=1082576 wide=1991240 highs=256004
+ZHOP rate=48000 hop=134 cycles=4277514 instructions=4277511 last128=4020340 us=13367 err=2421.1736 expected=6092.2676 rms=4036.0899 stack=3340
+ZCOST rate=48000 hop=134 center=1082785 wide=1991240 highs=256004
+ZHOP rate=48000 hop=135 cycles=4277473 instructions=4277470 last128=4020299 us=13367 err=2128.0202 expected=5344.9352 rms=3542.5032 stack=3340
+ZCOST rate=48000 hop=135 center=1082740 wide=1991240 highs=256004
+ZHOP rate=48000 hop=136 cycles=4277212 instructions=4277209 last128=4020038 us=13366 err=2552.2397 expected=6140.6792 rms=3925.8022 stack=3340
+ZCOST rate=48000 hop=136 center=1082525 wide=1991240 highs=256004
+ZHOP rate=48000 hop=137 cycles=4277426 instructions=4277423 last128=4020252 us=13367 err=2604.5869 expected=6057.6102 rms=3792.4840 stack=3340
+ZCOST rate=48000 hop=137 center=1082753 wide=1991240 highs=256004
+ZHOP rate=48000 hop=138 cycles=4277454 instructions=4277451 last128=4020280 us=13367 err=2354.9291 expected=5884.3041 rms=3914.5988 stack=3340
+ZCOST rate=48000 hop=138 center=1082791 wide=1991240 highs=256004
+ZHOP rate=48000 hop=139 cycles=4277924 instructions=4277921 last128=4020750 us=13368 err=2594.7926 expected=6117.6555 rms=3872.0675 stack=3340
+ZCOST rate=48000 hop=139 center=1083207 wide=1991240 highs=256004
+ZHOP rate=48000 hop=140 cycles=4278033 instructions=4278030 last128=4020859 us=13369 err=2504.9283 expected=5896.8390 rms=3751.7480 stack=3340
+ZCOST rate=48000 hop=140 center=1083288 wide=1991240 highs=256004
+ZHOP rate=48000 hop=141 cycles=4277979 instructions=4277976 last128=4020805 us=13369 err=2412.6083 expected=5726.7036 rms=3636.2559 stack=3340
+ZCOST rate=48000 hop=141 center=1083178 wide=1991240 highs=256004
+ZHOP rate=48000 hop=142 cycles=4278027 instructions=4278024 last128=4020853 us=13369 err=2305.1180 expected=5404.1865 rms=3429.7459 stack=3340
+ZCOST rate=48000 hop=142 center=1083236 wide=1991240 highs=256004
+ZHOP rate=48000 hop=143 cycles=4277701 instructions=4277698 last128=4020527 us=13368 err=2135.3625 expected=5025.4843 rms=3197.4043 stack=3340
+ZCOST rate=48000 hop=143 center=1082978 wide=1991240 highs=256004
+ZHOP rate=48000 hop=144 cycles=4277655 instructions=4277652 last128=4020481 us=13368 err=2215.8883 expected=5202.4577 rms=3279.8190 stack=3340
+ZCOST rate=48000 hop=144 center=1082976 wide=1991240 highs=256004
+ZHOP rate=48000 hop=145 cycles=4277750 instructions=4277747 last128=4020576 us=13368 err=1657.4063 expected=3510.0656 rms=2007.4088 stack=3340
+ZCOST rate=48000 hop=145 center=1083045 wide=1991240 highs=256004
+ZHOP rate=48000 hop=146 cycles=4277601 instructions=4277598 last128=4020427 us=13367 err=1711.2076 expected=3773.6525 rms=2191.6705 stack=3340
+ZCOST rate=48000 hop=146 center=1082886 wide=1991240 highs=256004
+ZHOP rate=48000 hop=147 cycles=4277561 instructions=4277558 last128=4020387 us=13367 err=1691.7361 expected=3786.3208 rms=2265.4578 stack=3340
+ZCOST rate=48000 hop=147 center=1082864 wide=1991240 highs=256004
+ZHOP rate=48000 hop=148 cycles=4277587 instructions=4277584 last128=4020413 us=13367 err=1877.2102 expected=4148.3223 rms=2458.0543 stack=3340
+ZCOST rate=48000 hop=148 center=1082892 wide=1991240 highs=256004
+ZHOP rate=48000 hop=149 cycles=4277668 instructions=4277665 last128=4020494 us=13368 err=1823.9383 expected=4052.4100 rms=2384.8050 stack=3340
+ZCOST rate=48000 hop=149 center=1083005 wide=1991240 highs=256004
+ZHOP rate=48000 hop=150 cycles=4277695 instructions=4277692 last128=4020521 us=13368 err=1659.5088 expected=3724.9641 rms=2244.4105 stack=3340
+ZCOST rate=48000 hop=150 center=1083032 wide=1991240 highs=256004
+ZHOP rate=48000 hop=151 cycles=4277305 instructions=4277302 last128=4020131 us=13367 err=1760.4521 expected=3904.9334 rms=2322.0167 stack=3340
+ZCOST rate=48000 hop=151 center=1082678 wide=1991240 highs=256004
+ZHOP rate=48000 hop=152 cycles=4277421 instructions=4277418 last128=4020247 us=13367 err=1683.4066 expected=3788.7412 rms=2270.8134 stack=3340
+ZCOST rate=48000 hop=152 center=1082776 wide=1991240 highs=256004
+ZHOP rate=48000 hop=153 cycles=4277253 instructions=4277250 last128=4020079 us=13366 err=1508.5594 expected=3422.7375 rms=2084.2606 stack=3340
+ZCOST rate=48000 hop=153 center=1082582 wide=1991240 highs=256004
+ZHOP rate=48000 hop=154 cycles=4279183 instructions=4279180 last128=4022009 us=13372 err=1602.2147 expected=3666.8505 rms=2251.3493 stack=3340
+ZCOST rate=48000 hop=154 center=1084570 wide=1991240 highs=256004
+ZHOP rate=48000 hop=155 cycles=4279540 instructions=4279537 last128=4022366 us=13373 err=1758.5385 expected=4025.1439 rms=2466.5902 stack=3340
+ZCOST rate=48000 hop=155 center=1084925 wide=1991240 highs=256004
+ZHOP rate=48000 hop=156 cycles=4278286 instructions=4278283 last128=4021112 us=13370 err=1668.8306 expected=3838.9964 rms=2377.8569 stack=3340
+ZCOST rate=48000 hop=156 center=1083681 wide=1991240 highs=256004
+ZHOP rate=48000 hop=157 cycles=4277961 instructions=4277958 last128=4020787 us=13368 err=1635.0546 expected=3686.4268 rms=2231.7260 stack=3340
+ZCOST rate=48000 hop=157 center=1083328 wide=1991240 highs=256004
+ZHOP rate=48000 hop=158 cycles=4279594 instructions=4279591 last128=4022420 us=13374 err=1634.6437 expected=3811.1476 rms=2476.5044 stack=3340
+ZCOST rate=48000 hop=158 center=1084961 wide=1991240 highs=256004
+ZHOP rate=48000 hop=159 cycles=4278693 instructions=4278690 last128=4021519 us=13371 err=1699.3455 expected=4793.3977 rms=3479.9940 stack=3340
+ZCOST rate=48000 hop=159 center=1084060 wide=1991240 highs=256004
+ZHOP rate=48000 hop=160 cycles=4278374 instructions=4278371 last128=4021200 us=13370 err=1771.3185 expected=6020.6385 rms=4678.4741 stack=3340
+ZCOST rate=48000 hop=160 center=1083683 wide=1991240 highs=256004
+ZHOP rate=48000 hop=161 cycles=4278570 instructions=4278567 last128=4021396 us=13370 err=1625.6481 expected=4512.7339 rms=3254.2205 stack=3340
+ZCOST rate=48000 hop=161 center=1083887 wide=1991240 highs=256004
+ZHOP rate=48000 hop=162 cycles=4279106 instructions=4279103 last128=4021932 us=13372 err=1661.1466 expected=4257.7198 rms=2959.2825 stack=3340
+ZCOST rate=48000 hop=162 center=1084401 wide=1991240 highs=256004
+ZHOP rate=48000 hop=163 cycles=4279197 instructions=4279194 last128=4022023 us=13372 err=1596.6301 expected=4121.2673 rms=2869.7528 stack=3340
+ZCOST rate=48000 hop=163 center=1084536 wide=1991240 highs=256004
+ZHOP rate=48000 hop=164 cycles=4278687 instructions=4278684 last128=4021513 us=13371 err=1478.0826 expected=3767.8183 rms=2582.2787 stack=3340
+ZCOST rate=48000 hop=164 center=1084018 wide=1991240 highs=256004
+ZHOP rate=48000 hop=165 cycles=4278463 instructions=4278460 last128=4021289 us=13370 err=1568.9317 expected=3977.8340 rms=2743.0398 stack=3340
+ZCOST rate=48000 hop=165 center=1083786 wide=1991240 highs=256004
+ZHOP rate=48000 hop=166 cycles=4279324 instructions=4279321 last128=4022150 us=13373 err=1626.9382 expected=4492.3544 rms=3235.4084 stack=3340
+ZCOST rate=48000 hop=166 center=1084683 wide=1991240 highs=256004
+ZHOP rate=48000 hop=167 cycles=4278650 instructions=4278647 last128=4021476 us=13371 err=1437.8444 expected=3990.0887 rms=2880.2428 stack=3340
+ZCOST rate=48000 hop=167 center=1083847 wide=1991240 highs=256004
+ZHOP rate=48000 hop=168 cycles=4277844 instructions=4277841 last128=4020670 us=13368 err=1199.5314 expected=2991.5218 rms=2015.5651 stack=3340
+ZCOST rate=48000 hop=168 center=1083129 wide=1991240 highs=256004
+ZHOP rate=48000 hop=169 cycles=4278280 instructions=4278277 last128=4021106 us=13370 err=1234.1848 expected=3295.8313 rms=2327.6432 stack=3340
+ZCOST rate=48000 hop=169 center=1083451 wide=1991240 highs=256004
+ZHOP rate=48000 hop=170 cycles=4278183 instructions=4278180 last128=4021009 us=13369 err=1279.7345 expected=3537.0935 rms=2565.1758 stack=3340
+ZCOST rate=48000 hop=170 center=1083174 wide=1991240 highs=256004
+ZHOP rate=48000 hop=171 cycles=4278017 instructions=4278014 last128=4020843 us=13369 err=1115.4621 expected=3166.0569 rms=2289.6835 stack=3340
+ZCOST rate=48000 hop=171 center=1082818 wide=1991240 highs=256004
+ZHOP rate=48000 hop=172 cycles=4278612 instructions=4278609 last128=4021438 us=13371 err=1119.8144 expected=2965.0578 rms=2077.9923 stack=3340
+ZCOST rate=48000 hop=172 center=1083211 wide=1991240 highs=256004
+ZHOP rate=48000 hop=173 cycles=4278930 instructions=4278927 last128=4021756 us=13372 err=1369.2971 expected=3668.1530 rms=2589.3403 stack=3340
+ZCOST rate=48000 hop=173 center=1083383 wide=1991240 highs=256004
+ZHOP rate=48000 hop=174 cycles=4279464 instructions=4279461 last128=4022290 us=13373 err=1305.7763 expected=3476.6756 rms=2449.1896 stack=3340
+ZCOST rate=48000 hop=174 center=1083609 wide=1991240 highs=256004
+ZHOP rate=48000 hop=175 cycles=4279167 instructions=4279164 last128=4021993 us=13372 err=1334.1115 expected=3610.9214 rms=2572.8294 stack=3340
+ZCOST rate=48000 hop=175 center=1083322 wide=1991240 highs=256004
+ZHOP rate=48000 hop=176 cycles=4279780 instructions=4279777 last128=4022606 us=13374 err=1230.2736 expected=3323.0808 rms=2378.5774 stack=3340
+ZCOST rate=48000 hop=176 center=1083853 wide=1991240 highs=256004
+ZHOP rate=48000 hop=177 cycles=4279699 instructions=4279696 last128=4022525 us=13374 err=1179.3732 expected=3219.6100 rms=2316.5009 stack=3340
+ZCOST rate=48000 hop=177 center=1083928 wide=1991240 highs=256004
+ZHOP rate=48000 hop=178 cycles=4279634 instructions=4279631 last128=4022460 us=13374 err=1260.6433 expected=3401.6952 rms=2420.4801 stack=3340
+ZCOST rate=48000 hop=178 center=1083843 wide=1991240 highs=256004
+ZHOP rate=48000 hop=179 cycles=4280228 instructions=4280225 last128=4023054 us=13376 err=1220.8180 expected=3291.2339 rms=2333.8265 stack=3340
+ZCOST rate=48000 hop=179 center=1084471 wide=1991240 highs=256004
+ZHOP rate=48000 hop=180 cycles=4280080 instructions=4280077 last128=4022906 us=13375 err=1267.9479 expected=3404.3062 rms=2402.3897 stack=3340
+ZCOST rate=48000 hop=180 center=1084299 wide=1991240 highs=256004
+ZHOP rate=48000 hop=181 cycles=4279811 instructions=4279808 last128=4022637 us=13374 err=1959.4990 expected=4962.7808 rms=3332.7515 stack=3340
+ZCOST rate=48000 hop=181 center=1084152 wide=1991240 highs=256004
+ZHOP rate=48000 hop=182 cycles=4279453 instructions=4279450 last128=4022279 us=13373 err=1663.2644 expected=4513.1551 rms=3228.6892 stack=3340
+ZCOST rate=48000 hop=182 center=1083852 wide=1991240 highs=256004
+ZHOP rate=48000 hop=183 cycles=4279270 instructions=4279267 last128=4022096 us=13373 err=1751.8257 expected=4506.6935 rms=3107.5481 stack=3340
+ZCOST rate=48000 hop=183 center=1083631 wide=1991240 highs=256004
+ZHOP rate=48000 hop=184 cycles=4279379 instructions=4279376 last128=4022205 us=13373 err=1759.7079 expected=4223.2152 rms=2756.9883 stack=3340
+ZCOST rate=48000 hop=184 center=1083756 wide=1991240 highs=256004
+ZHOP rate=48000 hop=185 cycles=4280006 instructions=4280003 last128=4022832 us=13375 err=1639.5547 expected=3895.2057 rms=2535.9964 stack=3340
+ZCOST rate=48000 hop=185 center=1084423 wide=1991240 highs=256004
+ZHOP rate=48000 hop=186 cycles=4279605 instructions=4279602 last128=4022431 us=13374 err=1578.8870 expected=3689.4221 rms=2381.6902 stack=3340
+ZCOST rate=48000 hop=186 center=1083978 wide=1991240 highs=256004
+ZHOP rate=48000 hop=187 cycles=4279079 instructions=4279076 last128=4021905 us=13372 err=1471.2501 expected=3575.1506 rms=2355.0894 stack=3340
+ZCOST rate=48000 hop=187 center=1083586 wide=1991240 highs=256004
+ZHOP rate=48000 hop=188 cycles=4278918 instructions=4278915 last128=4021744 us=13372 err=1407.0781 expected=3491.2792 rms=2318.8580 stack=3340
+ZCOST rate=48000 hop=188 center=1083515 wide=1991240 highs=256004
+ZHOP rate=48000 hop=189 cycles=4279425 instructions=4279422 last128=4022251 us=13373 err=1392.0201 expected=3273.7532 rms=2154.1790 stack=3340
+ZCOST rate=48000 hop=189 center=1084002 wide=1991240 highs=256004
+ZHOP rate=48000 hop=190 cycles=4278710 instructions=4278707 last128=4021536 us=13371 err=1341.1666 expected=3412.4352 rms=2296.1253 stack=3340
+ZCOST rate=48000 hop=190 center=1083363 wide=1991240 highs=256004
+ZHOP rate=48000 hop=191 cycles=4278544 instructions=4278541 last128=4021370 us=13370 err=1384.5414 expected=3452.1543 rms=2317.8841 stack=3340
+ZCOST rate=48000 hop=191 center=1083193 wide=1991240 highs=256004
+ZHOP rate=44100 hop=-1 cycles=286210 instructions=286207 last128=35683 us=894 err=2973.2318 expected=7737.6973 rms=5337.6290 stack=3340
+ZHOP rate=44100 hop=0 cycles=1974554 instructions=1974551 last128=1716782 us=6170 err=137.6019 expected=0.0000 rms=137.6019 stack=3340
+ZCOST rate=44100 hop=0 center=958032 wide=87882 highs=8
+ZHOP rate=44100 hop=1 cycles=2153495 instructions=2153492 last128=1896321 us=6730 err=163.1338 expected=0.0000 rms=163.1338 stack=3340
+ZCOST rate=44100 hop=1 center=958032 wide=266666 highs=8
+ZHOP rate=44100 hop=2 cycles=2234549 instructions=2234546 last128=1977375 us=6983 err=163.3071 expected=0.0000 rms=163.3071 stack=3340
+ZCOST rate=44100 hop=2 center=958032 wide=346962 highs=8
+ZHOP rate=44100 hop=3 cycles=2453080 instructions=2453077 last128=2195906 us=7666 err=163.3081 expected=0.0000 rms=163.3081 stack=3340
+ZCOST rate=44100 hop=3 center=958032 wide=566251 highs=8
+ZHOP rate=44100 hop=4 cycles=2436406 instructions=2436403 last128=2179232 us=7614 err=163.3055 expected=0.0000 rms=163.3055 stack=3340
+ZCOST rate=44100 hop=4 center=958032 wide=549577 highs=8
+ZHOP rate=44100 hop=5 cycles=2829068 instructions=2829065 last128=2571894 us=8841 err=163.3155 expected=0.0000 rms=163.3155 stack=3340
+ZCOST rate=44100 hop=5 center=1083946 wide=816325 highs=8
+ZHOP rate=44100 hop=6 cycles=2829068 instructions=2829065 last128=2571894 us=8841 err=163.3259 expected=0.0000 rms=163.3259 stack=3340
+ZCOST rate=44100 hop=6 center=1083946 wide=816325 highs=8
+ZHOP rate=44100 hop=7 cycles=2836771 instructions=2836768 last128=2579597 us=8865 err=163.3073 expected=0.0000 rms=163.3073 stack=3340
+ZCOST rate=44100 hop=7 center=1085827 wide=799645 highs=8
+ZHOP rate=44100 hop=8 cycles=2835333 instructions=2835330 last128=2578159 us=8860 err=163.3055 expected=0.0000 rms=163.3055 stack=3340
+ZCOST rate=44100 hop=8 center=1084389 wide=799645 highs=8
+ZHOP rate=44100 hop=9 cycles=3071155 instructions=3071152 last128=2813981 us=9597 err=163.3109 expected=0.0000 rms=163.3109 stack=3340
+ZCOST rate=44100 hop=9 center=1085060 wide=1034796 highs=8
+ZHOP rate=44100 hop=10 cycles=3071326 instructions=3071323 last128=2814152 us=9598 err=163.3324 expected=0.0000 rms=163.3324 stack=3340
+ZCOST rate=44100 hop=10 center=1085231 wide=1034796 highs=8
+ZHOP rate=44100 hop=11 cycles=3070386 instructions=3070383 last128=2813212 us=9595 err=163.3089 expected=0.0000 rms=163.3089 stack=3340
+ZCOST rate=44100 hop=11 center=1084291 wide=1034796 highs=8
+ZHOP rate=44100 hop=12 cycles=3070374 instructions=3070371 last128=2813200 us=9595 err=163.3117 expected=0.0000 rms=163.3117 stack=3340
+ZCOST rate=44100 hop=12 center=1084279 wide=1034796 highs=8
+ZHOP rate=44100 hop=13 cycles=3053580 instructions=3053577 last128=2796406 us=9542 err=163.3278 expected=0.0000 rms=163.3278 stack=3340
+ZCOST rate=44100 hop=13 center=1084159 wide=1018122 highs=8
+ZHOP rate=44100 hop=14 cycles=3054001 instructions=3053998 last128=2796827 us=9544 err=163.3121 expected=0.0000 rms=163.3121 stack=3340
+ZCOST rate=44100 hop=14 center=1084580 wide=1018122 highs=8
+ZHOP rate=44100 hop=15 cycles=3053789 instructions=3053786 last128=2796615 us=9543 err=163.3071 expected=0.0000 rms=163.3071 stack=3340
+ZCOST rate=44100 hop=15 center=1084368 wide=1018122 highs=8
+ZHOP rate=44100 hop=16 cycles=3052890 instructions=3052887 last128=2795716 us=9540 err=163.3113 expected=0.0000 rms=163.3113 stack=3340
+ZCOST rate=44100 hop=16 center=1083481 wide=1018122 highs=8
+ZHOP rate=44100 hop=17 cycles=3288300 instructions=3288297 last128=3031126 us=10276 err=163.3055 expected=0.0000 rms=163.3055 stack=3340
+ZCOST rate=44100 hop=17 center=1083743 wide=1253274 highs=8
+ZHOP rate=44100 hop=18 cycles=3481576 instructions=3481573 last128=3224402 us=10880 err=163.3281 expected=0.0000 rms=163.3281 stack=3340
+ZCOST rate=44100 hop=18 center=1083900 wide=1446389 highs=8
+ZHOP rate=44100 hop=19 cycles=3578497 instructions=3578494 last128=3321323 us=11184 err=163.3250 expected=0.0000 rms=163.3250 stack=3340
+ZCOST rate=44100 hop=19 center=1083061 wide=1543387 highs=8
+ZHOP rate=44100 hop=20 cycles=4328344 instructions=4328341 last128=4071170 us=13526 err=163.3055 expected=0.0000 rms=163.3055 stack=3340
+ZCOST rate=44100 hop=20 center=1083535 wide=2039188 highs=256004
+ZHOP rate=44100 hop=21 cycles=4296753 instructions=4296750 last128=4039579 us=13427 err=168.1752 expected=0.0000 rms=168.1752 stack=3340
+ZCOST rate=44100 hop=21 center=1083212 wide=2007914 highs=256004
+ZHOP rate=44100 hop=22 cycles=4296592 instructions=4296589 last128=4039418 us=13427 err=2855.1074 expected=7351.5016 rms=5029.3995 stack=3340
+ZCOST rate=44100 hop=22 center=1082967 wide=2007914 highs=256004
+ZHOP rate=44100 hop=23 cycles=4296944 instructions=4296941 last128=4039770 us=13427 err=2524.8851 expected=6673.3641 rms=4738.3441 stack=3340
+ZCOST rate=44100 hop=23 center=1083337 wide=2007914 highs=256004
+ZHOP rate=44100 hop=24 cycles=4297237 instructions=4297234 last128=4040063 us=13429 err=2705.2289 expected=6856.9187 rms=4706.7996 stack=3340
+ZCOST rate=44100 hop=24 center=1083668 wide=2007914 highs=256004
+ZHOP rate=44100 hop=25 cycles=4281817 instructions=4281814 last128=4024643 us=13381 err=2392.9871 expected=6097.7133 rms=4213.9783 stack=3340
+ZCOST rate=44100 hop=25 center=1084998 wide=1991240 highs=256004
+ZHOP rate=44100 hop=26 cycles=4280952 instructions=4280949 last128=4023778 us=13378 err=2173.0097 expected=5444.9559 rms=3700.2496 stack=3340
+ZCOST rate=44100 hop=26 center=1084103 wide=1991240 highs=256004
+ZHOP rate=44100 hop=27 cycles=4281070 instructions=4281067 last128=4023896 us=13378 err=2324.5051 expected=5831.8125 rms=3971.3349 stack=3340
+ZCOST rate=44100 hop=27 center=1084223 wide=1991240 highs=256004
+ZHOP rate=44100 hop=28 cycles=4280863 instructions=4280860 last128=4023689 us=13378 err=1981.8298 expected=5133.9706 rms=3566.4044 stack=3340
+ZCOST rate=44100 hop=28 center=1084060 wide=1991240 highs=256004
+ZHOP rate=44100 hop=29 cycles=4280651 instructions=4280648 last128=4023477 us=13377 err=2221.3813 expected=5236.2542 rms=3394.3294 stack=3340
+ZCOST rate=44100 hop=29 center=1083850 wide=1991240 highs=256004
+ZHOP rate=44100 hop=30 cycles=4280994 instructions=4280991 last128=4023820 us=13378 err=1750.6670 expected=4392.0504 rms=2971.5928 stack=3340
+ZCOST rate=44100 hop=30 center=1084103 wide=1991240 highs=256004
+ZHOP rate=44100 hop=31 cycles=4280667 instructions=4280664 last128=4023493 us=13377 err=1886.4629 expected=4378.2390 rms=2810.7646 stack=3340
+ZCOST rate=44100 hop=31 center=1083806 wide=1991240 highs=256004
+ZHOP rate=44100 hop=32 cycles=4281044 instructions=4281041 last128=4023870 us=13378 err=1804.4328 expected=4418.2917 rms=2954.1955 stack=3340
+ZCOST rate=44100 hop=32 center=1084145 wide=1991240 highs=256004
+ZHOP rate=44100 hop=33 cycles=4280973 instructions=4280970 last128=4023799 us=13378 err=3107.1802 expected=7662.0001 rms=4911.9730 stack=3340
+ZCOST rate=44100 hop=33 center=1084050 wide=1991240 highs=256004
+ZHOP rate=44100 hop=34 cycles=4281508 instructions=4281505 last128=4024334 us=13380 err=3108.3834 expected=7571.9874 rms=4785.7470 stack=3340
+ZCOST rate=44100 hop=34 center=1084603 wide=1991240 highs=256004
+ZHOP rate=44100 hop=35 cycles=4281192 instructions=4281189 last128=4024018 us=13379 err=2764.5878 expected=6816.6168 rms=4395.3035 stack=3340
+ZCOST rate=44100 hop=35 center=1084359 wide=1991240 highs=256004
+ZHOP rate=44100 hop=36 cycles=4281211 instructions=4281208 last128=4024037 us=13379 err=2521.9639 expected=6521.8561 rms=4411.1184 stack=3340
+ZCOST rate=44100 hop=36 center=1084354 wide=1991240 highs=256004
+ZHOP rate=44100 hop=37 cycles=4281067 instructions=4281064 last128=4023893 us=13378 err=2661.0394 expected=6477.4470 rms=4139.2253 stack=3340
+ZCOST rate=44100 hop=37 center=1084196 wide=1991240 highs=256004
+ZHOP rate=44100 hop=38 cycles=4280536 instructions=4280533 last128=4023362 us=13377 err=2691.3559 expected=6503.3349 rms=4054.2154 stack=3340
+ZCOST rate=44100 hop=38 center=1083695 wide=1991240 highs=256004
+ZHOP rate=44100 hop=39 cycles=4280003 instructions=4280000 last128=4022829 us=13375 err=2434.2024 expected=5684.1919 rms=3581.9809 stack=3340
+ZCOST rate=44100 hop=39 center=1083240 wide=1991240 highs=256004
+ZHOP rate=44100 hop=40 cycles=4279997 instructions=4279994 last128=4022823 us=13375 err=2251.8380 expected=5638.6986 rms=3714.0434 stack=3340
+ZCOST rate=44100 hop=40 center=1083006 wide=1991240 highs=256004
+ZHOP rate=44100 hop=41 cycles=4280531 instructions=4280528 last128=4023357 us=13377 err=2381.8525 expected=6141.8860 rms=4144.3019 stack=3340
+ZCOST rate=44100 hop=41 center=1083536 wide=1991240 highs=256004
+ZHOP rate=44100 hop=42 cycles=4281858 instructions=4281855 last128=4024684 us=13381 err=2444.9409 expected=6215.2084 rms=4128.5163 stack=3340
+ZCOST rate=44100 hop=42 center=1084709 wide=1991240 highs=256004
+ZHOP rate=44100 hop=43 cycles=4281806 instructions=4281803 last128=4024632 us=13381 err=2316.5531 expected=5628.2366 rms=3694.4936 stack=3340
+ZCOST rate=44100 hop=43 center=1084523 wide=1991240 highs=256004
+ZHOP rate=44100 hop=44 cycles=4281406 instructions=4281403 last128=4024232 us=13379 err=2593.5697 expected=6468.2356 rms=4298.0420 stack=3340
+ZCOST rate=44100 hop=44 center=1084257 wide=1991240 highs=256004
+ZHOP rate=44100 hop=45 cycles=4281155 instructions=4281152 last128=4023981 us=13379 err=2551.0113 expected=6235.2904 rms=4116.2035 stack=3340
+ZCOST rate=44100 hop=45 center=1083852 wide=1991240 highs=256004
+ZHOP rate=44100 hop=46 cycles=4280635 instructions=4280632 last128=4023461 us=13377 err=2486.0000 expected=6089.3821 rms=3989.6171 stack=3340
+ZCOST rate=44100 hop=46 center=1083342 wide=1991240 highs=256004
+ZHOP rate=44100 hop=47 cycles=4280900 instructions=4280897 last128=4023726 us=13378 err=2433.0738 expected=5821.8830 rms=3776.7637 stack=3340
+ZCOST rate=44100 hop=47 center=1083607 wide=1991240 highs=256004
+ZHOP rate=44100 hop=48 cycles=4281536 instructions=4281533 last128=4024362 us=13380 err=2214.1251 expected=5241.7608 rms=3356.4407 stack=3340
+ZCOST rate=44100 hop=48 center=1084243 wide=1991240 highs=256004
+ZHOP rate=44100 hop=49 cycles=4281193 instructions=4281190 last128=4024019 us=13379 err=2001.9031 expected=4631.2010 rms=2973.8374 stack=3340
+ZCOST rate=44100 hop=49 center=1083980 wide=1991240 highs=256004
+ZHOP rate=44100 hop=50 cycles=4281021 instructions=4281018 last128=4023847 us=13378 err=2018.9924 expected=4898.0626 rms=3209.0238 stack=3340
+ZCOST rate=44100 hop=50 center=1083854 wide=1991240 highs=256004
+ZHOP rate=44100 hop=51 cycles=4280964 instructions=4280961 last128=4023790 us=13378 err=1766.7925 expected=4262.2724 rms=2788.7182 stack=3340
+ZCOST rate=44100 hop=51 center=1083871 wide=1991240 highs=256004
+ZHOP rate=44100 hop=52 cycles=4281650 instructions=4281647 last128=4024476 us=13380 err=1510.0766 expected=3797.4227 rms=2545.7818 stack=3340
+ZCOST rate=44100 hop=52 center=1084337 wide=1991240 highs=256004
+ZHOP rate=44100 hop=53 cycles=4281190 instructions=4281187 last128=4024016 us=13379 err=1454.6076 expected=3610.3394 rms=2378.3558 stack=3340
+ZCOST rate=44100 hop=53 center=1083811 wide=1991240 highs=256004
+ZHOP rate=44100 hop=54 cycles=4281884 instructions=4281881 last128=4024710 us=13381 err=1740.7497 expected=4366.1620 rms=2871.2510 stack=3340
+ZCOST rate=44100 hop=54 center=1084235 wide=1991240 highs=256004
+ZHOP rate=44100 hop=55 cycles=4281300 instructions=4281297 last128=4024126 us=13379 err=1692.8709 expected=4316.5068 rms=2834.1206 stack=3340
+ZCOST rate=44100 hop=55 center=1083607 wide=1991240 highs=256004
+ZHOP rate=44100 hop=56 cycles=4281185 instructions=4281182 last128=4024011 us=13379 err=1662.7564 expected=4067.6540 rms=2612.9401 stack=3340
+ZCOST rate=44100 hop=56 center=1083506 wide=1991240 highs=256004
+ZHOP rate=44100 hop=57 cycles=4281066 instructions=4281063 last128=4023892 us=13378 err=1714.0950 expected=4408.5535 rms=2976.0727 stack=3340
+ZCOST rate=44100 hop=57 center=1083437 wide=1991240 highs=256004
+ZHOP rate=44100 hop=58 cycles=4281763 instructions=4281760 last128=4024589 us=13380 err=1741.0642 expected=4501.6243 rms=3026.0614 stack=3340
+ZCOST rate=44100 hop=58 center=1084322 wide=1991240 highs=256004
+ZHOP rate=44100 hop=59 cycles=4282542 instructions=4282539 last128=4025368 us=13383 err=1796.2159 expected=4471.2780 rms=2919.8294 stack=3340
+ZCOST rate=44100 hop=59 center=1085121 wide=1991240 highs=256004
+ZHOP rate=44100 hop=60 cycles=4281931 instructions=4281928 last128=4024757 us=13381 err=1736.2712 expected=4599.1216 rms=3142.8395 stack=3340
+ZCOST rate=44100 hop=60 center=1084528 wide=1991240 highs=256004
+ZHOP rate=44100 hop=61 cycles=4281708 instructions=4281705 last128=4024534 us=13380 err=1800.2717 expected=4639.9403 rms=3149.9225 stack=3340
+ZCOST rate=44100 hop=61 center=1084247 wide=1991240 highs=256004
+ZHOP rate=44100 hop=62 cycles=4281498 instructions=4281495 last128=4024324 us=13380 err=1945.7220 expected=4992.7071 rms=3351.0354 stack=3340
+ZCOST rate=44100 hop=62 center=1084013 wide=1991240 highs=256004
+ZHOP rate=44100 hop=63 cycles=4280962 instructions=4280959 last128=4023788 us=13378 err=2004.9788 expected=5140.4722 rms=3426.2274 stack=3340
+ZCOST rate=44100 hop=63 center=1083359 wide=1991240 highs=256004
+ZHOP rate=44100 hop=64 cycles=4281623 instructions=4281620 last128=4024449 us=13380 err=1959.3605 expected=5066.6783 rms=3531.0637 stack=3340
+ZCOST rate=44100 hop=64 center=1084098 wide=1991240 highs=256004
+ZHOP rate=44100 hop=65 cycles=4281920 instructions=4281917 last128=4024746 us=13381 err=1756.3415 expected=4630.7855 rms=3192.3390 stack=3340
+ZCOST rate=44100 hop=65 center=1084241 wide=1991240 highs=256004
+ZHOP rate=44100 hop=66 cycles=4282327 instructions=4282324 last128=4025153 us=13382 err=1819.2378 expected=4631.1884 rms=3153.1162 stack=3340
+ZCOST rate=44100 hop=66 center=1084692 wide=1991240 highs=256004
+ZHOP rate=44100 hop=67 cycles=4282127 instructions=4282124 last128=4024953 us=13382 err=1772.1499 expected=4563.9818 rms=3104.3108 stack=3340
+ZCOST rate=44100 hop=67 center=1084598 wide=1991240 highs=256004
+ZHOP rate=44100 hop=68 cycles=4281970 instructions=4281967 last128=4024796 us=13381 err=1648.8961 expected=4299.6429 rms=2963.6568 stack=3340
+ZCOST rate=44100 hop=68 center=1084587 wide=1991240 highs=256004
+ZHOP rate=44100 hop=69 cycles=4281731 instructions=4281728 last128=4024557 us=13380 err=1607.7629 expected=4163.7019 rms=2813.4065 stack=3340
+ZCOST rate=44100 hop=69 center=1084302 wide=1991240 highs=256004
+ZHOP rate=44100 hop=70 cycles=4281487 instructions=4281484 last128=4024313 us=13380 err=1418.9990 expected=3832.8225 rms=2691.1300 stack=3340
+ZCOST rate=44100 hop=70 center=1084006 wide=1991240 highs=256004
+ZHOP rate=44100 hop=71 cycles=4281089 instructions=4281086 last128=4023915 us=13378 err=1457.8588 expected=3853.4714 rms=2628.0952 stack=3340
+ZCOST rate=44100 hop=71 center=1083740 wide=1991240 highs=256004
+ZHOP rate=44100 hop=72 cycles=4281811 instructions=4281808 last128=4024637 us=13381 err=1365.4100 expected=3755.0858 rms=2669.0724 stack=3340
+ZCOST rate=44100 hop=72 center=1084446 wide=1991240 highs=256004
+ZHOP rate=44100 hop=73 cycles=4281257 instructions=4281254 last128=4024083 us=13379 err=1496.0160 expected=4112.2377 rms=2887.2928 stack=3340
+ZCOST rate=44100 hop=73 center=1084052 wide=1991240 highs=256004
+ZHOP rate=44100 hop=74 cycles=4281315 instructions=4281312 last128=4024141 us=13379 err=1543.7000 expected=4126.3300 rms=2896.9961 stack=3340
+ZCOST rate=44100 hop=74 center=1084024 wide=1991240 highs=256004
+ZHOP rate=44100 hop=75 cycles=4280949 instructions=4280946 last128=4023775 us=13378 err=1704.5394 expected=4561.3869 rms=3181.8355 stack=3340
+ZCOST rate=44100 hop=75 center=1083612 wide=1991240 highs=256004
+ZHOP rate=44100 hop=76 cycles=4281665 instructions=4281662 last128=4024491 us=13380 err=1905.6719 expected=5005.6656 rms=3466.0952 stack=3340
+ZCOST rate=44100 hop=76 center=1084156 wide=1991240 highs=256004
+ZHOP rate=44100 hop=77 cycles=4281400 instructions=4281397 last128=4024226 us=13379 err=1838.8473 expected=4706.7768 rms=3234.1838 stack=3340
+ZCOST rate=44100 hop=77 center=1083959 wide=1991240 highs=256004
+ZHOP rate=44100 hop=78 cycles=4281793 instructions=4281790 last128=4024619 us=13381 err=1790.9697 expected=4760.3550 rms=3327.5773 stack=3340
+ZCOST rate=44100 hop=78 center=1084240 wide=1991240 highs=256004
+ZHOP rate=44100 hop=79 cycles=4281339 instructions=4281336 last128=4024165 us=13379 err=1797.0666 expected=4704.0123 rms=3259.4323 stack=3340
+ZCOST rate=44100 hop=79 center=1083774 wide=1991240 highs=256004
+ZHOP rate=44100 hop=80 cycles=4281452 instructions=4281449 last128=4024278 us=13379 err=1933.6724 expected=4666.1507 rms=3094.1590 stack=3340
+ZCOST rate=44100 hop=80 center=1083749 wide=1991240 highs=256004
+ZHOP rate=44100 hop=81 cycles=4281545 instructions=4281542 last128=4024371 us=13380 err=1746.1158 expected=4530.9126 rms=3131.3397 stack=3340
+ZCOST rate=44100 hop=81 center=1083754 wide=1991240 highs=256004
+ZHOP rate=44100 hop=82 cycles=4281462 instructions=4281459 last128=4024288 us=13380 err=1756.5558 expected=4464.4387 rms=3045.2261 stack=3340
+ZCOST rate=44100 hop=82 center=1083769 wide=1991240 highs=256004
+ZHOP rate=44100 hop=83 cycles=4281459 instructions=4281456 last128=4024285 us=13379 err=1673.7279 expected=4278.0633 rms=2926.1242 stack=3340
+ZCOST rate=44100 hop=83 center=1083682 wide=1991240 highs=256004
+ZHOP rate=44100 hop=84 cycles=4281415 instructions=4281412 last128=4024241 us=13379 err=1617.4707 expected=4177.7415 rms=2893.2738 stack=3340
+ZCOST rate=44100 hop=84 center=1083494 wide=1991240 highs=256004
+ZHOP rate=44100 hop=85 cycles=4281612 instructions=4281609 last128=4024438 us=13380 err=2088.0572 expected=5034.5232 rms=3294.2610 stack=3340
+ZCOST rate=44100 hop=85 center=1083615 wide=1991240 highs=256004
+ZHOP rate=44100 hop=86 cycles=4281756 instructions=4281753 last128=4024582 us=13380 err=2162.7718 expected=5296.4430 rms=3527.6443 stack=3340
+ZCOST rate=44100 hop=86 center=1084003 wide=1991240 highs=256004
+ZHOP rate=44100 hop=87 cycles=4281295 instructions=4281292 last128=4024121 us=13379 err=2102.6045 expected=5215.8347 rms=3531.7787 stack=3340
+ZCOST rate=44100 hop=87 center=1083684 wide=1991240 highs=256004
+ZHOP rate=44100 hop=88 cycles=4281084 instructions=4281081 last128=4023910 us=13378 err=2114.7446 expected=5100.8608 rms=3351.8037 stack=3340
+ZCOST rate=44100 hop=88 center=1083517 wide=1991240 highs=256004
+ZHOP rate=44100 hop=89 cycles=4280970 instructions=4280967 last128=4023796 us=13378 err=2096.0854 expected=4943.7083 rms=3193.4963 stack=3340
+ZCOST rate=44100 hop=89 center=1083605 wide=1991240 highs=256004
+ZHOP rate=44100 hop=90 cycles=4280868 instructions=4280865 last128=4023694 us=13378 err=1905.9536 expected=4566.3069 rms=2999.4063 stack=3340
+ZCOST rate=44100 hop=90 center=1083333 wide=1991240 highs=256004
+ZHOP rate=44100 hop=91 cycles=4281015 instructions=4281012 last128=4023841 us=13378 err=1909.9757 expected=4658.7105 rms=3081.9651 stack=3340
+ZCOST rate=44100 hop=91 center=1083460 wide=1991240 highs=256004
+ZHOP rate=44100 hop=92 cycles=4281633 instructions=4281630 last128=4024459 us=13380 err=1903.0986 expected=4681.2661 rms=3122.5908 stack=3340
+ZCOST rate=44100 hop=92 center=1084068 wide=1991240 highs=256004
+ZHOP rate=44100 hop=93 cycles=4282155 instructions=4282152 last128=4024981 us=13382 err=1839.1546 expected=4487.8747 rms=3017.1355 stack=3340
+ZCOST rate=44100 hop=93 center=1084830 wide=1991240 highs=256004
+ZHOP rate=44100 hop=94 cycles=4281540 instructions=4281537 last128=4024366 us=13380 err=1699.0369 expected=4272.6835 rms=2910.5702 stack=3340
+ZCOST rate=44100 hop=94 center=1084339 wide=1991240 highs=256004
+ZHOP rate=44100 hop=95 cycles=4281963 instructions=4281960 last128=4024789 us=13381 err=1758.2700 expected=4330.9166 rms=2908.1809 stack=3340
+ZCOST rate=44100 hop=95 center=1084768 wide=1991240 highs=256004
+ZHOP rate=44100 hop=96 cycles=4282315 instructions=4282312 last128=4025141 us=13382 err=1662.4805 expected=4170.5158 rms=2808.4357 stack=3340
+ZCOST rate=44100 hop=96 center=1085012 wide=1991240 highs=256004
+ZHOP rate=44100 hop=97 cycles=4282218 instructions=4282215 last128=4025044 us=13382 err=1724.4757 expected=4261.3068 rms=2874.2225 stack=3340
+ZCOST rate=44100 hop=97 center=1084979 wide=1991240 highs=256004
+ZHOP rate=44100 hop=98 cycles=4282361 instructions=4282358 last128=4025187 us=13382 err=1796.5534 expected=4552.4082 rms=3104.7966 stack=3340
+ZCOST rate=44100 hop=98 center=1084846 wide=1991240 highs=256004
+ZHOP rate=44100 hop=99 cycles=4282206 instructions=4282203 last128=4025032 us=13382 err=1607.2792 expected=3860.2015 rms=2505.3491 stack=3340
+ZCOST rate=44100 hop=99 center=1084703 wide=1991240 highs=256004
+ZHOP rate=44100 hop=100 cycles=4281421 instructions=4281418 last128=4024247 us=13379 err=1520.9247 expected=3510.2989 rms=2237.6885 stack=3340
+ZCOST rate=44100 hop=100 center=1084142 wide=1991240 highs=256004
+ZHOP rate=44100 hop=101 cycles=4280988 instructions=4280985 last128=4023814 us=13378 err=1377.2993 expected=3313.8201 rms=2173.1661 stack=3340
+ZCOST rate=44100 hop=101 center=1083727 wide=1991240 highs=256004
+ZHOP rate=44100 hop=102 cycles=4280468 instructions=4280465 last128=4023294 us=13376 err=1588.8874 expected=3737.8892 rms=2387.4539 stack=3340
+ZCOST rate=44100 hop=102 center=1083377 wide=1991240 highs=256004
+ZHOP rate=44100 hop=103 cycles=4280502 instructions=4280499 last128=4023328 us=13377 err=1259.4034 expected=3121.2751 rms=2092.0103 stack=3340
+ZCOST rate=44100 hop=103 center=1083487 wide=1991240 highs=256004
+ZHOP rate=44100 hop=104 cycles=4280931 instructions=4280928 last128=4023757 us=13378 err=1320.2841 expected=3160.3423 rms=2086.6636 stack=3340
+ZCOST rate=44100 hop=104 center=1083982 wide=1991240 highs=256004
+ZHOP rate=44100 hop=105 cycles=4280622 instructions=4280619 last128=4023448 us=13377 err=1628.0745 expected=3979.2166 rms=2555.9316 stack=3340
+ZCOST rate=44100 hop=105 center=1083789 wide=1991240 highs=256004
+ZHOP rate=44100 hop=106 cycles=4280498 instructions=4280495 last128=4023324 us=13376 err=2114.2753 expected=4627.0529 rms=2754.4157 stack=3340
+ZCOST rate=44100 hop=106 center=1083605 wide=1991240 highs=256004
+ZHOP rate=44100 hop=107 cycles=4280947 instructions=4280944 last128=4023773 us=13378 err=2194.4586 expected=5144.7473 rms=3254.1308 stack=3340
+ZCOST rate=44100 hop=107 center=1084032 wide=1991240 highs=256004
+ZHOP rate=44100 hop=108 cycles=4280683 instructions=4280680 last128=4023509 us=13377 err=2123.6676 expected=5136.9525 rms=3380.5760 stack=3340
+ZCOST rate=44100 hop=108 center=1083776 wide=1991240 highs=256004
+ZHOP rate=44100 hop=109 cycles=4280612 instructions=4280609 last128=4023438 us=13377 err=2077.7298 expected=4980.4283 rms=3238.7970 stack=3340
+ZCOST rate=44100 hop=109 center=1083649 wide=1991240 highs=256004
+ZHOP rate=44100 hop=110 cycles=4280503 instructions=4280500 last128=4023329 us=13377 err=2033.3946 expected=4824.5060 rms=3122.1978 stack=3340
+ZCOST rate=44100 hop=110 center=1083666 wide=1991240 highs=256004
+ZHOP rate=44100 hop=111 cycles=4280367 instructions=4280364 last128=4023193 us=13376 err=1970.3750 expected=4556.2805 rms=2869.8155 stack=3340
+ZCOST rate=44100 hop=111 center=1083476 wide=1991240 highs=256004
+ZHOP rate=44100 hop=112 cycles=4280681 instructions=4280678 last128=4023507 us=13377 err=1943.2966 expected=4471.3148 rms=2793.5506 stack=3340
+ZCOST rate=44100 hop=112 center=1083858 wide=1991240 highs=256004
+ZHOP rate=44100 hop=113 cycles=4280496 instructions=4280493 last128=4023322 us=13376 err=1879.9645 expected=4309.3763 rms=2728.2185 stack=3340
+ZCOST rate=44100 hop=113 center=1083675 wide=1991240 highs=256004
+ZHOP rate=44100 hop=114 cycles=4280428 instructions=4280425 last128=4023254 us=13376 err=1979.6237 expected=4620.2320 rms=2931.1812 stack=3340
+ZCOST rate=44100 hop=114 center=1083581 wide=1991240 highs=256004
+ZHOP rate=44100 hop=115 cycles=4280406 instructions=4280403 last128=4023232 us=13376 err=2308.0092 expected=5210.1629 rms=3191.5236 stack=3340
+ZCOST rate=44100 hop=115 center=1083527 wide=1991240 highs=256004
+ZHOP rate=44100 hop=116 cycles=4280228 instructions=4280225 last128=4023054 us=13376 err=2339.4806 expected=5833.9210 rms=3801.7110 stack=3340
+ZCOST rate=44100 hop=116 center=1083323 wide=1991240 highs=256004
+ZHOP rate=44100 hop=117 cycles=4280412 instructions=4280409 last128=4023238 us=13376 err=2719.5920 expected=6711.9869 rms=4343.7382 stack=3340
+ZCOST rate=44100 hop=117 center=1083461 wide=1991240 highs=256004
+ZHOP rate=44100 hop=118 cycles=4280287 instructions=4280284 last128=4023113 us=13376 err=2595.7839 expected=6549.4070 rms=4326.3442 stack=3340
+ZCOST rate=44100 hop=118 center=1083226 wide=1991240 highs=256004
+ZHOP rate=44100 hop=119 cycles=4280806 instructions=4280803 last128=4023632 us=13377 err=2649.9619 expected=6367.6062 rms=4043.2322 stack=3340
+ZCOST rate=44100 hop=119 center=1083787 wide=1991240 highs=256004
+ZHOP rate=44100 hop=120 cycles=4280856 instructions=4280853 last128=4023682 us=13378 err=2620.6041 expected=6564.2127 rms=4261.2314 stack=3340
+ZCOST rate=44100 hop=120 center=1083859 wide=1991240 highs=256004
+ZHOP rate=44100 hop=121 cycles=4280973 instructions=4280970 last128=4023799 us=13378 err=2571.5567 expected=6302.4639 rms=4080.3005 stack=3340
+ZCOST rate=44100 hop=121 center=1083998 wide=1991240 highs=256004
+ZHOP rate=44100 hop=122 cycles=4280310 instructions=4280307 last128=4023136 us=13376 err=2556.3382 expected=6192.3104 rms=3934.7626 stack=3340
+ZCOST rate=44100 hop=122 center=1083303 wide=1991240 highs=256004
+ZHOP rate=44100 hop=123 cycles=4279766 instructions=4279763 last128=4022592 us=13374 err=2387.0849 expected=5886.5347 rms=3836.4888 stack=3340
+ZCOST rate=44100 hop=123 center=1082817 wide=1991240 highs=256004
+ZHOP rate=44100 hop=124 cycles=4279436 instructions=4279433 last128=4022262 us=13373 err=2456.1836 expected=5982.7530 rms=3811.9519 stack=3340
+ZCOST rate=44100 hop=124 center=1082523 wide=1991240 highs=256004
+ZHOP rate=44100 hop=125 cycles=4279811 instructions=4279808 last128=4022637 us=13374 err=2308.4385 expected=5534.9329 rms=3549.8664 stack=3340
+ZCOST rate=44100 hop=125 center=1082902 wide=1991240 highs=256004
+ZHOP rate=44100 hop=126 cycles=4279498 instructions=4279495 last128=4022324 us=13373 err=2199.9480 expected=5389.5889 rms=3442.6086 stack=3340
+ZCOST rate=44100 hop=126 center=1082601 wide=1991240 highs=256004
+ZHOP rate=44100 hop=127 cycles=4279713 instructions=4279710 last128=4022539 us=13374 err=2464.6923 expected=5582.2325 rms=3412.7855 stack=3340
+ZCOST rate=44100 hop=127 center=1082936 wide=1991240 highs=256004
+ZHOP rate=44100 hop=128 cycles=4280049 instructions=4280046 last128=4022875 us=13375 err=2392.2788 expected=5653.5064 rms=3556.1385 stack=3340
+ZCOST rate=44100 hop=128 center=1083198 wide=1991240 highs=256004
+ZHOP rate=44100 hop=129 cycles=4280514 instructions=4280511 last128=4023340 us=13377 err=2489.3774 expected=5760.2556 rms=3603.6565 stack=3340
+ZCOST rate=44100 hop=129 center=1083499 wide=1991240 highs=256004
+ZHOP rate=44100 hop=130 cycles=4280436 instructions=4280433 last128=4023262 us=13376 err=2530.4047 expected=5867.6952 rms=3619.7664 stack=3340
+ZCOST rate=44100 hop=130 center=1083407 wide=1991240 highs=256004
+ZHOP rate=44100 hop=131 cycles=4279858 instructions=4279855 last128=4022684 us=13374 err=2416.2171 expected=5495.7421 rms=3383.3302 stack=3340
+ZCOST rate=44100 hop=131 center=1082889 wide=1991240 highs=256004
+ZHOP rate=44100 hop=132 cycles=4280287 instructions=4280284 last128=4023113 us=13376 err=2382.6768 expected=5477.0855 rms=3355.6568 stack=3340
+ZCOST rate=44100 hop=132 center=1083220 wide=1991240 highs=256004
+ZHOP rate=44100 hop=133 cycles=4280208 instructions=4280205 last128=4023034 us=13376 err=2236.3914 expected=5053.7630 rms=3101.6652 stack=3340
+ZCOST rate=44100 hop=133 center=1083301 wide=1991240 highs=256004
+ZHOP rate=44100 hop=134 cycles=4279985 instructions=4279982 last128=4022811 us=13375 err=2184.6753 expected=5112.8005 rms=3192.5253 stack=3340
+ZCOST rate=44100 hop=134 center=1083034 wide=1991240 highs=256004
+ZHOP rate=44100 hop=135 cycles=4280228 instructions=4280225 last128=4023054 us=13376 err=1654.4417 expected=3564.3832 rms=2056.0616 stack=3340
+ZCOST rate=44100 hop=135 center=1083281 wide=1991240 highs=256004
+ZHOP rate=44100 hop=136 cycles=4280093 instructions=4280090 last128=4022919 us=13375 err=1614.5738 expected=3474.1809 rms=1996.7269 stack=3340
+ZCOST rate=44100 hop=136 center=1083120 wide=1991240 highs=256004
+ZHOP rate=44100 hop=137 cycles=4280012 instructions=4280009 last128=4022838 us=13375 err=1461.1399 expected=3417.5157 rms=2122.8992 stack=3340
+ZCOST rate=44100 hop=137 center=1083055 wide=1991240 highs=256004
+ZHOP rate=44100 hop=138 cycles=4279968 instructions=4279965 last128=4022794 us=13375 err=1616.6080 expected=3659.3889 rms=2174.9342 stack=3340
+ZCOST rate=44100 hop=138 center=1083069 wide=1991240 highs=256004
+ZHOP rate=44100 hop=139 cycles=4279772 instructions=4279769 last128=4022598 us=13374 err=1518.9855 expected=3387.4693 rms=2022.4449 stack=3340
+ZCOST rate=44100 hop=139 center=1082879 wide=1991240 highs=256004
+ZHOP rate=44100 hop=140 cycles=4279583 instructions=4279580 last128=4022409 us=13374 err=1546.9813 expected=3515.7296 rms=2128.8324 stack=3340
+ZCOST rate=44100 hop=140 center=1082814 wide=1991240 highs=256004
+ZHOP rate=44100 hop=141 cycles=4279630 instructions=4279627 last128=4022456 us=13374 err=1264.3841 expected=2981.1319 rms=1852.4558 stack=3340
+ZCOST rate=44100 hop=141 center=1082809 wide=1991240 highs=256004
+ZHOP rate=44100 hop=142 cycles=4281853 instructions=4281850 last128=4024679 us=13381 err=1310.5776 expected=3070.4413 rms=1898.6992 stack=3340
+ZCOST rate=44100 hop=142 center=1085078 wide=1991240 highs=256004
+ZHOP rate=44100 hop=143 cycles=4281624 instructions=4281621 last128=4024450 us=13380 err=1315.6404 expected=3077.3819 rms=1912.8687 stack=3340
+ZCOST rate=44100 hop=143 center=1084811 wide=1991240 highs=256004
+ZHOP rate=44100 hop=144 cycles=4280731 instructions=4280728 last128=4023557 us=13377 err=1321.9229 expected=3203.9848 rms=2058.1710 stack=3340
+ZCOST rate=44100 hop=144 center=1083894 wide=1991240 highs=256004
+ZHOP rate=44100 hop=145 cycles=4280107 instructions=4280104 last128=4022933 us=13375 err=1290.1992 expected=3202.7827 rms=2079.9222 stack=3340
+ZCOST rate=44100 hop=145 center=1083274 wide=1991240 highs=256004
+ZHOP rate=44100 hop=146 cycles=4281896 instructions=4281893 last128=4024722 us=13381 err=1300.7051 expected=3053.9413 rms=1914.7228 stack=3340
+ZCOST rate=44100 hop=146 center=1084981 wide=1991240 highs=256004
+ZHOP rate=44100 hop=147 cycles=4281319 instructions=4281316 last128=4024145 us=13379 err=1405.1979 expected=3336.5735 rms=2178.6367 stack=3340
+ZCOST rate=44100 hop=147 center=1084448 wide=1991240 highs=256004
+ZHOP rate=44100 hop=148 cycles=4281187 instructions=4281184 last128=4024013 us=13379 err=1516.1685 expected=4774.2638 rms=3615.2320 stack=3340
+ZCOST rate=44100 hop=148 center=1084360 wide=1991240 highs=256004
+ZHOP rate=44100 hop=149 cycles=4281318 instructions=4281315 last128=4024144 us=13379 err=1574.8910 expected=5271.5943 rms=4066.5944 stack=3340
+ZCOST rate=44100 hop=149 center=1084467 wide=1991240 highs=256004
+ZHOP rate=44100 hop=150 cycles=4281696 instructions=4281693 last128=4024522 us=13380 err=1562.9559 expected=4084.7290 rms=2834.2106 stack=3340
+ZCOST rate=44100 hop=150 center=1084855 wide=1991240 highs=256004
+ZHOP rate=44100 hop=151 cycles=4281062 instructions=4281059 last128=4023888 us=13378 err=1556.1829 expected=4042.3198 rms=2815.9398 stack=3340
+ZCOST rate=44100 hop=151 center=1084249 wide=1991240 highs=256004
+ZHOP rate=44100 hop=152 cycles=4280974 instructions=4280971 last128=4023800 us=13378 err=1451.9146 expected=3699.5922 rms=2560.9323 stack=3340
+ZCOST rate=44100 hop=152 center=1084167 wide=1991240 highs=256004
+ZHOP rate=44100 hop=153 cycles=4281182 instructions=4281179 last128=4024008 us=13379 err=1404.9535 expected=3543.8035 rms=2398.9016 stack=3340
+ZCOST rate=44100 hop=153 center=1084355 wide=1991240 highs=256004
+ZHOP rate=44100 hop=154 cycles=4281113 instructions=4281110 last128=4023939 us=13378 err=1435.6047 expected=3996.1985 rms=2865.8892 stack=3340
+ZCOST rate=44100 hop=154 center=1084166 wide=1991240 highs=256004
+ZHOP rate=44100 hop=155 cycles=4280598 instructions=4280595 last128=4023424 us=13377 err=1318.4368 expected=3829.5311 rms=2807.8323 stack=3340
+ZCOST rate=44100 hop=155 center=1083363 wide=1991240 highs=256004
+ZHOP rate=44100 hop=156 cycles=4280657 instructions=4280654 last128=4023483 us=13377 err=1184.6392 expected=2909.4308 rms=1934.5322 stack=3340
+ZCOST rate=44100 hop=156 center=1083532 wide=1991240 highs=256004
+ZHOP rate=44100 hop=157 cycles=4280366 instructions=4280363 last128=4023192 us=13376 err=1213.7361 expected=3113.5051 rms=2155.4962 stack=3340
+ZCOST rate=44100 hop=157 center=1083063 wide=1991240 highs=256004
+ZHOP rate=44100 hop=158 cycles=4280747 instructions=4280744 last128=4023573 us=13377 err=1332.5655 expected=3553.0295 rms=2508.8526 stack=3340
+ZCOST rate=44100 hop=158 center=1083128 wide=1991240 highs=256004
+ZHOP rate=44100 hop=159 cycles=4281166 instructions=4281163 last128=4023992 us=13379 err=1101.8253 expected=2958.1965 rms=2092.0679 stack=3340
+ZCOST rate=44100 hop=159 center=1083577 wide=1991240 highs=256004
+ZHOP rate=44100 hop=160 cycles=4281084 instructions=4281081 last128=4023910 us=13378 err=1253.1338 expected=3304.2612 rms=2303.1955 stack=3340
+ZCOST rate=44100 hop=160 center=1083487 wide=1991240 highs=256004
+ZHOP rate=44100 hop=161 cycles=4280887 instructions=4280884 last128=4023713 us=13378 err=1620.6156 expected=4119.8872 rms=2818.5965 stack=3340
+ZCOST rate=44100 hop=161 center=1083222 wide=1991240 highs=256004
+ZHOP rate=44100 hop=162 cycles=4281574 instructions=4281571 last128=4024400 us=13380 err=1526.1696 expected=3971.4929 rms=2791.4689 stack=3340
+ZCOST rate=44100 hop=162 center=1083543 wide=1991240 highs=256004
+ZHOP rate=44100 hop=163 cycles=4282038 instructions=4282035 last128=4024864 us=13381 err=1494.1949 expected=3817.3920 rms=2640.3535 stack=3340
+ZCOST rate=44100 hop=163 center=1083887 wide=1991240 highs=256004
+ZHOP rate=44100 hop=164 cycles=4282371 instructions=4282368 last128=4025197 us=13382 err=1450.7986 expected=3735.1323 rms=2588.8422 stack=3340
+ZCOST rate=44100 hop=164 center=1084168 wide=1991240 highs=256004
+ZHOP rate=44100 hop=165 cycles=4282820 instructions=4282817 last128=4025646 us=13383 err=1534.2107 expected=3794.3927 rms=2569.2690 stack=3340
+ZCOST rate=44100 hop=165 center=1084637 wide=1991240 highs=256004
+ZHOP rate=44100 hop=166 cycles=4282594 instructions=4282591 last128=4025420 us=13383 err=1294.2627 expected=3348.6520 rms=2344.4564 stack=3340
+ZCOST rate=44100 hop=166 center=1084455 wide=1991240 highs=256004
+ZHOP rate=44100 hop=167 cycles=4282514 instructions=4282511 last128=4025340 us=13383 err=1254.6176 expected=3264.6423 rms=2292.6925 stack=3340
+ZCOST rate=44100 hop=167 center=1084397 wide=1991240 highs=256004
+ZHOP rate=44100 hop=168 cycles=4282007 instructions=4282004 last128=4024833 us=13381 err=2139.9137 expected=5279.8797 rms=3466.0220 stack=3340
+ZCOST rate=44100 hop=168 center=1084124 wide=1991240 highs=256004
+ZHOP rate=44100 hop=169 cycles=4281550 instructions=4281547 last128=4024376 us=13380 err=1967.0006 expected=4916.9989 rms=3357.9696 stack=3340
+ZCOST rate=44100 hop=169 center=1083633 wide=1991240 highs=256004
+ZHOP rate=44100 hop=170 cycles=4281535 instructions=4281532 last128=4024361 us=13380 err=2103.1202 expected=4940.8023 rms=3172.9667 stack=3340
+ZCOST rate=44100 hop=170 center=1083786 wide=1991240 highs=256004
+ZHOP rate=44100 hop=171 cycles=4282196 instructions=4282193 last128=4025022 us=13382 err=2018.5697 expected=4565.8311 rms=2826.6559 stack=3340
+ZCOST rate=44100 hop=171 center=1084561 wide=1991240 highs=256004
+ZHOP rate=44100 hop=172 cycles=4281991 instructions=4281988 last128=4024817 us=13381 err=1588.2270 expected=3727.5565 rms=2392.8580 stack=3340
+ZCOST rate=44100 hop=172 center=1084366 wide=1991240 highs=256004
+ZHOP rate=44100 hop=173 cycles=4281587 instructions=4281584 last128=4024413 us=13380 err=1457.4743 expected=3444.1366 rms=2222.1704 stack=3340
+ZCOST rate=44100 hop=173 center=1083942 wide=1991240 highs=256004
+ZHOP rate=44100 hop=174 cycles=4281672 instructions=4281669 last128=4024498 us=13380 err=1720.9177 expected=4055.6197 rms=2592.3336 stack=3340
+ZCOST rate=44100 hop=174 center=1084071 wide=1991240 highs=256004
+ZHOP rate=44100 hop=175 cycles=4280847 instructions=4280844 last128=4023673 us=13378 err=1764.4024 expected=3941.3000 rms=2447.4573 stack=3340
+ZCOST rate=44100 hop=175 center=1083282 wide=1991240 highs=256004
+ZHOP rate=44100 hop=176 cycles=4280853 instructions=4280850 last128=4023679 us=13378 err=1570.2022 expected=3738.0392 rms=2423.8972 stack=3340
+ZCOST rate=44100 hop=176 center=1083300 wide=1991240 highs=256004
+ZHOP rate=44100 hop=177 cycles=4280972 instructions=4280969 last128=4023798 us=13378 err=1487.0067 expected=3603.2085 rms=2359.5416 stack=3340
+ZCOST rate=44100 hop=177 center=1083369 wide=1991240 highs=256004
+ZHOP rate=44100 hop=178 cycles=4281162 instructions=4281159 last128=4023988 us=13379 err=1503.4309 expected=3758.6224 rms=2563.4888 stack=3340
+ZCOST rate=44100 hop=178 center=1083461 wide=1991240 highs=256004
+ZHOP rate=44100 hop=179 cycles=4282861 instructions=4282858 last128=4025687 us=13384 err=1568.4903 expected=4433.0447 rms=3193.3246 stack=3340
+ZCOST rate=44100 hop=179 center=1085072 wide=1991240 highs=256004
+ZHOP rate=44100 hop=180 cycles=4282536 instructions=4282533 last128=4025362 us=13383 err=1608.7354 expected=4360.5143 rms=3085.1660 stack=3340
+ZCOST rate=44100 hop=180 center=1084913 wide=1991240 highs=256004
+ZHOP rate=44100 hop=181 cycles=4281932 instructions=4281929 last128=4024758 us=13381 err=1726.6928 expected=4591.9053 rms=3206.8035 stack=3340
+ZCOST rate=44100 hop=181 center=1084463 wide=1991240 highs=256004
+ZHOP rate=44100 hop=182 cycles=4282133 instructions=4282130 last128=4024959 us=13382 err=1559.4092 expected=4083.2057 rms=2833.0424 stack=3340
+ZCOST rate=44100 hop=182 center=1084428 wide=1991240 highs=256004
+ZHOP rate=44100 hop=183 cycles=4282100 instructions=4282097 last128=4024926 us=13381 err=1645.3011 expected=4204.8223 rms=2858.6277 stack=3340
+ZCOST rate=44100 hop=183 center=1084477 wide=1991240 highs=256004
+ZHOP rate=44100 hop=184 cycles=4281688 instructions=4281685 last128=4024514 us=13380 err=1507.9564 expected=3829.8230 rms=2590.9228 stack=3340
+ZCOST rate=44100 hop=184 center=1083985 wide=1991240 highs=256004
+ZHOP rate=44100 hop=185 cycles=4281236 instructions=4281233 last128=4024062 us=13379 err=1553.7101 expected=3854.3009 rms=2554.9929 stack=3340
+ZCOST rate=44100 hop=185 center=1083525 wide=1991240 highs=256004
+ZHOP rate=44100 hop=186 cycles=4280541 instructions=4280538 last128=4023367 us=13377 err=1416.8389 expected=3559.6778 rms=2398.5487 stack=3340
+ZCOST rate=44100 hop=186 center=1082870 wide=1991240 highs=256004
+ZHOP rate=44100 hop=187 cycles=4280682 instructions=4280679 last128=4023508 us=13377 err=1320.4336 expected=3201.1007 rms=2106.4190 stack=3340
+ZCOST rate=44100 hop=187 center=1083139 wide=1991240 highs=256004
+ZHOP rate=44100 hop=188 cycles=4280333 instructions=4280330 last128=4023159 us=13376 err=1509.9099 expected=3589.8151 rms=2294.5375 stack=3340
+ZCOST rate=44100 hop=188 center=1083028 wide=1991240 highs=256004
+ZHOP rate=44100 hop=189 cycles=4279673 instructions=4279670 last128=4022499 us=13374 err=1810.5230 expected=4157.2603 rms=2590.2566 stack=3340
+ZCOST rate=44100 hop=189 center=1082610 wide=1991240 highs=256004
+ZHOP rate=44100 hop=190 cycles=4279503 instructions=4279500 last128=4022329 us=13373 err=1882.4552 expected=4458.5083 rms=2852.5403 stack=3340
+ZCOST rate=44100 hop=190 center=1082460 wide=1991240 highs=256004
+ZHOP rate=44100 hop=191 cycles=4280496 instructions=4280493 last128=4023322 us=13376 err=1874.2021 expected=4596.1134 rms=3028.0062 stack=3340
+ZCOST rate=44100 hop=191 center=1083159 wide=1991240 highs=256004
+ZLOAD elapsed_us=7112012 busy_us=5332500 periods=711
+ZMEM phase=done external=5919388 internal=217431 dma=185423 largest_int=143360 largest_ext=5898240 low_int=217431 low_ext=5919388
+ZBENCH_DONE
+
+RESULT {"ms":104122,"cycles":4512327802,"emulatedUs":14782570,"mhz":320,"psram":16777216,"harts":2,"pcs":["40008c58","2f005002"],"batches":24973}

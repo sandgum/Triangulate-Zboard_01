@@ -4,7 +4,7 @@ This standalone Windows x64 player uses the [stereo karaoke models](../model/kar
 
 1. Launch ZboardLive.exe. Choose your real speakers or headphones. Start at a low listening level.
 2. Click **Start listening**. Windows console and media playback temporarily move to **CABLE Input**. Leave your music app on the Windows default output. Restart playback in an app that held onto the previous device.
-3. Switch between **Original**, **Balanced** and **Strong** during playback. Start with Balanced. Try Strong if lyrics are still audible. It can remove more instruments. The meter shows cable input level. Adjust the output slider for all three modes.
+3. Switch between **Original**, **Steady**, **Balanced** and **Strong** during playback. [Steady](../model/karaoke/stable/README.md) is selected initially to reduce dips when singing starts. Balanced or Strong can suppress more of the singing at the cost of more backing loss. The level slider applies to all modes.
 4. Click **Stop and restore** or close the window to switch back. If Windows ever stays on the cable, select your speakers in Settings → System → Sound.
 
 ## Routing and limitations

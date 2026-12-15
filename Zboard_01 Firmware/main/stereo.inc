@@ -69,6 +69,9 @@ static void model_step(separator_t *s,unsigned t)
     }
 }
 static int boundary(int i){return i<256?i:i<384?256+2*(i-256):512+4*(i-384);}
+#ifdef STEM_STEADY
+#include "restore.inc"
+#endif
 static void frame(separator_t *s)
 {
     unsigned t=(unsigned)s->frame;
@@ -108,6 +111,9 @@ static void frame(separator_t *s)
     model_step(s,t);
     complex_pair_t *old=s->spectra[t%STEREO_AHEAD];
     for(int i=0;i<FFT_N;i++){complex_pair_t temp=old[i];old[i]=x[i];x[i]=temp;}
+#ifdef STEM_STEADY
+    restore_music(s,x,t);
+#endif
     for(int i=0;i<512;i++){
         float side=s->strong?powf(s->mask[2*i+1],1.7f):s->mask[2*i+1];
         for(int k=boundary(i);k<boundary(i+1);k++){
@@ -115,6 +121,9 @@ static void frame(separator_t *s)
             // the very same spectrum as the stereo estimate, then mix masks.
             float prior=s->anchor[(t+1)%ALIGN_ROWS][k];
             float mid=powf(.65f*prior+.35f*s->mask[2*i],s->strong?2.3f:1.45f);
+#ifdef STEM_STEADY
+            if(s->stable){mid=s->restore_mid[k];side=s->restore_side[k];}
+#endif
             float p=.5f*(mid+side),q=.5f*(mid-side);
             int j=(FFT_N-k)&(FFT_N-1);
             complex_pair_t a=x[k],b=x[j];
