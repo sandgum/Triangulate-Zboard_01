@@ -1,0 +1,13 @@
+model,drum,leakage_db
+infer,Kick,-23.4
+extended,Kick,-22.41
+drums,Kick,-42.2
+infer,Snare,-2.18
+extended,Snare,-4.81
+drums,Snare,-9.17
+infer,Break Drums,-10.58
+extended,Break Drums,-11.63
+drums,Break Drums,-12.82
+infer,Build Drums,-3.93
+extended,Build Drums,-5.51
+drums,Build Drums,-8.3

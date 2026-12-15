@@ -183,7 +183,7 @@ void ble_publish(const char *json, const char *patch)
     xSemaphoreGive(guard);
     // A pending change may affect unrelated keys. Coalesce to the latest full
     // snapshot instead of silently losing it under congestion.
-    if (pending || !patch) strcpy(queued,latest);
+    if (!patch || strlen(patch)+2 > sizeof queued || (pending && strstr(patch,"\"name\"")==NULL)) strcpy(queued,latest);
     else {
         strcpy(queued,patch);
         strcat(queued,"\n");

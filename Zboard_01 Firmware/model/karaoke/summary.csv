@@ -1,0 +1,16 @@
+trial,set,count,residual_vs_backing_db,residual_vs_vocal_db,vocal_projection_db,local_vocal_db,backing_gain_db,reduced_error_tracks,lower_local_voice_tracks
+full_mix_refined,HTDemucs,100,-7.584,-7.023,-15.756,-12.323,-1.212,0,0
+full_mix_refined,Genre,46,-5.909,-0.909,-1.618,-1.54,-0.517,0,0
+full_mix_refined,Electronic,12,-5.824,-0.824,-1.772,-1.663,-0.913,0,0
+full_mix_refined,True 44.1,1,-7.768,-2.768,-4.26,-3.64,-0.321,0,0
+full_mix_refined,True 48,1,-7.492,-2.499,-3.691,-3.058,-0.276,0,0
+balanced,HTDemucs,100,-8.354,-7.759,-21.044,-16.365,-1.869,56,97
+balanced,Genre,46,-6.291,-1.291,-2.174,-2.104,-0.761,42,45
+balanced,Electronic,12,-6.251,-1.251,-2.218,-2.148,-1.108,9,11
+balanced,True 44.1,1,-8.147,-3.147,-4.666,-3.932,-0.401,1,1
+balanced,True 48,1,-7.826,-2.833,-4.098,-3.373,-0.354,1,1
+strong,HTDemucs,100,-7.217,-6.858,-28.375,-18.103,-2.668,36,95
+strong,Genre,46,-6.632,-1.632,-3.261,-3.136,-1.115,36,46
+strong,Electronic,12,-6.499,-1.499,-3.343,-3.214,-1.624,8,12
+strong,True 44.1,1,-8.7,-3.7,-6.236,-5.228,-0.582,1,1
+strong,True 48,1,-8.411,-3.418,-5.456,-4.461,-0.522,1,1

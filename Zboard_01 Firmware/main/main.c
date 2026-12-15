@@ -17,14 +17,16 @@
 
 typedef struct {
     correction_t room;
-    bool saved, enabled, karaoke;
+    bool saved, enabled;
+    uint8_t stem; // v0.1's karaoke byte maps to ORIGINAL=0, BACKING=1
 } settings_t;
 
 static nvs_handle_t nvs;
 static settings_t settings;
 static correction_t staged;
 static bool has_stage, on, line, mono, dirty = true;
-static int volume = 25, led = 30, eq[5], measuring;
+static int volume = 25, led = 30, eq[5], measuring, mic;
+static int64_t confirm_at;
 static track_t track = {.rate=48000};
 static float volts, amps;
 static bool meter;
@@ -32,13 +34,15 @@ static int rate(void) { return line ? 48000 : track.rate; }
 
 static void apply(void)
 {
-    mix_t mix = {.active=on,.rate=rate(),.line=line,.mono=mono,.karaoke=settings.karaoke,
+    mix_t mix = {.active=on,.rate=rate(),.line=line,.mono=mono,.stem=settings.stem,
+                 .mic=on && !line && !measuring ? mic : 0,
                  .measure=measuring};
     memcpy(mix.eq,eq,sizeof eq);
     if (measuring == 2) mix.correction = has_stage ? staged : settings.room;
     else if (!measuring && settings.enabled) mix.correction = settings.room;
     if (!audio_apply(&mix,volume)) {
         on = false;
+        mic = 0;
         measuring = 0;
     }
     classic_volume(volume);
@@ -50,6 +54,7 @@ void standby(void)
 {
     if (!line && track.playing) classic_key(ESP_AVRC_PT_CMD_PAUSE);
     on = false;
+    mic = 0;
     measuring = 0;
     apply();
 }
@@ -78,13 +83,31 @@ static void publish(bool telemetry_only)
     cJSON_AddNumberToObject(s,"pos",line ? 0:track.pos/1000.);
     cJSON_AddNumberToObject(s,"dur",line ? 0:track.dur/1000.);
     cJSON_AddItemToObject(s,"eq",cJSON_CreateIntArray(eq,5));
-    cJSON_AddBoolToObject(s,"karaoke",settings.karaoke);
+    cJSON_AddBoolToObject(s,"karaoke",settings.stem==BACKING);
+    cJSON *controls=cJSON_AddArrayToObject(s,"ctl");
+    cJSON *solo=cJSON_CreateObject();
+    cJSON_AddItemToArray(controls,solo);
+    cJSON_AddStringToObject(solo,"id","vocals");
+    cJSON_AddStringToObject(solo,"type","toggle");
+    cJSON_AddStringToObject(solo,"name","A cappella");
+    cJSON_AddBoolToObject(solo,"value",settings.stem==VOCALS);
+    if (!line && audio_line_present() && on) {
+        cJSON *level=cJSON_CreateObject();
+        cJSON_AddItemToArray(controls,level);
+        cJSON_AddStringToObject(level,"id","mic");
+        cJSON_AddStringToObject(level,"type","slider");
+        cJSON_AddStringToObject(level,"name","Mic volume");
+        cJSON_AddNumberToObject(level,"value",mic);
+    } else {
+        cJSON_AddItemToArray(cJSON_AddArrayToObject(s,"ctldel"),cJSON_CreateString("mic"));
+    }
     cJSON_AddNumberToObject(s,"fs",rate());
     cJSON_AddNumberToObject(s,"sweep",SWEEP_SECONDS);
     cJSON_AddBoolToObject(s,"cal",settings.saved);
     cJSON_AddBoolToObject(s,"calon",settings.enabled);
     cJSON_AddNumberToObject(s,"meas",measuring);
-    char json[1024], patch[128];
+    char json[1024], patch[128], full[1024];
+    bool complete = cJSON_PrintPreallocated(s,full,sizeof full,false);
     // Leave room for the newline in a 512-byte ATT long read. Drop metadata
     // fields in order of priority if JSON escaping would exceed the limit.
     const char *fields[] = {"album","artist","title"};
@@ -98,7 +121,7 @@ static void publish(bool telemetry_only)
             snprintf(patch,sizeof patch,"{\"v\":%.3f,\"i\":%.3f,\"pos\":%.3f}",
                      volts,amps,line ? 0.0 : track.pos/1000.);
             ble_publish(json,patch);
-        } else ble_publish(json,NULL);
+        } else ble_publish(json,complete ? full : NULL);
     }
     cJSON_Delete(s);
     dirty = false;
@@ -137,6 +160,7 @@ static void save(settings_t next)
 static void select_input(bool analog)
 {
     if (analog && !audio_line_present()) return;
+    if (line != analog) mic=0;
     if (analog && !line && track.playing) classic_key(ESP_AVRC_PT_CMD_PAUSE);
     line = analog;
     measuring = 0;
@@ -148,6 +172,9 @@ static void dispatch(cJSON *root)
     cJSON *v = cJSON_GetObjectItemCaseSensitive(root,"value");
     if (!cmd) return;
     dirty = true;
+    // Both clients suppress local echoes for 500 ms. Reconcile mutually
+    // exclusive switches after that interval, including rapid changes.
+    if (!strcmp(cmd,"ctl") || !strcmp(cmd,"karaoke")) confirm_at=esp_timer_get_time()+600000;
     if (!on || !strcmp(cmd,"sync")) return;
     settings_t next = settings;
     if (!strcmp(cmd,"vol") && number(v)) volume = clamp(v,0,100);
@@ -167,10 +194,20 @@ static void dispatch(cJSON *root)
         }
         memcpy(eq,values,sizeof eq);
     } else if (!strcmp(cmd,"karaoke") && cJSON_IsBool(v)) {
-        next.karaoke = cJSON_IsTrue(v);
+        next.stem = cJSON_IsTrue(v) ? BACKING : ORIGINAL;
         save(next);
+    } else if (!strcmp(cmd,"ctl")) {
+        const char *id=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root,"id"));
+        if (!id) return;
+        if (!strcmp(id,"mic") && number(v) && !line && audio_line_present() && !measuring) {
+            mic=clamp(v,0,100);
+        } else if (!strcmp(id,"vocals") && cJSON_IsBool(v)) {
+            next.stem=cJSON_IsTrue(v) ? VOCALS : ORIGINAL;
+            save(next);
+        } else return;
     } else if (!strcmp(cmd,"measure") && number(v) && v->valueint >= 0 && v->valueint <= 2) {
         measuring = v->valueint;
+        if (measuring) mic=0;
         if (measuring && !line) classic_key(ESP_AVRC_PT_CMD_PAUSE);
     } else if (!strcmp(cmd,"calset")) stage(cJSON_GetObjectItemCaseSensitive(root,"pre"),v);
     else if (!strcmp(cmd,"caldrop")) has_stage = false;
@@ -237,7 +274,8 @@ void app_main(void)
     ESP_ERROR_CHECK(nvs_open("zboard",NVS_READWRITE,&nvs));
     size_t size = sizeof settings;
     if (nvs_get_blob(nvs,"settings1",&settings,&size) != ESP_OK || size != sizeof settings ||
-        settings.room.n < 0 || settings.room.n > 8) settings = (settings_t){0};
+        settings.room.n < 0 || settings.room.n > 8 || settings.stem>VOCALS)
+        settings = (settings_t){0};
     ESP_LOGI("boot","PSRAM %u bytes",(unsigned)esp_psram_get_size());
     gpio_config_t keys = {.mode=GPIO_MODE_INPUT,.pin_bit_mask=
         (1ULL<<KEY_POWER)|(1ULL<<KEY_INPUT)|(1ULL<<BAT_MODE_N)|(1ULL<<STEREO_SEL)|(1ULL<<FUSE_FAULT_N)};
@@ -299,6 +337,10 @@ void app_main(void)
             track = next;
             if (remote >= 0 && on && !line) volume = remote;
             if (changed_rate || remote >= 0) apply();
+            if (confirm_at && esp_timer_get_time() >= confirm_at) {
+                dirty=true;
+                confirm_at=0;
+            }
             if (dirty || meter_tick) publish(!dirty);
         }
         vTaskDelay(pdMS_TO_TICKS(5));

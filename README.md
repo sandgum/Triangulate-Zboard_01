@@ -31,7 +31,7 @@ How? The hardware and firmware in this product is open-source, and the companion
 * 21 free GPIOs to ESP32-S31 broken out
 * UART/JTAG pins to ESP32-S31 broken out
 * Test pads for almost every signal on board
-* Possible future feature: Karaoke/acapella mode that isolates instruments/vocals using onboard ML model
+* Experimental on-device karaoke and a cappella modes with adjustable microphone mixing during Bluetooth playback
 
 <img width="1920" height="1025" alt="Zboard_01 Enclosure and PCB Outline-2026-12-12 232525" src="https://github.com/user-attachments/assets/24faa2aa-dd68-4bef-b739-d76517e465bd" />
 

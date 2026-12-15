@@ -1,0 +1,9 @@
+model,drum,leakage_db
+adapt2048,Kick,-46.05
+adapt4096,Kick,-36.08
+adapt2048,Snare,-11.18
+adapt4096,Snare,-10.7
+adapt2048,Break Drums,-13.93
+adapt4096,Break Drums,-14.7
+adapt2048,Build Drums,-7.49
+adapt4096,Build Drums,-8.81

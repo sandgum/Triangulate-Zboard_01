@@ -201,6 +201,12 @@ Example lines, board to app:
 {"ctldel":["tone"]}
 ```
 
+### Zboard_01 0.2 controls
+
+The existing `karaoke` boolean selects the estimated backing. The `vocals` custom toggle selects A cappella. These modes are mutually exclusive. Turning either active mode off restores the unprocessed mix. Both values are in the sync reply.
+
+When the amp is on, Bluetooth is selected and the ADC is present, the `mic` custom slider controls analogue monitoring from 0 to 100. Zero mutes it. The board removes this control using `ctldel` on standby or line-in. The mic resets to zero on standby, source changes and room sweeps. No new app binary is required for clients supporting §9.
+
 ## 10. Firmware update
 
 Connect to the board in Z_UI, then hold SW3 and SW4 together for 3 seconds. Amber LEDs indicate a 60-second window to begin one transfer on that connection. Choose a trusted ESP-IDF application binary in the device sheet. Keep the app open until the board accepts the image. The first installation requires a wired flash including the bootloader and partition table.

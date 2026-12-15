@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zboard_01 • Listening test</title>
+<style>
+*{box-sizing:border-box}body{background:#111515;color:#ecf3ef;font:16px system-ui;margin:0;display:grid;min-height:100vh;place-items:center}
+main{width:min(800px,95vw);padding:clamp(12px,4vw,42px)}.top{font:12px ui-monospace,monospace;letter-spacing:2px;color:#91e9c3}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-1px;margin:12px 0 4px}p{color:#a7b4b2;line-height:1.55;margin:0 0 22px}
+button{cursor:pointer;color:inherit;background:#1f2826;border:1px solid #313f3c;border-radius:12px;font-size:15px;padding:14px;text-align:left}
+button[aria-pressed=true]{background:#203d35;border-color:#8ee9c2;color:#97ffd2}button:hover{border-color:white}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}small{display:block;font-size:12px;color:#adc0ba;margin-top:4px}
+canvas{width:100%;height:116px;cursor:pointer}section{display:flex;align-items:center;gap:16px;margin:12px 0 24px}
+input{accent-color:#8ae5bb;min-width:0;flex:1}#play{background:#a4efca;color:#08221d;text-align:center;min-width:100px;font-weight:bold}
+time{font:13px monospace;white-space:nowrap}footer{font-size:12px;line-height:1.65;color:#91a49f;margin-top:24px}a{color:inherit}
+</style>
+<main><div class="top">TRIANGULATE  /  ZBOARD_01</div><h1>Here Lies</h1>
+<p>Josh Woodward · 16-second excerpt · 44.1 kHz<br>Switch parts as you listen. Each uses the same playhead and gain.</p>
+<div class="grid">
+<button aria-pressed="true">Original mix<small>Vocals and instruments</small></button>
+<button aria-pressed="false">Karaoke<small>Estimated backing</small></button>
+<button aria-pressed="false">A cappella<small>Estimated voice</small></button>
+<button aria-pressed="false">Desktop comparison<small>HTDemucs vocal estimate</small></button>
+</div>
+<canvas width="1420" height="232"></canvas>
+<section><button id="play" disabled>Loading…</button><input aria-label="Position" type="range" min="0" max="16" step=".01" value="0"><time>0:00 / 0:16</time></section>
+<p>The two estimates come from the firmware’s C algorithm running on this PC. The mic is muted. Listen for drums leaking into the vocal or words left in the backing.</p>
+<footer>“Here Lies” by <a href="https://www.joshwoodward.com/">Josh Woodward</a> from <a href="https://archive.org/details/JoshWoodward-TheShadeFromOurTrees">The Shade From Our Trees</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Excerpted, level adjusted and separated. Desktop comparison is an estimate, not a studio stem.<br>No microphone access or network connection required.</footer></main>
+<script>
+const ctx=new AudioContext(), buttons=[...document.querySelectorAll('.grid button')], slider=document.querySelector('input'), clock=document.querySelector('time'), play=document.querySelector('#play');
+const canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
+const sources=['@mix@','@backing@','@voice@','@truth@'];
+let selected=0, position=0, start=0, nodes=[], waves=[];
+const gains=buttons.map((b,i)=>{const g=ctx.createGain();g.gain.value=i===0?1:0;g.connect(ctx.destination);return g});
+function activate(i){
+ selected=i; buttons.forEach((b,j)=>{b.setAttribute('aria-pressed',i===j);gains[j].gain.setTargetAtTime(i===j?1:0,ctx.currentTime,.008)});
+}
+buttons.forEach((b,i)=>b.onclick=()=>activate(i));
+function now(){return nodes.length?Math.max(0,ctx.currentTime-start):position}
+function stop(){position=now();nodes.forEach(n=>n.stop());nodes=[];play.textContent='Play'}
+function begin(){
+ if(position>=16)position=0;
+ const t=ctx.currentTime+.025;start=t-position;
+ nodes=waves.map((w,i)=>{const n=ctx.createBufferSource();n.buffer=w;n.connect(gains[i]);n.start(t,position);return n});
+ play.textContent='Pause';
+}
+play.onclick=async()=>{await ctx.resume();if(nodes.length)stop();else begin()};
+function seek(value){const was=nodes.length;if(was)stop();position=value;if(was)begin()}
+slider.oninput=()=>seek(+slider.value);canvas.onclick=e=>seek(16*e.offsetX/canvas.clientWidth);
+function update(){
+ let pos=now(); if(pos>=16){stop();position=pos=0}
+ slider.value=pos;clock.textContent='0:'+String(Math.floor(pos)).padStart(2,'0')+' / 0:16';
+ c.clearRect(0,0,1420,232);const data=waves[selected].getChannelData(0);
+ for(let i=0;i<355;i++){let peak=0;for(let j=0;j<64;j++)peak=Math.max(peak,Math.abs(data[Math.floor((i+j/64)*data.length/355)]));
+ c.fillStyle=i<355*pos/16?'#a3f7cf':'#59756b';let h=Math.max(2,Math.min(110,peak*135));c.fillRect(i*4,116-h,3,2*h)}
+ requestAnimationFrame(update);
+}
+Promise.all(sources.map(s=>ctx.decodeAudioData(Uint8Array.from(atob(s),ch=>ch.charCodeAt(0)).buffer))).then(x=>{waves=x;play.disabled=false;play.textContent='Play';update()}).catch(()=>play.textContent='Audio unavailable');
+</script></html>

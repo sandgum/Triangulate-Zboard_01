@@ -1,4 +1,4 @@
-# Zboard_01 firmware 0.1.0
+# Zboard_01 firmware 0.2.0
 
 Prototype for the **ESP32-S31-WROOM-1-N16R16V** shown as U2 in the KiCad project. The build selects 16 MB flash and enables octal PSRAM with automatic size detection. The expected PSRAM size is 16 MB. The application logs the detected size on startup.
 
@@ -15,7 +15,15 @@ Power application starts in standby. Hold SW3 to enable audio. The ESP and radio
 
 SW2 resets the module. Buttons are active low. Debounce is 25 ms and the SW3 double-press window is 320 ms. Hold **both** buttons for 3 seconds with Z_UI connected to arm OTA. The LEDs turn amber. Normal Bluetooth indication is blue and line-in is green. The default volume is 25%. The brightness slider controls normal indication.
 
-SW5 sets stereo or mono at startup and on each switch change. The app can override it until the switch moves again. The firmware assumes high means stereo. Mono sends (L + R)/2 to both channels. There is **no tweeter crossover**. Use full-range loads for bring-up. Karaoke is a simple centre cancellation effect using (L − R)/2. It also removes other centred instruments.
+SW5 sets stereo or mono at startup and on each switch change. The app can override it until the switch moves again. The firmware assumes high means stereo. Mono sends (L + R)/2 to both channels. There is **no tweeter crossover**. Use full-range loads for bring-up.
+
+### Singing and source separation
+
+Turn on **Karaoke** in Mode for the estimated backing, or **A cappella** under Custom Elements for the estimated vocals. Turning the active option off restores the original. The last selection persists. The [local neural model](model/README.md) processes Bluetooth or line-in. It adds 1,024 samples of music latency, about 21 ms at 48 kHz. Expect some drum leakage and vocal remnants.
+
+With Bluetooth selected and the board on, plug an unbalanced mic or a microphone preamp into J1. Start with **Mic volume** at zero and the master low, with the mic pointed away from the speakers. Increase gradually to avoid feedback. The jack is an AC-coupled stereo line input. A passive dynamic mic may be quiet, and mics needing bias or phantom power need external hardware. A balanced TRS mic output needs an appropriate adapter or preamp because summing opposite phases cancels the voice.
+
+Mic volume at 70% gives unity input gain. Above 70% the [PCM1862](https://www.ti.com/lit/ds/symlink/pcm1862.pdf) adds up to 30 dB. The mono sum is mixed into both outputs after the separator, before EQ and master volume. Mic gain resets to mute on standby, source change or measurement. Line-in as the main source uses the same ADC and disables the separate mic mix. J10 shares J1's switched contacts.
 
 ## Build and first installation
 
@@ -64,14 +72,14 @@ The [BLE contract](../Z_UI%20Speaker%20Interface%20App/iPhone%20App/BLE_PROTOCOL
 
 Bluetooth Classic uses the IDF SBC A2DP sink, AVRCP controller for transport and metadata, and AVRCP target for absolute volume. Track position comes from the phone. Previous sends the standard backward command. The phone decides whether to restart or skip. Arbitrary Bluetooth seek is unavailable. BLE runs alongside audio. The DSP applies room trim and up to eight correction filters before five EQ bands, with saturation at the 16-bit output. Avoid aggressive combined boosts. Room calibration replaces playback with a six-second sweep at the current volume. Start low. Saved room correction, bypass and karaoke settings persist in NVS.
 
-The input cycle currently covers Bluetooth and the PCM1862. USB audio, Wi-Fi streaming, multi-board playback, a two-way crossover and ML vocal separation are outside this draft. GPIO25 indicates USB presence only. There is no firmware PD negotiation or active current limiting.
+The input cycle currently covers Bluetooth and the PCM1862. USB audio, Wi-Fi streaming, multi-board playback and a two-way crossover are outside this draft. GPIO25 indicates USB presence only. There is no firmware PD negotiation or active current limiting.
 
 ## Verification
 
 Run the portable tests from this directory with a C11 compiler.
 
 ```sh
-cc -std=c11 -Imain tests/core.c main/buttons.c main/dsp.c -lm -o core-test
+cc -std=c11 -O2 -Imain tests/core.c main/buttons.c main/dsp.c main/separator.c -lm -o core-test
 ./core-test
 ```
 

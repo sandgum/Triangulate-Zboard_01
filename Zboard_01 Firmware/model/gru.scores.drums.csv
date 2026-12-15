@@ -1,0 +1,13 @@
+model,drum,leakage_db
+baseline,Kick,-42.2
+int8,Kick,-58.9
+fp32,Kick,-58.9
+baseline,Snare,-9.17
+int8,Snare,-26.17
+fp32,Snare,-25.9
+baseline,Break Drums,-12.82
+int8,Break Drums,-10.54
+fp32,Break Drums,-10.51
+baseline,Build Drums,-8.3
+int8,Build Drums,-15.98
+fp32,Build Drums,-15.99

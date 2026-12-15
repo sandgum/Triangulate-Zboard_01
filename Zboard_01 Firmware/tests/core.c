@@ -46,21 +46,39 @@ static void gestures(void)
 
 static void audio(void)
 {
-    dsp_t d;
-    mix_t mix = {.rate=48000};
+    static dsp_t d;
+    mix_t mix = {.rate=48000,.active=true};
     int16_t x[] = {32000,-32000,16000,16000};
     dsp_setup(&d,&mix);
-    dsp_process(&d,x,2);
+    dsp_process(&d,x,NULL,2);
     assert(x[0]==32000 && x[1]==-32000 && x[2]==16000 && x[3]==16000);
-    mix.karaoke = true;
+    mix.stem = BACKING;
     dsp_setup(&d,&mix);
-    dsp_process(&d,x,2);
-    assert(x[0]==32000 && x[1]==32000 && !x[2] && !x[3]);
-    mix.karaoke = false;
+    dsp_process(&d,x,NULL,2);
+    assert(!x[0] && !x[1]);
+    mix.mic = 70;
+    dsp_update(&d,&mix);
+    assert(d.separator.pos==2);
+    int32_t input[]={655360000,655360000};
+    for (int i=0;i<2048;i++) {
+        x[0]=x[1]=0;
+        dsp_process(&d,x,input,1);
+    }
+    assert(x[0]>9990 && x[1]==x[0]);
+    assert(mic_pga(0)==0 && mic_pga(70)==0 && mic_pga(100)==60);
+    mix.stem = ORIGINAL;
+    mix.line = true;
+    dsp_setup(&d,&mix);
+    x[0]=x[1]=0;
+    dsp_process(&d,x,input,1);
+    assert(!x[0] && !x[1]);
+    mix.line=false;
+    mix.mic=0;
     mix.mono = true;
+    x[0] = 32000;
     x[1] = -16000;
     dsp_setup(&d,&mix);
-    dsp_process(&d,x,1);
+    dsp_process(&d,x,NULL,1);
     assert(x[0]==8000 && x[1]==8000);
     mix.eq[2] = 6;
     mix.correction.n = 8;
@@ -75,12 +93,12 @@ static void audio(void)
     dsp_setup(&d,&mix);
     assert(!d.count);
     for (int i=0; i<mix.rate * SWEEP_SECONDS; i++) {
-        dsp_process(&d,x,1);
+        dsp_process(&d,x,input,1);
         assert(x[0]==x[1] && fabs(x[0])<=8192);
         if (!i) assert(!x[0]);
     }
     assert(fabs(d.delta * mix.rate / 6.2831853 - 20000) < 1);
-    dsp_process(&d,x,1);
+    dsp_process(&d,x,NULL,1);
     assert(!x[0] && !x[1]);
 }
 

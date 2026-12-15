@@ -1,4 +1,32 @@
-idf_component_register(SRCS "main.c" "audio.c" "classic.c" "ble.c" "ota.c" "dsp.c" "buttons.c"
+idf_component_register(SRCS "main.c" "audio.c" "classic.c" "ble.c" "ota.c" "dsp.c" "buttons.c" "separator.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES bt nvs_flash esp_driver_i2c esp_driver_gpio esp_driver_i2s
                   esp_psram esp_timer esp_app_format app_update mbedtls)
+set_source_files_properties(separator.c dsp.c PROPERTIES COMPILE_OPTIONS "-O3")
+
+# Opt in with a generated header. Use a separate build directory for trials.
+if(ZBOARD_DELAYED_WEIGHTS AND ZBOARD_GRU_WEIGHTS)
+    message(FATAL_ERROR "Choose a single separator model")
+elseif(ZBOARD_DELAYED_WEIGHTS)
+    configure_file("${ZBOARD_DELAYED_WEIGHTS}" "${CMAKE_CURRENT_BINARY_DIR}/delayed_weights.h" COPYONLY)
+    target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC STEM_DELAYED)
+    if(ZBOARD_KARAOKE_WEIGHTS)
+        configure_file("${ZBOARD_KARAOKE_WEIGHTS}" "${CMAKE_CURRENT_BINARY_DIR}/karaoke_weights.h" COPYONLY)
+        target_compile_definitions(${COMPONENT_LIB} PUBLIC STEM_KARAOKE)
+    endif()
+    file(STRINGS "${ZBOARD_DELAYED_WEIGHTS}" refinement REGEX "^#define REFINE_MASK 1$")
+    if(refinement)
+        target_compile_definitions(${COMPONENT_LIB} PUBLIC STEM_REFINED)
+    endif()
+elseif(ZBOARD_GRU_WEIGHTS)
+    configure_file("${ZBOARD_GRU_WEIGHTS}" "${CMAKE_CURRENT_BINARY_DIR}/gru_weights.h" COPYONLY)
+    target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC STEM_GRU)
+    if(ZBOARD_BLEND)
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE STEM_BLEND)
+    endif()
+endif()
+if(ZBOARD_KARAOKE_WEIGHTS AND NOT ZBOARD_DELAYED_WEIGHTS)
+    message(FATAL_ERROR "The karaoke model also needs ZBOARD_DELAYED_WEIGHTS")
+endif()

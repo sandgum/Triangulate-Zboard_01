@@ -1,5 +1,6 @@
 #include "dsp.h"
 #include <math.h>
+#include <string.h>
 
 #define TAU 6.28318530718f
 
@@ -18,7 +19,33 @@ static void add_peak(dsp_t *d, peak_t p)
 
 void dsp_setup(dsp_t *d, const mix_t *mix)
 {
-    *d = (dsp_t){.mix = *mix};
+    memset(d,0,sizeof *d);
+    dsp_update(d,mix);
+}
+
+// ADC gain in 0.5 dB steps. 70% is unity, above that use the input PGA.
+int mic_pga(int level)
+{
+    return level > 70 ? (level-70)*2 : 0;
+}
+
+void dsp_update(dsp_t *d, const mix_t *mix)
+{
+    // Avoid restarting the overlap buffers when adjusting mic volume or EQ.
+    if (mix->active && mix->stem != ORIGINAL && !mix->measure &&
+        (!d->mix.active || d->mix.stem == ORIGINAL || d->mix.measure ||
+         d->mix.line != mix->line || d->mix.rate != mix->rate))
+        separator_init(&d->separator,mix->rate);
+    d->mic_target = mix->mic && !mix->measure && !mix->line ?
+        powf(10.f,fminf(0.f,(mix->mic-70)*.03f)) : 0;
+    if (!d->mic_target) d->mic_gain=0;
+    mix_t prev = d->mix;
+    prev.mic=mix->mic;
+    d->mix=*mix;
+    if (!memcmp(&prev,mix,sizeof prev)) return;
+    d->count=0;
+    d->sample=0;
+    d->phase=0;
     d->gain = powf(10, mix->correction.pre / 20);
     for (int i = 0; i < mix->correction.n; ++i) add_peak(d, mix->correction.peak[i]);
     if (mix->measure) {
@@ -43,7 +70,7 @@ static int16_t filter(dsp_t *d, float x, int side)
     return (int16_t)fmaxf(-32768, fminf(32767, x));
 }
 
-void dsp_process(dsp_t *d, int16_t *stereo, int frames)
+void dsp_process(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
 {
     for (int i = 0; i < frames; i++, stereo += 2) {
         float l = stereo[0], r = stereo[1];
@@ -59,10 +86,18 @@ void dsp_process(dsp_t *d, int16_t *stereo, int frames)
             if (d->phase >= TAU) d->phase -= TAU;
             d->delta *= d->ratio;
             ++d->sample;
-        } else if (d->mix.karaoke) {
-            l = r = (l-r)*.5f;
-        } else if (d->mix.mono) {
-            l = r = (l+r)*.5f;
+        } else {
+            if (d->mix.stem != ORIGINAL)
+                separator_sample(&d->separator,d->mix.stem,&l,&r);
+            if (d->mix.mono) l = r = (l+r)*.5f;
+            // Inject live voice after source separation so the singer isn't
+            // suppressed or delayed by the model. Both inputs share the master EQ.
+            if (mic && d->mic_target > 0) {
+                d->mic_gain += .005f*(d->mic_target-d->mic_gain);
+                float x = ((float)mic[2*i]+(float)mic[2*i+1])*(.5f/65536.f)*d->mic_gain;
+                l += x;
+                r += x;
+            }
         }
         stereo[0] = filter(d,l,0);
         stereo[1] = filter(d,r,1);

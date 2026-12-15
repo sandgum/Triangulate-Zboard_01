@@ -5,19 +5,28 @@
 #include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/semphr.h"
 #include "led_strip.h"
 
-static i2c_master_dev_handle_t amp, ina;
+static i2c_master_dev_handle_t amp, ina, adc;
 static i2s_chan_handle_t tx, rx;
 static led_strip_handle_t lights;
 static StreamBufferHandle_t pcm;
 static SemaphoreHandle_t lock;
-static dsp_t dsp;
+#ifdef STEM_DELAYED
+#include "esp_heap_caps.h"
+static dsp_t *dsp;
+#else
+static dsp_t default_dsp;
+static dsp_t *const dsp = &default_dsp;
+#endif
 static atomic_bool accept_pcm, finished;
-static bool line_present;
+static bool line_present, capturing;
+static int input_gain = -1;
+enum { N = 128 };
 static int applied = -1;
 
 static i2c_master_bus_handle_t bus(int id, int sda, int scl)
@@ -71,15 +80,43 @@ void audio_feed(const uint8_t *data, uint32_t len)
         xStreamBufferSend(pcm,data,len,0);
 }
 
+// Both I2S peripherals derive 256*Fs MCLK from the same source. Reconfigure
+// capture on SBC rate changes so the singer and playback never drift apart.
+static bool capture_config(const mix_t *mix)
+{
+    bool needed = mix->active && !mix->measure && (mix->line || mix->mic);
+    if (!needed && capturing) {
+        if (i2s_channel_disable(rx) != ESP_OK) return false;
+        capturing = false;
+    }
+    if (!needed) return true;
+    if (!adc) return false;
+    int gain = mix->line ? 0 : mic_pga(mix->mic);
+    if (input_gain != gain) {
+        // PCM1862 page 0, channel 1 left and right gain, 7.1 fixed point.
+        uint8_t data[] = {0x01, gain, gain};
+        input_gain = -1;
+        if (i2c_master_transmit(adc,data,sizeof data,40) != ESP_OK) return false;
+        input_gain = gain;
+    }
+    if (!capturing) {
+        i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(mix->rate);
+        if (i2s_channel_reconfig_std_clock(rx,&clk) != ESP_OK ||
+            i2s_channel_enable(rx) != ESP_OK) return false;
+        capturing = true;
+    }
+    return true;
+}
+
 static void render(void *arg)
 {
-    enum { N = 192 };
     static int32_t capture[N*2];
     static int16_t block[N*2];
     bool buffered = false;
+    unsigned frames = 0, compute_us = 0, peak_us = 0, late = 0;
     for (;;) {
         xSemaphoreTake(lock, portMAX_DELAY);
-        if (!dsp.mix.active) {
+        if (!dsp->mix.active) {
             xSemaphoreGive(lock);
             buffered = false;
             vTaskDelay(pdMS_TO_TICKS(10));
@@ -87,42 +124,62 @@ static void render(void *arg)
         }
         size_t bytes = 0;
         memset(block,0,sizeof block);
-        if (dsp.mix.line && !dsp.mix.measure) {
+        if (capturing) {
+            memset(capture,0,sizeof capture);
             i2s_channel_read(rx,capture,sizeof capture,&bytes,20);
+        }
+        if (dsp->mix.line && !dsp->mix.measure) {
             for (int i=0; i<bytes/sizeof(int32_t); i++) block[i] = capture[i] >> 16;
             buffered = false;
-        } else if (!dsp.mix.measure) {
+        } else if (!dsp->mix.measure) {
             if (xStreamBufferBytesAvailable(pcm) >= 4*sizeof block) buffered = true;
             if (buffered) buffered = xStreamBufferReceive(pcm,block,sizeof block,0) == sizeof block;
         }
-        dsp_process(&dsp,block,N);
-        i2s_channel_write(tx,block,sizeof block,&bytes,30);
-        if (dsp.mix.measure && dsp.sample >= dsp.mix.rate*SWEEP_SECONDS) finished = true;
+        int64_t start = esp_timer_get_time();
+        dsp_process(dsp,block,capturing && !dsp->mix.line ? capture : NULL,N);
+        compute_us += (unsigned)(esp_timer_get_time()-start);
+        if (i2s_channel_write(tx,block,sizeof block,&bytes,30)!=ESP_OK || bytes!=sizeof block)
+            late++;
+        frames += N;
+        if (frames % HOP == 0) {
+            if (compute_us > peak_us) peak_us=compute_us;
+            if (compute_us > HOP*1000000U/dsp->mix.rate) late++;
+            compute_us=0;
+            if (frames >= dsp->mix.rate*5) {
+                ESP_LOGI("audio","DSP peak %u us per %u frames, budget %u us, overruns %u",
+                         peak_us,(unsigned)HOP,HOP*1000000U/dsp->mix.rate,late);
+                frames=peak_us=late=0;
+            }
+        }
+        if (dsp->mix.measure && dsp->sample >= dsp->mix.rate*SWEEP_SECONDS) finished = true;
         xSemaphoreGive(lock);
         // Let lower priority control work take the mutex between DMA transfers.
-        vTaskDelay(1);
+        if (frames % HOP == 0) vTaskDelay(1);
     }
 }
 
 static void shutdown(void)
 {
     accept_pcm = false;
-    if (dsp.mix.active) {
+    if (dsp->mix.active) {
         tas(0x03,0x02);
         vTaskDelay(pdMS_TO_TICKS(10));
-        if (dsp.mix.line) i2s_channel_disable(rx);
+        if (capturing) {
+            i2s_channel_disable(rx);
+            capturing=false;
+        }
         i2s_channel_disable(tx);
     }
     gpio_set_level(AMP_PDN,0);
-    dsp.mix.active = false;
+    dsp->mix.active = false;
     applied = -1;
 }
 
 bool audio_apply(const mix_t *mix, int volume)
 {
     xSemaphoreTake(lock,portMAX_DELAY);
-    bool restart = mix->active != dsp.mix.active || mix->line != dsp.mix.line ||
-                   mix->rate != dsp.mix.rate;
+    bool restart = mix->active != dsp->mix.active || mix->line != dsp->mix.line ||
+                   mix->rate != dsp->mix.rate;
     if (restart) shutdown();
     if (mix->active && restart) {
         i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(mix->rate);
@@ -130,24 +187,25 @@ bool audio_apply(const mix_t *mix, int volume)
         vTaskDelay(pdMS_TO_TICKS(10));
         if (i2s_channel_reconfig_std_clock(tx,&clk) != ESP_OK ||
             i2s_channel_enable(tx) != ESP_OK) goto error;
-        dsp.mix.active = true;
-        dsp.mix.line = mix->line;
-        if (mix->line && i2s_channel_enable(rx) != ESP_OK) goto error;
+        dsp->mix.active = true;
+        dsp->mix.line = mix->line;
         vTaskDelay(pdMS_TO_TICKS(10));
         // Hi-Z, then SAP_CTRL1 = Philips I2S / 16-bit (the power-on default is 24).
         if (!tas(0x03,0x02) || !tas(0x33,0x00)) goto error;
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    if (!capture_config(mix)) goto error;
     if (mix->active && applied != volume) {
         if (!tas(0x4c,volume ? 0x30 + 100-volume : 0xff)) goto error;
         applied = volume;
     }
-    if (restart || mix->measure != dsp.mix.measure) {
+    if (restart || mix->measure != dsp->mix.measure) {
         accept_pcm = false;
         xStreamBufferReset(pcm);
     }
-    if (restart || memcmp(mix,&dsp.mix,sizeof *mix)) {
-        dsp_setup(&dsp,mix);
+    if (restart || memcmp(mix,&dsp->mix,sizeof *mix)) {
+        if (restart) dsp_setup(dsp,mix);
+        else dsp_update(dsp,mix);
         finished = false;
     }
     if (restart && mix->active && !tas(0x03,0x03)) goto error;
@@ -157,7 +215,7 @@ bool audio_apply(const mix_t *mix, int volume)
 error:
     shutdown();
     xSemaphoreGive(lock);
-    ESP_LOGE("audio","I2S or TAS5825M setup failed, PDN asserted");
+    ESP_LOGE("audio","I2S, PCM1862 or TAS5825M setup failed, PDN asserted");
     return false;
 }
 
@@ -171,6 +229,10 @@ void audio_lights(int level, bool line, bool armed)
 
 void audio_init(void)
 {
+#ifdef STEM_DELAYED
+    dsp = heap_caps_calloc(1,sizeof *dsp,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    ESP_ERROR_CHECK(dsp ? ESP_OK : ESP_ERR_NO_MEM);
+#endif
     gpio_set_direction(AMP_PDN,GPIO_MODE_OUTPUT);
     gpio_set_level(AMP_PDN,0);
     i2c_master_bus_handle_t audio = bus(0,AUDIO_SDA,AUDIO_SCL);
@@ -178,8 +240,11 @@ void audio_init(void)
     ina = device(bus(1,PD_SDA,PD_SCL),0x40);
     // U3 AD and MD0 are grounded. Reset defaults select VINL1/R1 and slave I2S.
     line_present = i2c_master_probe(audio,0x4a,40) == ESP_OK;
+    if (line_present) adc = device(audio,0x4a);
     i2s_chan_config_t out = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0,I2S_ROLE_MASTER);
     out.auto_clear = true;
+    out.dma_frame_num=N;
+    out.dma_desc_num=4;
     i2s_std_config_t playback = {
         .clk_cfg=I2S_STD_CLK_DEFAULT_CONFIG(48000),
         .slot_cfg=I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT,I2S_SLOT_MODE_STEREO),
@@ -188,6 +253,8 @@ void audio_init(void)
     ESP_ERROR_CHECK(i2s_new_channel(&out,&tx,NULL));
     ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx,&playback));
     i2s_chan_config_t in = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1,I2S_ROLE_MASTER);
+    in.dma_frame_num=N;
+    in.dma_desc_num=3;
     i2s_std_config_t record = {
         .clk_cfg=I2S_STD_CLK_DEFAULT_CONFIG(48000),
         .slot_cfg=I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT,I2S_SLOT_MODE_STEREO),
@@ -202,6 +269,6 @@ void audio_init(void)
     lock = xSemaphoreCreateMutex();
     pcm = xStreamBufferCreate(32768,1);
     assert(lock && pcm);
-    BaseType_t result = xTaskCreate(render,"render",6144,NULL,8,NULL);
+    BaseType_t result = xTaskCreatePinnedToCore(render,"render",8192,NULL,8,NULL,1);
     ESP_ERROR_CHECK(result == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
