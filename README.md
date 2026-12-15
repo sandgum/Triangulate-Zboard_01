@@ -1,3 +1,7 @@
+<!-- boardrepo-badge:v1 -->
+[![View on BoardRepo](https://boardrepo.com/badge/github.svg?v=2)](https://boardrepo.com/b/8b1500c8-3ac5-4464-a3dc-79c66504b8c5?ref=github-readme)
+<!-- /boardrepo-badge:v1 -->
+
 # Triangulate Zboard_01 Smart Amplifier
 
 <img width="1920" height="1025" alt="Zboard_01 Enclosure and PCB Outline-2026-12-12 232346" src="https://github.com/user-attachments/assets/4769c9ec-0df5-4e24-be2c-98933d3be6ec" />
