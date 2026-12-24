@@ -285,8 +285,8 @@ void app_main(void)
     audio_init();
     classic_init();
     apply();
+    ble_init(); // creates the lock that publish() takes
     publish(false);
-    ble_init();
 
     esp_ota_img_states_t state;
     bool trial = esp_ota_get_state_partition(esp_ota_get_running_partition(),&state)==ESP_OK &&
