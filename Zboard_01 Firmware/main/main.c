@@ -24,18 +24,25 @@ typedef struct {
 static nvs_handle_t nvs;
 static settings_t settings;
 static correction_t staged;
-static bool has_stage, on, line, mono, dirty = true;
+static bool has_stage, on, mono, dirty = true;
+static input_t input;
 static int volume = 25, led = 30, eq[5], measuring, mic;
 static int64_t confirm_at;
 static track_t track = {.rate=48000};
 static float volts, amps;
+static const char *const names[INPUTS] = {"bt","line","usb"}; // as in BLE_PROTOCOL.md
 static bool meter;
-static int rate(void) { return line ? 48000 : track.rate; }
+static int rate(void) { return input == BLUETOOTH ? track.rate : 48000; }
+
+static bool available(input_t i)
+{
+    return i == LINE ? audio_line_present() : i == USB ? usb_ready() : true;
+}
 
 static void apply(void)
 {
-    mix_t mix = {.active=on,.rate=rate(),.line=line,.mono=mono,.stem=settings.stem,
-                 .mic=on && !line && !measuring ? mic : 0,
+    mix_t mix = {.active=on,.rate=rate(),.input=input,.mono=mono,.stem=settings.stem,
+                 .mic=on && input != LINE && !measuring ? mic : 0,
                  .measure=measuring};
     memcpy(mix.eq,eq,sizeof eq);
     if (measuring == 2) mix.correction = has_stage ? staged : settings.room;
@@ -46,13 +53,14 @@ static void apply(void)
         measuring = 0;
     }
     classic_volume(volume);
-    audio_lights(on ? led : 0,line,update_armed() || update_active());
+    usb_volume(volume);
+    audio_lights(on ? led : 0,input,update_armed() || update_active());
     dirty = true;
 }
 
 void standby(void)
 {
-    if (!line && track.playing) classic_key(ESP_AVRC_PT_CMD_PAUSE);
+    if (input == BLUETOOTH && track.playing) classic_key(ESP_AVRC_PT_CMD_PAUSE);
     on = false;
     mic = 0;
     measuring = 0;
@@ -61,27 +69,29 @@ void standby(void)
 
 static void publish(bool telemetry_only)
 {
+    bool phone = input == BLUETOOTH; // only Bluetooth says what is playing
     cJSON *s = cJSON_CreateObject();
     cJSON_AddStringToObject(s,"name",BOARD_NAME);
     cJSON_AddStringToObject(s,"fw",esp_app_get_description()->version);
     cJSON_AddBoolToObject(s,"on",on);
     cJSON_AddNumberToObject(s,"vol",volume);
     cJSON_AddNumberToObject(s,"led",led);
-    cJSON_AddStringToObject(s,"in",line ? "line":"bt");
-    const char *inputs[] = {"bt","line"};
-    cJSON_AddItemToObject(s,"avail",cJSON_CreateStringArray(inputs,audio_line_present() ? 2:1));
+    cJSON_AddStringToObject(s,"in",names[input]);
+    cJSON *avail = cJSON_AddArrayToObject(s,"avail");
+    for (input_t i=0; i<INPUTS; i++)
+        if (available(i)) cJSON_AddItemToArray(avail,cJSON_CreateString(names[i]));
     cJSON_AddStringToObject(s,"ch",mono ? "mono":"stereo");
     cJSON_AddStringToObject(s,"src",gpio_get_level(BAT_MODE_N) ? "pd":"bat");
     if (meter) {
         cJSON_AddNumberToObject(s,"v",round(volts*1000)/1000);
         cJSON_AddNumberToObject(s,"i",round(amps*1000)/1000);
     }
-    cJSON_AddBoolToObject(s,"play",on && !measuring && (line || track.playing));
-    cJSON_AddStringToObject(s,"title",line ? "":track.title);
-    cJSON_AddStringToObject(s,"artist",line ? "":track.artist);
-    cJSON_AddStringToObject(s,"album",line ? "":track.album);
-    cJSON_AddNumberToObject(s,"pos",line ? 0:track.pos/1000.);
-    cJSON_AddNumberToObject(s,"dur",line ? 0:track.dur/1000.);
+    cJSON_AddBoolToObject(s,"play",on && !measuring && (!phone || track.playing));
+    cJSON_AddStringToObject(s,"title",phone ? track.title:"");
+    cJSON_AddStringToObject(s,"artist",phone ? track.artist:"");
+    cJSON_AddStringToObject(s,"album",phone ? track.album:"");
+    cJSON_AddNumberToObject(s,"pos",phone ? track.pos/1000.:0);
+    cJSON_AddNumberToObject(s,"dur",phone ? track.dur/1000.:0);
     cJSON_AddItemToObject(s,"eq",cJSON_CreateIntArray(eq,5));
     cJSON_AddBoolToObject(s,"karaoke",settings.stem==BACKING);
     cJSON *controls=cJSON_AddArrayToObject(s,"ctl");
@@ -91,7 +101,7 @@ static void publish(bool telemetry_only)
     cJSON_AddStringToObject(solo,"type","toggle");
     cJSON_AddStringToObject(solo,"name","A cappella");
     cJSON_AddBoolToObject(solo,"value",settings.stem==VOCALS);
-    if (!line && audio_line_present() && on) {
+    if (input != LINE && audio_line_present() && on) {
         cJSON *level=cJSON_CreateObject();
         cJSON_AddItemToArray(controls,level);
         cJSON_AddStringToObject(level,"id","mic");
@@ -119,7 +129,7 @@ static void publish(bool telemetry_only)
     if (cJSON_PrintPreallocated(s,json,sizeof json,false)) {
         if (telemetry_only && meter) {
             snprintf(patch,sizeof patch,"{\"v\":%.3f,\"i\":%.3f,\"pos\":%.3f}",
-                     volts,amps,line ? 0.0 : track.pos/1000.);
+                     volts,amps,phone ? track.pos/1000. : 0.0);
             ble_publish(json,patch);
         } else ble_publish(json,complete ? full : NULL);
     }
@@ -157,12 +167,14 @@ static void save(settings_t next)
     else ESP_LOGE("settings","NVS write failed");
 }
 
-static void select_input(bool analog)
+static void select_input(input_t next)
 {
-    if (analog && !audio_line_present()) return;
-    if (line != analog) mic=0;
-    if (analog && !line && track.playing) classic_key(ESP_AVRC_PT_CMD_PAUSE);
-    line = analog;
+    if (!available(next)) return;
+    if (input != next) {
+        mic=0;
+        if (input == BLUETOOTH && track.playing) classic_key(ESP_AVRC_PT_CMD_PAUSE);
+    }
+    input = next;
     measuring = 0;
 }
 
@@ -180,8 +192,8 @@ static void dispatch(cJSON *root)
     if (!strcmp(cmd,"vol") && number(v)) volume = clamp(v,0,100);
     else if (!strcmp(cmd,"led") && number(v)) led = clamp(v,0,100);
     else if (!strcmp(cmd,"in") && cJSON_IsString(v)) {
-        if (!strcmp(v->valuestring,"bt")) select_input(false);
-        if (!strcmp(v->valuestring,"line")) select_input(true);
+        for (input_t i=0; i<INPUTS; i++)
+            if (!strcmp(v->valuestring,names[i])) select_input(i);
     } else if (!strcmp(cmd,"ch") && cJSON_IsString(v)) {
         if (!strcmp(v->valuestring,"mono")) mono = true;
         if (!strcmp(v->valuestring,"stereo")) mono = false;
@@ -199,7 +211,7 @@ static void dispatch(cJSON *root)
     } else if (!strcmp(cmd,"ctl")) {
         const char *id=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root,"id"));
         if (!id) return;
-        if (!strcmp(id,"mic") && number(v) && !line && audio_line_present() && !measuring) {
+        if (!strcmp(id,"mic") && number(v) && input != LINE && audio_line_present() && !measuring) {
             mic=clamp(v,0,100);
         } else if (!strcmp(id,"vocals") && cJSON_IsBool(v)) {
             next.stem=cJSON_IsTrue(v) ? VOCALS : ORIGINAL;
@@ -208,7 +220,7 @@ static void dispatch(cJSON *root)
     } else if (!strcmp(cmd,"measure") && number(v) && v->valueint >= 0 && v->valueint <= 2) {
         measuring = v->valueint;
         if (measuring) mic=0;
-        if (measuring && !line) classic_key(ESP_AVRC_PT_CMD_PAUSE);
+        if (measuring && input == BLUETOOTH) classic_key(ESP_AVRC_PT_CMD_PAUSE);
     } else if (!strcmp(cmd,"calset")) stage(cJSON_GetObjectItemCaseSensitive(root,"pre"),v);
     else if (!strcmp(cmd,"caldrop")) has_stage = false;
     else if (!strcmp(cmd,"calkeep") && has_stage) {
@@ -223,7 +235,7 @@ static void dispatch(cJSON *root)
     } else if (!strcmp(cmd,"calon") && cJSON_IsBool(v)) {
         next.enabled = next.saved && cJSON_IsTrue(v);
         save(next);
-    } else if (!line && !measuring) {
+    } else if (input == BLUETOOTH && !measuring) {
         if (!strcmp(cmd,"play")) classic_key(ESP_AVRC_PT_CMD_PLAY);
         if (!strcmp(cmd,"pause")) classic_key(ESP_AVRC_PT_CMD_PAUSE);
         if (!strcmp(cmd,"next")) classic_key(ESP_AVRC_PT_CMD_FORWARD);
@@ -262,8 +274,11 @@ static void button(action_t a)
     } else if (!on) return;
     else if (a == LOUDER) volume = volume > 95 ? 100 : volume+5;
     else if (a == QUIETER) volume = volume < 5 ? 0 : volume-5;
-    else if (a == INPUT) select_input(!line);
-    else if (a == TOGGLE && !line && !measuring)
+    else if (a == INPUT) {
+        input_t next = input;
+        do next = (next+1)%INPUTS; while (!available(next));
+        select_input(next);
+    } else if (a == TOGGLE && input == BLUETOOTH && !measuring)
         classic_key(track.playing ? ESP_AVRC_PT_CMD_PAUSE : ESP_AVRC_PT_CMD_PLAY);
     apply();
 }
@@ -278,12 +293,14 @@ void app_main(void)
         settings = (settings_t){0};
     ESP_LOGI("boot","PSRAM %u bytes",(unsigned)esp_psram_get_size());
     gpio_config_t keys = {.mode=GPIO_MODE_INPUT,.pin_bit_mask=
-        (1ULL<<KEY_POWER)|(1ULL<<KEY_INPUT)|(1ULL<<BAT_MODE_N)|(1ULL<<STEREO_SEL)|(1ULL<<FUSE_FAULT_N)};
+        (1ULL<<KEY_POWER)|(1ULL<<KEY_INPUT)|(1ULL<<BAT_MODE_N)|(1ULL<<STEREO_SEL)|(1ULL<<FUSE_FAULT_N)|
+        (1ULL<<USB_PRESENT)};
     ESP_ERROR_CHECK(gpio_config(&keys));
     bool stereo = gpio_get_level(STEREO_SEL);
     mono = !stereo;
     audio_init();
     classic_init();
+    usb_init();
     apply();
     ble_init(); // creates the lock that publish() takes
     publish(false);
@@ -293,7 +310,7 @@ void app_main(void)
                  state==ESP_OTA_IMG_PENDING_VERIFY;
     uint32_t last_meter=0, last_track=0, start=esp_timer_get_time()/1000;
     buttons_t buttons = {0};
-    bool armed = false, linked = false;
+    bool armed = false, linked = false, computer = false;
     for (;;) {
         uint32_t now = esp_timer_get_time()/1000;
         if (trial && now-start >= 5000) {
@@ -314,7 +331,7 @@ void app_main(void)
         button(buttons_sample(&buttons,now,!gpio_get_level(KEY_POWER),!gpio_get_level(KEY_INPUT)));
         if (armed != (update_armed() || update_active())) {
             armed = update_armed() || update_active();
-            audio_lights(on ? led:0,line,armed);
+            audio_lights(on ? led:0,input,armed);
         }
         if (!update_active()) {
             if (stereo != gpio_get_level(STEREO_SEL)) {
@@ -335,8 +352,14 @@ void app_main(void)
             bool changed_rate = next.rate != track.rate;
             if (memcmp(&track,&next,sizeof track)) dirty = true;
             track = next;
-            if (remote >= 0 && on && !line) volume = remote;
-            if (changed_rate || remote >= 0) apply();
+            int wanted = usb_poll();
+            if (remote >= 0 && on && input == BLUETOOTH) volume = remote;
+            if (wanted >= 0 && on && input == USB) volume = wanted;
+            if (changed_rate || remote >= 0 || wanted >= 0) apply();
+            if (computer != usb_ready()) {
+                computer = !computer;
+                dirty = true;
+            }
             if (confirm_at && esp_timer_get_time() >= confirm_at) {
                 dirty=true;
                 confirm_at=0;

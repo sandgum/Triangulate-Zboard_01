@@ -7,7 +7,7 @@
 #define BOARD_NAME "Zboard_01"
 enum {
     KEY_POWER = 2, KEY_INPUT = 46, STEREO_SEL = 55, BAT_MODE_N = 56,
-    LED_DATA = 57, FUSE_FAULT_N = 21, AMP_PDN = 53,
+    LED_DATA = 57, FUSE_FAULT_N = 21, AMP_PDN = 53, USB_PRESENT = 25,
     AUDIO_SDA = 48, AUDIO_SCL = 49, PD_SDA = 12, PD_SCL = 13,
     AMP_DATA = 42, AMP_BCLK = 43, AMP_WS = 44,
     ADC_MCLK = 8, ADC_DATA = 9, ADC_WS = 10, ADC_BCLK = 11
@@ -26,7 +26,14 @@ bool audio_apply(const mix_t *mix, int volume);
 void audio_feed(const uint8_t *data, uint32_t len);
 bool audio_sweep_done(void);
 bool audio_power(float *volts, float *amps);
-void audio_lights(int level, bool line, bool armed);
+void audio_lights(int level, input_t input, bool armed);
+
+void usb_init(void);
+bool usb_ready(void);
+void usb_listen(bool on);
+void usb_read(int16_t *stereo, int frames);
+int usb_poll(void);
+void usb_volume(int volume);
 
 void classic_init(void);
 track_t classic_poll(bool tick, int *remote_volume);

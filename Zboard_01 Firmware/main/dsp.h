@@ -3,11 +3,13 @@
 #include <stdbool.h>
 #include "separator.h"
 #define SWEEP_SECONDS 6
+typedef enum { BLUETOOTH, LINE, USB, INPUTS } input_t;
 typedef struct { float hz, q, db; } peak_t;
 typedef struct { int n; float pre; peak_t peak[8]; } correction_t;
 typedef struct {
     int rate, eq[5], measure;
-    bool mono, line, active;
+    bool mono, active;
+    input_t input;
     stem_t stem;
     int mic;
     correction_t correction;

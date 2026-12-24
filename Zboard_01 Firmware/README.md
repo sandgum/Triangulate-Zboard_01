@@ -11,23 +11,29 @@ Power application starts in standby. Hold SW3 to enable audio. The ESP and radio
 | Button | Short press | Double press | Hold for 1.2 seconds |
 |---|---|---|---|
 | SW3, GPIO2 | Volume +5 | Play or pause Bluetooth | Amplifier on or standby |
-| SW4, GPIO46 | Volume −5 | Two volume steps | Cycle Bluetooth and line-in |
+| SW4, GPIO46 | Volume −5 | Two volume steps | Cycle Bluetooth, line-in and USB |
 
-SW2 resets the module. Buttons are active low. Debounce is 25 ms and the SW3 double-press window is 320 ms. Hold **both** buttons for 3 seconds with Z_UI connected to arm OTA. The LEDs turn amber. Normal Bluetooth indication is blue and line-in is green. The default volume is 25%. The brightness slider controls normal indication.
+SW2 resets the module. Buttons are active low. Debounce is 25 ms and the SW3 double-press window is 320 ms. Hold **both** buttons for 3 seconds with Z_UI connected to arm OTA. The LEDs turn amber. Otherwise Bluetooth is blue, line-in blue-green and USB purple. The default volume is 25%. The brightness slider controls normal indication.
 
 SW5 sets stereo or mono at startup and on each switch change. The app can override it until the switch moves again. The firmware assumes high means stereo. Mono sends (L + R)/2 to both channels. There is **no tweeter crossover**. Use full-range loads for bring-up.
 
+### USB audio
+
+Connect J6 to a computer, phone or tablet and choose **Zboard_01** as its sound output. Then hold SW4 until the LEDs turn purple, or pick USB-C Audio in Z_UI. The button cycle skips USB unless a host is connected and awake. J6 carries data only, so the board still needs its own power on J2 or a battery.
+
+The host's volume and mute set the board's volume while USB is the active input. Its 0.5 dB steps match the board's, from mute to 0 dB. Changing the volume on the board or in Z_UI also works, but the host's slider does not move to match, and its next change takes over from there. Choosing USB keeps the current board volume. Play, pause and track names stay with Bluetooth.
+
 ### Singing and source separation
 
-Turn on **Karaoke** in Mode for the estimated backing, or **A cappella** under Custom Elements for the estimated vocals. Turning the active option off restores the original. The last selection persists. The [local neural model](model/README.md) processes Bluetooth or line-in. It adds 1,024 samples of music latency, about 21 ms at 48 kHz. Expect some drum leakage and vocal remnants.
+Turn on **Karaoke** in Mode for the estimated backing, or **A cappella** under Custom Elements for the estimated vocals. Turning the active option off restores the original. The last selection persists. The [local neural model](model/README.md) processes any input. It adds 1,024 samples of music latency, about 21 ms at 48 kHz. Expect some drum leakage and vocal remnants.
 
-With Bluetooth selected and the board on, plug an unbalanced mic or a microphone preamp into J1. Start with **Mic volume** at zero and the master low, with the mic pointed away from the speakers. Increase gradually to avoid feedback. The jack is an AC-coupled stereo line input. A passive dynamic mic may be quiet, and mics needing bias or phantom power need external hardware. A balanced TRS mic output needs an appropriate adapter or preamp because summing opposite phases cancels the voice.
+With Bluetooth or USB selected and the board on, plug an unbalanced mic or a microphone preamp into J1. Start with **Mic volume** at zero and the master low, with the mic pointed away from the speakers. Increase gradually to avoid feedback. The jack is an AC-coupled stereo line input. A passive dynamic mic may be quiet, and mics needing bias or phantom power need external hardware. A balanced TRS mic output needs an appropriate adapter or preamp because summing opposite phases cancels the voice.
 
 Mic volume at 70% gives unity input gain. Above 70% the [PCM1862](https://www.ti.com/lit/ds/symlink/pcm1862.pdf) adds up to 30 dB. The mono sum is mixed into both outputs after the separator, before EQ and master volume. Mic gain resets to mute on standby, source change or measurement. Line-in as the main source uses the same ADC and disables the separate mic mix. J10 shares J1's switched contacts.
 
 ## Build and first installation
 
-Use an ESP-IDF environment with S31 support. Tested against [ESP-IDF 6.3 development commit 2ef4b3a9](https://github.com/espressif/esp-idf/tree/2ef4b3a9efb42740056f535aa2ff3312f8434c38). This uses the per-connection AVRCP APIs in that checkout. On Windows, copy this directory to a short local path without spaces before building. Start in a shell with that IDF's environment exported. The component manager fetches cJSON and led_strip on the first build.
+Use an ESP-IDF environment with S31 support. Tested against [ESP-IDF 6.3 development commit 2ef4b3a9](https://github.com/espressif/esp-idf/tree/2ef4b3a9efb42740056f535aa2ff3312f8434c38). This uses the per-connection AVRCP APIs in that checkout. On Windows, copy this directory to a short local path without spaces before building. Start in a shell with that IDF's environment exported. The component manager fetches cJSON, led_strip and TinyUSB on the first build.
 
 ```sh
 idf.py --preview set-target esp32s31
@@ -67,12 +73,15 @@ The [BLE contract](../Z_UI%20Speaker%20Interface%20App/iPhone%20App/BLE_PROTOCOL
 | U3 [PCM1862](https://www.ti.com/lit/ds/symlink/pcm1862.pdf) | 8 MCLK, 9 data, 10 LRCLK, 11 BCLK | 0x4a, slave I²S in 32-bit slots at 48 kHz. Uses reset VINL1/R1 input selection. Availability means U3 acknowledged a probe. J1 has no GPIO jack detector. |
 | Audio I²C | 48 SDA, 49 SCL | U1 and U3 |
 | Power I²C | 12 SDA, 13 SCL | U6 [INA226](https://www.ti.com/lit/ds/symlink/ina226.pdf) at 0x40. Bus and signed shunt readings every 400 ms using R5 = 2 mΩ. |
+| J6 USB | USB OTG D+ and D−, 25 USB_AUDIO_PRESENT | USB Audio Class 1 speaker at full speed, 48 kHz 16-bit stereo. U11 pulls GPIO25 low when J6 has no 5 V. |
 | Status | 55 SW5, 56 BAT_MODE_N, 21 FUSE_FAULT | Battery mode and fault active low. A fault puts the amplifier in standby. |
 | D4–D7 | 57 | Four GRB WS2812 LEDs |
 
 Bluetooth Classic uses the IDF SBC A2DP sink, AVRCP controller for transport and metadata, and AVRCP target for absolute volume. Track position comes from the phone. Previous sends the standard backward command. The phone decides whether to restart or skip. Arbitrary Bluetooth seek is unavailable. BLE runs alongside audio. The DSP applies room trim and up to eight correction filters before five EQ bands, with saturation at the 16-bit output. Avoid aggressive combined boosts. Room calibration replaces playback with a six-second sweep at the current volume. Start low. Saved room correction, bypass and karaoke settings persist in NVS.
 
-The input cycle currently covers Bluetooth and the PCM1862. USB audio, Wi-Fi streaming, multi-board playback and a two-way crossover are outside this draft. GPIO25 indicates USB presence only. There is no firmware PD negotiation or active current limiting.
+USB audio runs on the amplifier's clock. The board tells the host to send slightly more or less audio so that a 43 ms buffer stays half full, which adds about 21 ms of latency. The link is held at full speed although the port is capable of high speed. Packets then arrive every 1 ms instead of every 125 µs, so a late interrupt does not cost audio. The USB vendor and product IDs are Espressif's and only suit prototypes. A product needs its own.
+
+Wi-Fi streaming, multi-board playback and a two-way crossover are outside this draft. There is no firmware PD negotiation or active current limiting.
 
 ## Verification
 
@@ -83,4 +92,4 @@ cc -std=c11 -O2 -Imain tests/core.c main/buttons.c main/dsp.c main/separator.c -
 ./core-test
 ```
 
-For the first hardware test, check the PSRAM log, SW5 polarity, GPIO53 standby level and INA226 readings against bench instruments. Check BCLK and LRCLK at 44.1 and 48 kHz, then test line-in and Bluetooth at low volume. Verify the board name, metadata, volume changes from all three sources and reconnect behavior on both platforms. Exercise a cancelled transfer before a complete update and check rollback with a deliberately unconfirmed test build on a recoverable board.
+For the first hardware test, check the PSRAM log, SW5 polarity, GPIO53 standby level and INA226 readings against bench instruments. Check BCLK and LRCLK at 44.1 and 48 kHz, then test line-in, Bluetooth and USB at low volume. Leave USB playing for several minutes to check that its clock stays in step. Verify the board name, metadata, volume changes from every source and reconnect behavior on both platforms. Exercise a cancelled transfer before a complete update and check rollback with a deliberately unconfirmed test build on a recoverable board.

@@ -84,14 +84,14 @@ void audio_feed(const uint8_t *data, uint32_t len)
 // capture on SBC rate changes so the singer and playback never drift apart.
 static bool capture_config(const mix_t *mix)
 {
-    bool needed = mix->active && !mix->measure && (mix->line || mix->mic);
+    bool needed = mix->active && !mix->measure && (mix->input == LINE || mix->mic);
     if (!needed && capturing) {
         if (i2s_channel_disable(rx) != ESP_OK) return false;
         capturing = false;
     }
     if (!needed) return true;
     if (!adc) return false;
-    int gain = mix->line ? 0 : mic_pga(mix->mic);
+    int gain = mix->input == LINE ? 0 : mic_pga(mix->mic);
     if (input_gain != gain) {
         // PCM1862 page 0, channel 1 left and right gain, 7.1 fixed point.
         uint8_t data[] = {0x01, gain, gain};
@@ -128,15 +128,18 @@ static void render(void *arg)
             memset(capture,0,sizeof capture);
             i2s_channel_read(rx,capture,sizeof capture,&bytes,20);
         }
-        if (dsp->mix.line && !dsp->mix.measure) {
+        if (dsp->mix.input == LINE && !dsp->mix.measure) {
             for (int i=0; i<bytes/sizeof(int32_t); i++) block[i] = capture[i] >> 16;
+            buffered = false;
+        } else if (dsp->mix.input == USB && !dsp->mix.measure) {
+            usb_read(block,N);
             buffered = false;
         } else if (!dsp->mix.measure) {
             if (xStreamBufferBytesAvailable(pcm) >= 4*sizeof block) buffered = true;
             if (buffered) buffered = xStreamBufferReceive(pcm,block,sizeof block,0) == sizeof block;
         }
         int64_t start = esp_timer_get_time();
-        dsp_process(dsp,block,capturing && !dsp->mix.line ? capture : NULL,N);
+        dsp_process(dsp,block,capturing && dsp->mix.input != LINE ? capture : NULL,N);
         compute_us += (unsigned)(esp_timer_get_time()-start);
         if (i2s_channel_write(tx,block,sizeof block,&bytes,30)!=ESP_OK || bytes!=sizeof block)
             late++;
@@ -161,6 +164,7 @@ static void render(void *arg)
 static void shutdown(void)
 {
     accept_pcm = false;
+    usb_listen(false);
     if (dsp->mix.active) {
         tas(0x03,0x02);
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -178,7 +182,7 @@ static void shutdown(void)
 bool audio_apply(const mix_t *mix, int volume)
 {
     xSemaphoreTake(lock,portMAX_DELAY);
-    bool restart = mix->active != dsp->mix.active || mix->line != dsp->mix.line ||
+    bool restart = mix->active != dsp->mix.active || mix->input != dsp->mix.input ||
                    mix->rate != dsp->mix.rate;
     if (restart) shutdown();
     if (mix->active && restart) {
@@ -188,7 +192,7 @@ bool audio_apply(const mix_t *mix, int volume)
         if (i2s_channel_reconfig_std_clock(tx,&clk) != ESP_OK ||
             i2s_channel_enable(tx) != ESP_OK) goto error;
         dsp->mix.active = true;
-        dsp->mix.line = mix->line;
+        dsp->mix.input = mix->input;
         vTaskDelay(pdMS_TO_TICKS(10));
         // Hi-Z, then SAP_CTRL1 = Philips I2S / 16-bit (the power-on default is 24).
         if (!tas(0x03,0x02) || !tas(0x33,0x00)) goto error;
@@ -209,7 +213,8 @@ bool audio_apply(const mix_t *mix, int volume)
         finished = false;
     }
     if (restart && mix->active && !tas(0x03,0x03)) goto error;
-    accept_pcm = mix->active && !mix->line && !mix->measure;
+    accept_pcm = mix->active && mix->input == BLUETOOTH && !mix->measure;
+    usb_listen(mix->active && mix->input == USB && !mix->measure);
     xSemaphoreGive(lock);
     return true;
 error:
@@ -219,11 +224,13 @@ error:
     return false;
 }
 
-void audio_lights(int level, bool line, bool armed)
+// Bluetooth is blue, line-in blue-green, USB purple and an armed update amber.
+void audio_lights(int level, input_t input, bool armed)
 {
     if (!lights) return;
-    for (int i=0; i<4; i++)
-        led_strip_set_pixel(lights,i,armed ? 30 : 0,armed ? 12 : line ? level : 0,armed ? 0 : level);
+    int red = armed ? 30 : input == USB ? level/2 : 0;
+    int green = armed ? 12 : input == LINE ? level : 0;
+    for (int i=0; i<4; i++) led_strip_set_pixel(lights,i,red,green,armed ? 0 : level);
     led_strip_refresh(lights);
 }
 

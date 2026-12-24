@@ -34,9 +34,9 @@ void dsp_update(dsp_t *d, const mix_t *mix)
     // Avoid restarting the overlap buffers when adjusting mic volume or EQ.
     if (mix->active && mix->stem != ORIGINAL && !mix->measure &&
         (!d->mix.active || d->mix.stem == ORIGINAL || d->mix.measure ||
-         d->mix.line != mix->line || d->mix.rate != mix->rate))
+         d->mix.input != mix->input || d->mix.rate != mix->rate))
         separator_init(&d->separator,mix->rate);
-    d->mic_target = mix->mic && !mix->measure && !mix->line ?
+    d->mic_target = mix->mic && !mix->measure && mix->input != LINE ?
         powf(10.f,fminf(0.f,(mix->mic-70)*.03f)) : 0;
     if (!d->mic_target) d->mic_gain=0;
     mix_t prev = d->mix;

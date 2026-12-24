@@ -1,8 +1,12 @@
-idf_component_register(SRCS "main.c" "audio.c" "classic.c" "ble.c" "ota.c" "dsp.c" "buttons.c" "separator.c"
+idf_component_register(SRCS "main.c" "audio.c" "classic.c" "usb.c" "ble.c" "ota.c" "dsp.c" "buttons.c" "separator.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES bt nvs_flash esp_driver_i2c esp_driver_gpio esp_driver_i2s
                   esp_psram esp_timer esp_app_format app_update mbedtls)
 set_source_files_properties(separator.c dsp.c PROPERTIES COMPILE_OPTIONS "-O3")
+
+# TinyUSB is built with the tusb_config.h in this folder.
+idf_component_get_property(tinyusb espressif__tinyusb COMPONENT_LIB)
+target_include_directories(${tinyusb} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
 # Opt in with a generated header. Use a separate build directory for trials.
 if(ZBOARD_DELAYED_WEIGHTS AND ZBOARD_GRU_WEIGHTS)
