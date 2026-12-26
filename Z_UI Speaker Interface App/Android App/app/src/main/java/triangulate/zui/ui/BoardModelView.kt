@@ -9,13 +9,20 @@ import android.opengl.Matrix
 import android.view.Choreographer
 import android.view.Surface
 import android.view.TextureView
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
@@ -48,7 +55,6 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -62,6 +68,8 @@ fun BoardModelView(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val board = remember { BoardRenderer(context) }
     DisposableEffect(board) { onDispose { board.destroy() } }
+    // It comes into view once it's been drawn, and doesn't just appear.
+    val shown = animateFloatAsState(if (board.drawn) 1f else 0f, tween(600, easing = FastOutSlowInEasing), label = "board")
     Box(
         modifier
             .semantics { contentDescription = "3D model of the Zboard_01" }
@@ -86,20 +94,102 @@ fun BoardModelView(modifier: Modifier = Modifier) {
                 }
             },
     ) {
-        AndroidView({ board.attach(TextureView(it)) }, Modifier.fillMaxSize())
+        AndroidView(
+            { board.attach(TextureView(it)) },
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = shown.value
+                scaleX = 0.92f + 0.08f * shown.value
+                scaleY = scaleX
+            },
+        )
+    }
+}
+
+/** The board as a tour shows it, filling the view: the setup guide's. */
+@Composable
+fun BoardStage(tour: BoardTour, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val board = remember { BoardRenderer(context, tour) }
+    DisposableEffect(board) { onDispose { board.destroy() } }
+    val shown = animateFloatAsState(if (board.drawn) 1f else 0f, tween(700, easing = FastOutSlowInEasing), label = "board")
+    Box(
+        modifier
+            .semantics { contentDescription = "3D model of the Zboard_01" }
+            .pointerInput(Unit) {
+                val tracker = VelocityTracker()
+                var dx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dx = 0f
+                        tracker.resetTracking()
+                    },
+                    onDragEnd = { tour.release(tracker.calculateVelocity().x / density * 0.012f) },
+                    onDragCancel = { tour.release(0f) },
+                ) { change, amount ->
+                    change.consume()
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    dx += amount / density
+                    tour.drag(dx * 0.012f)
+                }
+            },
+    ) {
+        AndroidView(
+            { board.attach(TextureView(it)) },
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = shown.value
+                scaleX = 0.94f + 0.06f * shown.value
+                scaleY = scaleX
+            },
+        )
     }
 }
 
 /** Spins the board model: the finger's drag, its coast, and the turntable's pace. */
 class Turntable {
     companion object {
-        const val FOV = 34.0
+        /**
+         * A long lens: up close, the edge turning toward the camera would need room of its own,
+         * and the board would come out smaller.
+         */
+        const val FOV = 20.0
         /** The board's turn about its own normal (KiCad's Z), putting the terminal blocks on top. */
         const val BOARD_TURN = Math.PI.toFloat()
         /** Turntable pace, radians a second. */
         private const val CRUISE = 0.35f
-        /** Camera height over the board, as a slope: about 27° down onto it. */
-        private val ELEVATION = atan2(0.75, 1.45)
+        /**
+         * The camera looks 14° down onto the board: enough to see its depth, and little enough
+         * that it stays big.
+         */
+        private const val ELEVATION = 14 * Math.PI / 180
+        private const val MARGIN = 1.06
+
+        /**
+         * How wide the board comes out in a view `width` by `height`, for choosing a layout: its
+         * longest side is 1, it stands 0.974 tall, and turning it sweeps a radius of 0.545.
+         */
+        fun boardWidth(width: Float, height: Float): Float {
+            if (width <= 0 || height <= 0) return 0f
+            val away = distance(width.toDouble() / height, 0.545, 0.487)
+            return (height / 2 / (tan(FOV / 2 * Math.PI / 180) * away)).toFloat()
+        }
+
+        /** How far back the camera must stand to keep all the board sweeps in view. */
+        private fun distance(aspect: Double, radius: Double, half: Double): Double {
+            val tanV = tan(FOV / 2 * Math.PI / 180) / MARGIN
+            val tanH = tanV * aspect
+            var distance = 0.0
+            for (h in listOf(-half, half)) {
+                for (step in 0 until 72) {
+                    val a = step / 72.0 * 2 * Math.PI
+                    val x = radius * cos(a)
+                    val z = radius * sin(a)
+                    val along = h * sin(ELEVATION) + z * cos(ELEVATION)
+                    val vertical = h * cos(ELEVATION) - z * sin(ELEVATION)
+                    distance = max(distance, along + max(abs(x) / tanH, abs(vertical) / tanV))
+                }
+            }
+            return distance
+        }
     }
 
     /** Starts with the component side facing the camera. */
@@ -137,34 +227,23 @@ class Turntable {
      * axis from `low` to `high`. Returns the eye and the target.
      */
     fun frame(radius: Float, low: Float, high: Float, aspect: Double): Pair<DoubleArray, DoubleArray> {
-        val margin = 1.08
-        val tanV = tan(FOV / 2 * Math.PI / 180) / margin
-        val tanH = tanV * aspect
-        val mid = (low + high) / 2.0
-        val back = doubleArrayOf(0.0, sin(ELEVATION), cos(ELEVATION))
-        val up = doubleArrayOf(0.0, cos(ELEVATION), -sin(ELEVATION))
-        var distance = 0.0
-        for (h in listOf(low - mid, high - mid)) {
-            for (step in 0 until 72) {
-                val a = step / 72.0 * 2 * Math.PI
-                val p = doubleArrayOf(radius * cos(a), h, radius * sin(a))
-                val along = p[0] * back[0] + p[1] * back[1] + p[2] * back[2]
-                val vertical = p[0] * up[0] + p[1] * up[1] + p[2] * up[2]
-                distance = max(distance, along + max(abs(p[0]) / tanH, abs(vertical) / tanV))
-            }
-        }
-        val target = doubleArrayOf(0.0, mid, 0.0)
-        val eye = DoubleArray(3) { target[it] + back[it] * distance }
+        val distance = distance(aspect, radius.toDouble(), (high - low) / 2.0)
+        val target = doubleArrayOf(0.0, (low + high) / 2.0, 0.0)
+        val eye = doubleArrayOf(0.0, target[1] + sin(ELEVATION) * distance, cos(ELEVATION) * distance)
         return eye to target
     }
 }
 
-/** Filament, drawing the board into a TextureView with a clear background. */
-class BoardRenderer(private val context: Context) : UiHelper.RendererCallback {
+/** Filament, drawing the board into a TextureView with a clear background. `tour`: what moves the camera, if not the turntable. */
+class BoardRenderer(private val context: Context, private val tour: BoardTour? = null) : UiHelper.RendererCallback {
     companion object {
         init {
             Utils.init()
         }
+
+        /** Metres, in the file's own space. */
+        private const val LEVER_RIGHT = -0.0062843f
+        private const val LEVER_TRAVEL = 0.0038f
     }
 
     val turntable = Turntable()
@@ -189,6 +268,14 @@ class BoardRenderer(private val context: Context) : UiHelper.RendererCallback {
     private var running = false
     private var destroyed = false
     private var aspect = 1.6
+
+    /**
+     * The board's first frames have been drawn: they take longest, with everything still to be
+     * readied for drawing, so it stays out of sight for those.
+     */
+    var drawn by mutableStateOf(false)
+        private set
+    private var frames = 0
 
     // What the board sweeps as it turns: a cylinder round the turntable's axis.
     private var radius = 0.71f
@@ -291,6 +378,15 @@ class BoardRenderer(private val context: Context) : UiHelper.RendererCallback {
 
     /** Stands the camera back just far enough that the whole swept disc stays in view. */
     private fun frame() {
+        if (tour != null) {
+            val (eye, target) = tour.camera.pose()
+            camera.lookAt(
+                eye.x.toDouble(), eye.y.toDouble(), eye.z.toDouble(), target.x.toDouble(), target.y.toDouble(), target.z.toDouble(),
+                0.0, 1.0, 0.0,
+            )
+            camera.setProjection(Turntable.FOV, aspect, 0.01, 50.0, Camera.Fov.VERTICAL)
+            return
+        }
         val (eye, target) = turntable.frame(radius, low, high, aspect)
         camera.lookAt(eye[0], eye[1], eye[2], target[0], target[1], target[2], 0.0, 1.0, 0.0)
         camera.setProjection(Turntable.FOV, aspect, 0.01, 50.0, Camera.Fov.VERTICAL)
@@ -304,23 +400,46 @@ class BoardRenderer(private val context: Context) : UiHelper.RendererCallback {
     private fun place(a: FilamentAsset) {
         val m = FloatArray(16)
         Matrix.setIdentityM(m, 0)
-        Matrix.rotateM(m, 0, Math.toDegrees(turntable.angle.toDouble()).toFloat(), 0f, 1f, 0f)
+        Matrix.rotateM(m, 0, Math.toDegrees(if (tour != null) Math.PI + tour.camera.turn else turntable.angle.toDouble()).toFloat(), 0f, 1f, 0f)
         Matrix.scaleM(m, 0, unit, unit, unit)
         Matrix.rotateM(m, 0, -90f, 1f, 0f, 0f)
         Matrix.rotateM(m, 0, Math.toDegrees(Turntable.BOARD_TURN.toDouble()).toFloat(), 0f, 1f, 0f)
         Matrix.translateM(m, 0, -centre[0], -centre[1], -centre[2])
         val tm = engine.transformManager
         tm.setTransform(tm.getInstance(a.root), m)
+        if (tour == null) return
+        slide(a, "SW1 lever", tour.powerLeft)
+        slide(a, "SW5 lever", tour.outputLeft)
+    }
+
+    /**
+     * Slides a switch's lever: 0 to the right, where the file has it, 1 to the left. It goes over
+     * twice the real one's 1.6 mm, so that there's no mistaking which side it's on.
+     */
+    private fun slide(a: FilamentAsset, lever: String, left: Float) {
+        val entity = a.getFirstEntityByName(lever)
+        val tm = engine.transformManager
+        val at = tm.getInstance(entity)
+        if (entity == 0 || at == 0) return
+        val m = tm.getTransform(at, FloatArray(16))
+        m[12] = LEVER_RIGHT - LEVER_TRAVEL * left
+        tm.setTransform(at, m)
     }
 
     private fun render(frameTimeNanos: Long, dt: Float) {
         if (!uiHelper.isReadyToRender) return
-        turntable.tick(dt)
+        if (tour != null) {
+            tour.tick(dt)
+            frame()
+        } else {
+            turntable.tick(dt)
+        }
         asset?.let { place(it) }
         val chain = swapChain ?: return
         if (renderer.beginFrame(chain, frameTimeNanos)) {
             renderer.render(view)
             renderer.endFrame()
+            if (asset != null && !drawn && ++frames == 4) drawn = true
         }
     }
 

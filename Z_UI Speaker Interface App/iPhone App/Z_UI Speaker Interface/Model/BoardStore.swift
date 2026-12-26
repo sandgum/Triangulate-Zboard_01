@@ -29,31 +29,8 @@ final class BoardStore {
     let phone = PhoneMusic()
 
     @ObservationIgnored private let ble = BLEBoardLink()
-    private(set) var updating = false
-    private(set) var updateNote = ""
-
-    func installFirmware(_ url: URL) {
-        guard !isDemo, !updating else { return }
-        let id = connectedID
-        updating = true
-        updateNote = "Reading firmware…"
-        Task {
-            let bytes = await Task.detached { () -> Data? in
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
-                defer { try? file.close() }
-                return try? file.read(upToCount: 0x7f0001)
-            }.value
-            guard !isDemo, connectedID == id, let bytes, (256...0x7f0000).contains(bytes.count),
-                  bytes.first == 0xe9 else {
-                updateNote = "Check the connection and select zboard_01.bin."
-                updating = false
-                return
-            }
-            ble.update(bytes)
-        }
-    }
+    /// The board's firmware, kept up to date from GitHub.
+    let updates = FirmwareUpdates()
     @ObservationIgnored private var demo: DemoBoardLink?
     @ObservationIgnored private var throttles: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastLocalEdit: [String: Date] = [:]
@@ -64,12 +41,35 @@ final class BoardStore {
     @ObservationIgnored private var scrubTitle = ""
     private static let lastBoardKey = "lastBoardID"
 
+    /// The setup guide is open: by itself the first time the app is (staged screenshots leave it
+    /// out), and later when it's asked for, when it can be closed again.
+    var guiding = LaunchOptions.setup != nil
+        || !(LaunchOptions.demoTrack || UserDefaults.standard.bool(forKey: BoardStore.guidedKey))
+    private(set) var guideCloses = false
+    private static let guidedKey = "setupGuided"
+    /// The setup guide was told of a tweeter on speaker B: the next board to connect is put in Mono
+    /// 2-way, which keeps the bass off it, before anything else changes that.
+    var wantsTwoWay = UserDefaults.standard.bool(forKey: BoardStore.wantsTwoWayKey) {
+        didSet {
+            if LaunchOptions.setup == nil { UserDefaults.standard.set(wantsTwoWay, forKey: Self.wantsTwoWayKey) }
+            setTwoWay()
+        }
+    }
+    private static let wantsTwoWayKey = "wantsTwoWay"
+
     init(startInDemo: Bool = true) {
         ble.onPatch = { [weak self] patch in self?.receive(patch) }
-        ble.onUpdate = { [weak self] message, active in
-            self?.updateNote = message
-            self?.updating = active
+        ble.onUpdate = { [weak self] step in
+            switch step {
+            case .sent(let share): self?.updates.sent(share)
+            case .accepted: self?.updates.accepted()
+            case .failed(let why): self?.updates.fail(why)
+            }
         }
+        updates.send = { [weak self] bytes, signature, fast in
+            self?.ble.update(bytes, signature: signature, fast: fast)
+        }
+        updates.onBusy = { UIApplication.shared.isIdleTimerDisabled = $0 }
         ble.onDiscover = { [weak self] board in self?.found(board) }
         ble.onEvent = { [weak self] event in self?.handle(event) }
         if startInDemo { startDemo() }
@@ -100,6 +100,25 @@ final class BoardStore {
         active?.send(.calClear)
     }
 
+    // MARK: The setup guide
+
+    func openGuide() {
+        guideCloses = true
+        guiding = true
+    }
+
+    func closeGuide() {
+        guiding = false
+        if LaunchOptions.setup == nil { UserDefaults.standard.set(true, forKey: Self.guidedKey) }
+    }
+
+    /// Once the board has said that it can.
+    private func setTwoWay() {
+        guard wantsTwoWay, status == .connected, state.crossover != nil else { return }
+        if state.channel != .twoWay { select(.twoWay) }
+        wantsTwoWay = false
+    }
+
     // MARK: Connection
 
     func startDemo() {
@@ -112,6 +131,7 @@ final class BoardStore {
         demo = d
         status = .demo
         d.start()
+        tellUpdates()
     }
 
     func scan() {
@@ -140,6 +160,7 @@ final class BoardStore {
     }
 
     private func handle(_ event: BLEBoardLink.Event) {
+        defer { tellUpdates() }
         switch event {
         case .unavailable(let why):
             bluetoothNote = why
@@ -154,15 +175,35 @@ final class BoardStore {
             demo = nil
             connectedID = id
             state.name = name
-            // Custom controls are the firmware's: this board's come with its sync reply.
+            // Custom controls, the crossover and the chimes' volume are the firmware's: they come
+            // with its sync reply.
             state.custom = []
+            state.crossover = nil
+            state.chime = nil
+            state.takesReleases = false
+            state.firmware = "–"
+            state.isOn = true
             status = .connected
             UserDefaults.standard.set(id.uuidString, forKey: Self.lastBoardKey)
         case .disconnected:
             if status == .connected || status == .connecting { status = .offline }
+            // Out of range, off, or restarting: it's picked up again as soon as it's back.
+            if status == .offline, let id = connectedID { ble.connect(to: id) }
         case .failed:
             status = demo != nil ? .demo : .offline
         }
+    }
+
+    /// What an update cares about: which board, its firmware, and whether it's playing.
+    private func tellUpdates() {
+        guard status == .connected, let id = connectedID else {
+            updates.boardIs(nil)
+            return
+        }
+        // Only over Bluetooth does the board know whether anything plays: on its other inputs it
+        // may be, as long as it's on.
+        let playing = state.isOn && (state.input != .bluetooth || state.nowPlaying.isPlaying)
+        updates.boardIs(.init(id: id, firmware: state.firmware, takesReleases: state.takesReleases, playing: playing))
     }
 
     private func receive(_ patch: BoardPatch, fromDemo: Bool = false) {
@@ -172,6 +213,8 @@ final class BoardStore {
         if recentlyEdited("vol") { p.vol = nil }
         if recentlyEdited("eq") { p.eq = nil }
         if recentlyEdited("led") { p.led = nil }
+        if recentlyEdited("chime") { p.chime = nil }
+        if recentlyEdited("xo") { p.xo = nil }
         if recentlyEdited("pos") { p.pos = nil }
         if recentlyEdited("karaoke") { p.karaoke = nil }
         p.ctl = p.ctl?.map { c in
@@ -195,7 +238,11 @@ final class BoardStore {
         }
         var next = state
         next.apply(p)
-        if next != state { state = next }
+        if next != state {
+            state = next
+            tellUpdates()
+        }
+        setTwoWay()
     }
 
     private func recentlyEdited(_ key: String) -> Bool {
@@ -328,9 +375,27 @@ final class BoardStore {
         active?.send(.input(input))
     }
 
-    func toggleChannel() {
-        state.channel = state.channel.toggled
-        active?.send(.channel(state.channel))
+    /// The next output mode: Stereo, Mono, then two-way if the board has a crossover.
+    var nextChannel: ChannelMode {
+        switch state.channel {
+        case .stereo: .mono
+        case .mono: state.crossover == nil ? .stereo : .twoWay
+        case .twoWay: .stereo
+        }
+    }
+
+    func select(_ channel: ChannelMode) {
+        state.channel = channel
+        active?.send(.channel(channel))
+    }
+
+    func nudgeCrossover(_ delta: Int) -> WheelResult {
+        guard let hz = state.crossover else { return .ignored }
+        let v = min(Crossover.range.upperBound, max(Crossover.range.lowerBound, hz + delta))
+        guard v != hz else { return .blocked }
+        state.crossover = v
+        throttled("xo") { [unowned self] in .crossover(self.state.crossover ?? v) }
+        return .moved
     }
 
     /// Karaoke mode is the ESP32's: the app switches it, and the board's reply is the truth.
@@ -364,6 +429,16 @@ final class BoardStore {
         guard v != state.led else { return .blocked }
         state.led = v
         throttled("led") { [unowned self] in .led(self.state.led) }
+        return .moved
+    }
+
+    /// The board plays its sound once the wheel rests, so the new volume is heard.
+    func nudgeChime(_ delta: Int) -> WheelResult {
+        guard let now = state.chime else { return .ignored }
+        let v = min(100, max(0, now + delta))
+        guard v != now else { return .blocked }
+        state.chime = v
+        throttled("chime") { [unowned self] in .chime(self.state.chime ?? v) }
         return .moved
     }
 

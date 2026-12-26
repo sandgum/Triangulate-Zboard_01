@@ -52,6 +52,8 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
             power = PowerSource.UsbPD,
             volts = 20.0,
             available = InputSource.entries.toSet(),
+            crossover = state.crossover ?: 3_000,
+            chime = state.chime ?: 50,
             // What a changed firmware might add: the demo shows a few, so there's something to try.
             custom = listOf(
                 CustomControl("loud", CustomControl.Kind.Toggle, "Loudness", isOn = true),
@@ -84,7 +86,8 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
             BoardCommand.Sync -> { emitAll(); return }
             is BoardCommand.Volume -> { s = s.copy(volume = command.value); p.vol = command.value }
             is BoardCommand.Input -> { s = s.copy(input = command.source); p.input = command.source }
-            is BoardCommand.Channel -> { s = s.copy(channel = command.mode); p.ch = command.mode }
+            is BoardCommand.Channel -> { s = s.copy(channel = command.mode); p.ch = command.mode; p.ways = command.mode.ways }
+            is BoardCommand.SetCrossover -> { s = s.copy(crossover = command.hz); p.xo = command.hz }
             BoardCommand.Play -> { playing(true); p.play = true }
             BoardCommand.Pause -> { playing(false); p.play = false }
             BoardCommand.Next -> { load(track + 1, 0.0, true); emitTrack(); return }
@@ -105,6 +108,7 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
             }
             is BoardCommand.Eq -> { s = s.copy(eq = command.gains); p.eq = command.gains }
             is BoardCommand.Led -> { s = s.copy(led = command.value); p.led = command.value }
+            is BoardCommand.Chime -> { s = s.copy(chime = command.value); p.chime = command.value }
             is BoardCommand.Karaoke -> { s = s.copy(karaoke = command.on); p.karaoke = command.on }
             // The demo board has no speaker to sweep: the app makes up the room (DemoRoom).
             is BoardCommand.Measure, is BoardCommand.CalSet, BoardCommand.CalDrop -> return
@@ -189,11 +193,14 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
         p.input = s.input
         p.avail = s.available.toList()
         p.ch = s.channel
+        p.ways = s.channel.ways
+        p.xo = s.crossover
         p.src = s.power
         p.v = s.volts
         p.i = s.amps
         p.eq = s.eq
         p.led = s.led
+        p.chime = s.chime
         p.karaoke = s.karaoke
         p.cal = s.calStored
         p.calon = s.calOn

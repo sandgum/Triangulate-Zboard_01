@@ -14,31 +14,42 @@ struct RoomSheet: View {
     @State private var confirmingRemove = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text("ROOM CORRECTION")
-                    .font(ZFont.orbitron(16))
-                    .tracking(2.4)
-                    .foregroundStyle(Z.ink)
-                Text(subtitle)
-                    .font(ZFont.mono(11))
-                    .foregroundStyle(Z.muted)
-                    .multilineTextAlignment(.center)
-                    .contentTransition(.interpolate)
+        WholeSheet { size, inset in
+            VStack(spacing: 18) {
+                VStack(spacing: 6) {
+                    Text("ROOM CORRECTION")
+                        .font(ZFont.orbitron(16))
+                        .tracking(2.4)
+                        .foregroundStyle(Z.ink)
+                    Text(subtitle)
+                        .font(ZFont.small(11))
+                        .foregroundStyle(Z.muted)
+                        .multilineTextAlignment(.center)
+                        .contentTransition(.interpolate)
+                }
+                .padding(.top, 8)
+                .animation(.smooth, value: subtitle)
+
+                // A short sheet (a phone on its side, a folded one) doesn't hold it all: it scrolls.
+                ScrollView {
+                    content
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+
+                // The buttons sit at the sheet's foot, as far in from its bottom as from its sides,
+                // with corners concentric with the sheet's own.
+                footer
             }
-            .padding(.top, 8)
-            .animation(.smooth, value: subtitle)
-
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .transition(.opacity.combined(with: .scale(scale: 0.97)))
-
-            // The buttons sit at the sheet's foot, as far in from its bottom as from its sides,
-            // with corners concentric with the sheet's own.
-            Spacer(minLength: 0)
-            footer
+            .padding(SheetPlaces.margin)
+            .padding(.top, inset.top)
+            // On its side, clear of the camera at either end.
+            .padding(.leading, size.width > size.height ? inset.leading : 0)
+            .padding(.trailing, size.width > size.height ? inset.trailing : 0)
+            .frame(width: size.width, height: size.height)
         }
-        .padding(24)
         .foregroundStyle(Z.ink)
         .animation(.smooth(duration: 0.35), value: session.phase)
         .animation(.smooth(duration: 0.35), value: session.kept)
@@ -102,7 +113,7 @@ struct RoomSheet: View {
                     TickRow(lit: Int((progress(step: n, at: context.date) * Double(TickRow.standard)).rounded()))
                 }
                 Text("Sweep \(n) of \(RoomCalibration.sweepCount). Keep the phone still and the room quiet.")
-                    .font(ZFont.mono(11))
+                    .font(ZFont.small(11))
                     .foregroundStyle(Z.muted)
             }
             .padding(.horizontal, Z.rowTextInset)
@@ -112,7 +123,7 @@ struct RoomSheet: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 13, weight: .semibold))
                 Text(message)
-                    .font(ZFont.inter(15, .medium))
+                    .font(ZFont.plain(15))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Z.rowTextInset)
@@ -129,7 +140,7 @@ struct RoomSheet: View {
                     note("Average unevenness from \(hz(result.band.lowerBound)) to \(hz(result.band.upperBound)), with \(result.filters.count) filter\(result.filters.count == 1 ? "" : "s"). \u{201C}After\u{201D} comes from a sweep played through the correction, not a prediction. Bass below 120 Hz is only ever cut, never boosted, and the trim keeps the board as loud as before.")
                     if session.kept {
                         Label("Kept on the board, under your EQ", systemImage: "checkmark.circle.fill")
-                            .font(ZFont.inter(15, .medium))
+                            .font(ZFont.plain(15))
                             .padding(.horizontal, Z.rowTextInset)
                             .transition(.opacity)
                     }
@@ -164,19 +175,19 @@ struct RoomSheet: View {
     private func step(_ n: Int, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(n)")
-                .font(ZFont.mono(11, .medium))
+                .font(ZFont.small(11, strong: true))
                 .foregroundStyle(Z.page)
                 .frame(width: 20, height: 20)
                 .background(Circle().fill(Z.ink))
             Text(text)
-                .font(ZFont.inter(15, .medium))
+                .font(ZFont.plain(15))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(ZFont.mono(10))
+            .font(ZFont.small(10))
             .foregroundStyle(Z.dim)
             .lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)
@@ -189,11 +200,11 @@ struct RoomSheet: View {
                 .fill(lit ? Z.ink : Z.muted)
                 .frame(width: 14, height: lit ? 3 : 2)
             Text(title)
-                .font(ZFont.inter(15, .medium))
+                .font(ZFont.plain(15))
                 .foregroundStyle(lit ? Z.ink : Z.muted)
             Spacer(minLength: 8)
             Text(value)
-                .font(ZFont.mono(12))
+                .font(ZFont.small(12))
                 .monospacedDigit()
         }
         .padding(.horizontal, Z.rowTextInset)
@@ -293,7 +304,7 @@ struct ResponseChart: View {
                 line.addLine(to: .init(x: size.width, y: y(db, size.height)))
                 ctx.stroke(line, with: .color(Z.ink.opacity(db == 0 ? 0.3 : 0.1)), lineWidth: db == 0 ? 1 : 0.5)
                 if db != 0 {
-                    ctx.draw(Text("\(Int(db))").font(ZFont.mono(8)).foregroundStyle(Z.dim),
+                    ctx.draw(Text("\(Int(db))").font(ZFont.small(8)).foregroundStyle(Z.dim),
                              at: .init(x: 10, y: y(db, size.height) - 6))
                 }
             }
@@ -302,7 +313,7 @@ struct ResponseChart: View {
                 line.move(to: .init(x: x(f, size.width), y: 0))
                 line.addLine(to: .init(x: x(f, size.width), y: size.height))
                 ctx.stroke(line, with: .color(Z.ink.opacity(0.1)), lineWidth: 0.5)
-                ctx.draw(Text(label).font(ZFont.mono(8)).foregroundStyle(Z.dim),
+                ctx.draw(Text(label).font(ZFont.small(8)).foregroundStyle(Z.dim),
                          at: .init(x: x(f, size.width) + 10, y: size.height - 7))
             }
 

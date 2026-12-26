@@ -140,6 +140,7 @@ static void gatt(esp_gatts_cb_event_t event, esp_gatt_if_t iface, esp_ble_gatts_
         mtu = 23;
         subscribed = congested = false;
         generation++;
+        update_connected();
         online = true;
         break;
     case ESP_GATTS_DISCONNECT_EVT:
@@ -214,7 +215,10 @@ void ble_poll(void)
         bool ok = true;
         if (p.firmware) {
             ok = update_frame(p.bytes,p.len);
-        } else if (!update_active()) {
+        } else if (update_active()) {
+            // Command takes writes without a response, so image data goes faster here.
+            if (p.bytes[0] == 0x02) update_frame(p.bytes,p.len);
+        } else {
             for (int j=0; j<p.len; j++) {
                 uint8_t ch = p.bytes[j];
                 if (ch == '\n') {

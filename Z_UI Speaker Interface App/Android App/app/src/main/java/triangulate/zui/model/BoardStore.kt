@@ -13,8 +13,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.edit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import triangulate.zui.R
@@ -52,36 +50,10 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     val phone = PhoneMusic(app)
 
     private val ble = BleBoardLink(app)
-    var updating by mutableStateOf(false); private set
-    var updateNote by mutableStateOf(""); private set
-
-    fun installFirmware(uri: android.net.Uri) {
-        if (isDemo || updating) return
-        val id = connectedID
-        updating = true
-        updateNote = "Reading firmware…"
-        scope.launch {
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching {
-                    app.contentResolver.openInputStream(uri)?.use { input ->
-                        val out = java.io.ByteArrayOutputStream()
-                        val chunk = ByteArray(16384)
-                        while (true) {
-                            val n = input.read(chunk)
-                            if (n < 0) break
-                            require(out.size() + n <= 0x7f0000)
-                            out.write(chunk, 0, n)
-                        }
-                        out.toByteArray()
-                    }
-                }.getOrNull()
-            }
-            if (isDemo || id != connectedID || bytes == null || bytes.size < 256 || bytes[0] != 0xe9.toByte()) {
-                updateNote = "Check the connection and select zboard_01.bin."
-                updating = false
-            } else ble.update(bytes)
-        }
-    }
+    /** The board's firmware, kept up to date from GitHub. */
+    val updates = FirmwareUpdates(app, scope)
+    /** Waiting a moment before looking for a board that went away. */
+    private var returning: Job? = null
     private var demo: DemoBoardLink? = null
     private val throttles = mutableMapOf<String, Job>()
     private val lastLocalEdit = mutableMapOf<String, Long>()
@@ -99,11 +71,40 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
 
     private companion object {
         const val LAST_BOARD_KEY = "lastBoardID"
+        const val GUIDED_KEY = "setupGuided"
+        const val WANTS_TWO_WAY_KEY = "wantsTwoWay"
     }
+
+    /**
+     * The setup guide is open: by itself the first time the app is (staged screenshots leave it
+     * out), and later when it's asked for, when it can be closed again.
+     */
+    var guiding by mutableStateOf(
+        LaunchOptions.setup != null || !(LaunchOptions.demoTrack || prefs.getBoolean(GUIDED_KEY, false)),
+    ); private set
+    var guideCloses by mutableStateOf(false); private set
+
+    /**
+     * The setup guide was told of a tweeter on speaker B: the next board to connect is put in Mono
+     * 2-way, which keeps the bass off it, before anything else changes that.
+     */
+    var wantsTwoWay: Boolean = prefs.getBoolean(WANTS_TWO_WAY_KEY, false)
+        set(value) {
+            field = value
+            if (LaunchOptions.setup == null) prefs.edit { putBoolean(WANTS_TWO_WAY_KEY, value) }
+            setTwoWay()
+        }
 
     init {
         ble.onPatch = { receive(it) }
-        ble.onUpdate = { note, active -> updateNote = note; updating = active }
+        ble.onUpdate = { step ->
+            when (step) {
+                is BleBoardLink.Update.Sent -> updates.sent(step.share)
+                BleBoardLink.Update.Accepted -> updates.accepted()
+                is BleBoardLink.Update.Failed -> updates.fail(step.why)
+            }
+        }
+        updates.send = { bytes, signature, fast -> ble.update(bytes, signature, fast) }
         ble.onDiscover = { found(it) }
         ble.onEvent = { handle(it) }
         if (startInDemo) startDemo()
@@ -146,6 +147,25 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
         active?.send(BoardCommand.CalClear)
     }
 
+    // MARK: The setup guide
+
+    fun openGuide() {
+        guideCloses = true
+        guiding = true
+    }
+
+    fun closeGuide() {
+        guiding = false
+        if (LaunchOptions.setup == null) prefs.edit { putBoolean(GUIDED_KEY, true) }
+    }
+
+    /** Once the board has said that it can. */
+    private fun setTwoWay() {
+        if (!wantsTwoWay || status != LinkStatus.Connected || state.crossover == null) return
+        if (state.channel != ChannelMode.TwoWay) select(ChannelMode.TwoWay)
+        wantsTwoWay = false
+    }
+
     // MARK: Connection
 
     fun startDemo() {
@@ -158,6 +178,7 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
         demo = d
         status = LinkStatus.Demo
         d.start()
+        tellUpdates()
     }
 
     fun scan() {
@@ -185,6 +206,11 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     }
 
     private fun handle(event: BleBoardLink.Event) {
+        take(event)
+        tellUpdates()
+    }
+
+    private fun take(event: BleBoardLink.Event) {
         when (event) {
             is BleBoardLink.Event.Unavailable -> {
                 bluetoothNote = event.why
@@ -196,17 +222,52 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
             is BleBoardLink.Event.Connected -> {
                 demo?.stop()
                 demo = null
+                returning?.cancel()
                 connectedID = event.id
-                // Custom controls are the firmware's: this board's come with its sync reply.
-                state = state.copy(name = event.name, custom = emptyList())
+                // Custom controls, the crossover and the chimes' volume are the firmware's: they
+                // come with its sync reply.
+                state = state.copy(
+                    name = event.name, custom = emptyList(), crossover = null, chime = null,
+                    takesReleases = false, firmware = "–", isOn = true,
+                )
                 status = LinkStatus.Connected
                 prefs.edit { putString(LAST_BOARD_KEY, event.id) }
             }
             BleBoardLink.Event.Disconnected -> {
                 if (status == LinkStatus.Connected || status == LinkStatus.Connecting) status = LinkStatus.Offline
+                comeBack()
             }
-            BleBoardLink.Event.Failed -> status = if (demo != null) LinkStatus.Demo else LinkStatus.Offline
+            BleBoardLink.Event.Failed -> {
+                status = if (demo != null) LinkStatus.Demo else LinkStatus.Offline
+                comeBack()
+            }
         }
+    }
+
+    /**
+     * Out of range, off, or restarting: the board is picked up again as soon as it's back. Android
+     * takes its time to notice one it waits for, so one that restarts after an update is asked for
+     * directly first. A try that fails comes here again.
+     */
+    private fun comeBack() {
+        val id = connectedID ?: return
+        if (status != LinkStatus.Offline) return
+        val restarting = updates.phase == FirmwareUpdates.Phase.Restarting
+        returning?.cancel()
+        returning = scope.launch {
+            delay(if (restarting) 2500 else 1000)
+            if (status == LinkStatus.Offline && connectedID == id) ble.connect(id, auto = !restarting)
+        }
+    }
+
+    /** What an update cares about: which board, its firmware, and whether it's playing. */
+    private fun tellUpdates() {
+        val id = connectedID
+        if (status != LinkStatus.Connected || id == null) return updates.boardIs(null)
+        // Only over Bluetooth does the board know whether anything plays: on its other inputs it
+        // may be, as long as it's on.
+        val playing = state.isOn && (state.input != InputSource.Bluetooth || state.nowPlaying.isPlaying)
+        updates.boardIs(FirmwareUpdates.Board(id, state.firmware, state.takesReleases, playing))
     }
 
     private fun receive(patch: BoardPatch, fromDemo: Boolean = false) {
@@ -216,6 +277,8 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
         if (recentlyEdited("vol")) p.vol = null
         if (recentlyEdited("eq")) p.eq = null
         if (recentlyEdited("led")) p.led = null
+        if (recentlyEdited("chime")) p.chime = null
+        if (recentlyEdited("xo")) p.xo = null
         if (recentlyEdited("pos")) p.pos = null
         if (recentlyEdited("karaoke")) p.karaoke = null
         p.ctl = p.ctl?.map { c -> if (recentlyEdited(controlKey(c.id))) c.copy(value = null) else c }
@@ -234,7 +297,11 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
             p.i = null
         }
         val next = state.apply(p)
-        if (next != state) state = next
+        if (next != state) {
+            state = next
+            tellUpdates()
+        }
+        setTwoWay()
     }
 
     private fun now() = SystemClock.elapsedRealtime()
@@ -376,9 +443,26 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
         active?.send(BoardCommand.Input(input))
     }
 
-    fun toggleChannel() {
-        state = state.copy(channel = state.channel.toggled)
-        active?.send(BoardCommand.Channel(state.channel))
+    /** The next output mode: Stereo, Mono, then two-way if the board has a crossover. */
+    val nextChannel: ChannelMode
+        get() = when (state.channel) {
+            ChannelMode.Stereo -> ChannelMode.Mono
+            ChannelMode.Mono -> if (state.crossover == null) ChannelMode.Stereo else ChannelMode.TwoWay
+            ChannelMode.TwoWay -> ChannelMode.Stereo
+        }
+
+    fun nudgeCrossover(delta: Int): WheelResult {
+        val hz = state.crossover ?: return WheelResult.Ignored
+        val v = (hz + delta).coerceIn(Crossover.MIN, Crossover.MAX)
+        if (v == hz) return WheelResult.Blocked
+        state = state.copy(crossover = v)
+        throttled("xo") { BoardCommand.SetCrossover(state.crossover ?: v) }
+        return WheelResult.Moved
+    }
+
+    fun select(channel: ChannelMode) {
+        state = state.copy(channel = channel)
+        active?.send(BoardCommand.Channel(channel))
     }
 
     /** Karaoke mode is the ESP32's: the app switches it, and the board's reply is the truth. */
@@ -412,6 +496,16 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
         if (v == state.led) return WheelResult.Blocked
         state = state.copy(led = v)
         throttled("led") { BoardCommand.Led(state.led) }
+        return WheelResult.Moved
+    }
+
+    /** The board plays its sound once the wheel rests, so the new volume is heard. */
+    fun nudgeChime(delta: Int): WheelResult {
+        val now = state.chime ?: return WheelResult.Ignored
+        val v = (now + delta).coerceIn(0, 100)
+        if (v == now) return WheelResult.Blocked
+        state = state.copy(chime = v)
+        throttled("chime") { BoardCommand.Chime(state.chime ?: v) }
         return WheelResult.Moved
     }
 

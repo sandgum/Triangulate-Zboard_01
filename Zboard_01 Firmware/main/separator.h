@@ -1,6 +1,10 @@
 #pragma once
 #include <stdint.h>
 
+#ifdef ZIEVE
+#include "zieve/separator.h"
+#else
+
 #ifdef STEM_DELAYED
 #ifdef STEM_REFINED
 enum { GRID = 2, AHEAD = 13, MASK_FRAMES = 11 };
@@ -69,3 +73,5 @@ typedef struct {
 void separator_init(separator_t *s, int rate);
 // l and r are PCM16 values in float. Both estimates have MUSIC_DELAY samples of delay.
 void separator_sample(separator_t *s, stem_t stem, float *l, float *r);
+void separator_block(separator_t *s, stem_t stem, const int16_t *in, float *out, int frames);
+#endif

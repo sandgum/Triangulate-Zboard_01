@@ -134,7 +134,7 @@ fun Logo(color: Color, width: Dp, modifier: Modifier = Modifier) {
 
 // MARK: Stand-ins for SF Symbols
 
-enum class Symbol { MusicNote, Connector, Sliders, Gear, Chevron, Warning, Check }
+enum class Symbol { MusicNote, Connector, Sliders, Gear, Chevron, Warning, Check, More }
 
 /** Each in a 24-unit box: filled shapes, or strokes 2 units wide. */
 /** Draws `symbol` fitted to `box`, from the scope's origin (the whole scope by default). */
@@ -189,6 +189,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, box: Size = size) {
             drawPath(gear, color)
         }
         Symbol.Chevron -> drawPath(path { m(9f, 5f); l(16f, 12f); l(9f, 19f) }, color, style = stroke)
+        Symbol.More -> for (x in listOf(5f, 12f, 19f)) {
+            drawCircle(color, f.len(2f), androidx.compose.ui.geometry.Offset(f.x(x), f.y(12f)))
+        }
         Symbol.Warning -> {
             drawPath(path { m(12f, 2.5f); l(22.5f, 21f); l(1.5f, 21f); close() }, color)
             val ink = Stroke(width = f.len(2.4f), cap = StrokeCap.Round)

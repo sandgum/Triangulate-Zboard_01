@@ -19,16 +19,10 @@ struct NowPlayingScreen: View {
     /// Source and link, shown top right: "Demo · BT · Stereo".
     let status: String
     let trackForward: Bool
-    /// How far in the words sit from the card's edges.
-    var insets = Self.cardInsets
-    /// Further in, for the top line alone: clear of what the system shows over the card's side
-    /// (the iPhone Duo's camera and status bar).
-    var headerInsets = EdgeInsets()
+    /// Whether the card is being pulled just now. Asked as the clock ticks over.
+    var isMoving: () -> Bool = { false }
     /// In the expanded mode, a tap on the art plays or pauses.
     var onTap: (() -> Void)? = nil
-
-    static let cardInsets = EdgeInsets(top: Z.cardInset, leading: Z.cardInset,
-                                       bottom: Z.cardInset, trailing: Z.cardInset)
 
     var body: some View {
         // The art fills the whole card. Everything else sits on it, over shaded edges.
@@ -36,9 +30,7 @@ struct NowPlayingScreen: View {
             AlbumArt(id: np.title + "\u{1F}" + np.album, image: artwork, playing: np.isPlaying, forward: trackForward)
 
             VStack(spacing: 0) {
-                LinearGradient(colors: [Z.background.opacity(0.55), Z.background.opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: insets.top + 80)
+                TopShade()
                 Spacer(minLength: 0)
                 LinearGradient(stops: [
                     .init(color: Z.background.opacity(0), location: 0),
@@ -59,7 +51,7 @@ struct NowPlayingScreen: View {
                         .animation(.smooth(duration: 0.3), value: karaoke)
                     Spacer(minLength: 8)
                     Text(status.uppercased())
-                        .font(ZFont.mono(10))
+                        .font(ZFont.small(10))
                         .tracking(0.8)
                         .foregroundStyle(Z.ink.opacity(0.75))
                         .lineLimit(1)
@@ -67,7 +59,7 @@ struct NowPlayingScreen: View {
                         .animation(.smooth(duration: 0.3), value: status)
                 }
                 .asRow()
-                .padding(headerInsets)
+                .modifier(PosePadding(part: \.aside))
 
                 Spacer(minLength: 12)
 
@@ -84,7 +76,7 @@ struct NowPlayingScreen: View {
                     }
                     ZStack(alignment: .leading) {
                         Text(np.title.isEmpty ? (hint.isEmpty ? " " : hint) : (np.artist.isEmpty ? " " : np.artist))
-                            .font(ZFont.inter(15))
+                            .font(ZFont.plain(15))
                             .foregroundStyle(Z.ink.opacity(0.8))
                             .lineLimit(1)
                             .id("artist-\(np.title.isEmpty ? hint : np.artist)")
@@ -92,7 +84,7 @@ struct NowPlayingScreen: View {
                     }
                     ZStack(alignment: .leading) {
                         Text(np.album.isEmpty ? " " : np.album)
-                            .font(ZFont.inter(13))
+                            .font(ZFont.plain(13))
                             .foregroundStyle(Z.ink.opacity(0.6))
                             .lineLimit(1)
                             .id("album-\(np.album)")
@@ -110,19 +102,28 @@ struct NowPlayingScreen: View {
                     Spacer()
                     Text(clock(np.duration))
                 }
-                .font(ZFont.mono(11))
+                .font(ZFont.small(11))
                 .foregroundStyle(Z.ink.opacity(0.7))
                 .contentTransition(.numericText())
+                // Only the digits roll over: grouped, their places aren't part of the animation,
+                // or the clock would trail behind the card once a second as it's pulled.
+                .animation(.smooth(duration: 0.3), value: Int(np.position))
+                .geometryGroup()
+                // Nor do they roll while it's pulled: SwiftUI runs so slight an animation at 80
+                // frames a second, and the whole screen slows down to that with it.
+                .transaction(value: Int(np.position)) { if isMoving() { $0.disablesAnimations = true } }
                 .asRow()
             }
+            // One shadow for all of it: without the group every word and tick casts its own, and
+            // the phone draws half as much again each frame.
+            .compositingGroup()
             .shadow(color: Z.background.opacity(0.35), radius: 8)
-            .padding(insets)
+            .modifier(PosePadding(part: \.content))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(.rect)
         .onTapGesture { onTap?() }
         .animation(.easeOut(duration: 0.3), value: np.title)
-        .animation(.smooth(duration: 0.3), value: Int(np.position))
     }
 
     private var lit: Int {
@@ -133,6 +134,17 @@ struct NowPlayingScreen: View {
     private func clock(_ t: Double) -> String {
         let s = max(0, Int(t))
         return "\(s / 60):" + String(format: "%02d", s % 60)
+    }
+}
+
+/// The shade over the art's top, behind the header.
+private struct TopShade: View {
+    @Environment(\.cardPose) private var poses
+
+    var body: some View {
+        LinearGradient(colors: [Z.background.opacity(0.55), Z.background.opacity(0)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: poses.now.content.top + 80)
     }
 }
 
@@ -182,9 +194,6 @@ struct InputScreen: View {
     let cursor: Int
     /// The wheel's part-turn, while this card is showing.
     var motion: WheelMotion? = nil
-    /// How far the card is pulled down, 0…1: the rows go from its top to its bottom, nearer
-    /// the thumb, as the finger pulls.
-    var lift: CGFloat = 0
     let onTap: (Int) -> Void
 
     var body: some View {
@@ -193,17 +202,17 @@ struct InputScreen: View {
         // The rows sit as far from the card's top as from its sides, so the cursor's ends are
         // concentric with the card's corners, and the title goes underneath. Pulled down, they
         // sit as far from its bottom instead, and the title goes on top.
-        PullStack(lift: lift) {
+        PullStack {
             rows(lit: c.lit)
                 .modifier(CursorLens(c, rows: count))
                 .background { CursorHighlight(c, rows: count) }
-                .pulled(.rows, lift: lift)
+                .pulled(.rows)
             Kicker(AppView.input.kicker)
                 .asRow()
-                .pulled(.foot, lift: lift)
+                .pulled(.foot)
             Kicker(AppView.input.kicker)
                 .asRow()
-                .pulled(.head, lift: lift)
+                .pulled(.head)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -243,12 +252,13 @@ struct EQScreen: View {
                 Kicker(AppView.eq.kicker)
                 Spacer()
                 Text(EQPreset.matching(gains)?.name.uppercased() ?? "CUSTOM")
-                    .font(ZFont.mono(10))
+                    .font(ZFont.small(10))
                     .tracking(0.8)
                     .foregroundStyle(Z.muted)
                     .contentTransition(.numericText())
             }
             .asRow()
+            .modifier(PosePadding(part: \.aside))
 
             HStack(spacing: 0) {
                 ForEach(0..<5, id: \.self) { b in
@@ -258,6 +268,7 @@ struct EQScreen: View {
             }
             .frame(maxHeight: .infinity)
             .rowInset()
+            .modifier(PosePadding(part: \.aside))
             .animation(.easeOut(duration: 0.2), value: band)
 
             HStack(spacing: 8) {
@@ -294,14 +305,14 @@ struct EQBand: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { column = $0 }
             VStack(spacing: 2) {
                 Text(EQBands.labels[index])
-                    .font(ZFont.mono(10))
+                    .font(ZFont.small(10))
                 Text(gain > 0 ? "+\(gain)" : "\(gain)")
-                    .font(ZFont.mono(11, selected ? .medium : .regular))
+                    .font(ZFont.small(11, strong: selected))
                     .contentTransition(.numericText(value: Double(gain)))
             }
             .foregroundStyle(selected ? Z.ink : Z.dim)
+            .scaleEffect(selected ? 1.06 : 1)
         }
-        .scaleEffect(selected ? 1.04 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(.rect)
         .coordinateSpace(.named(Self.space))
@@ -342,7 +353,8 @@ struct EQBand: View {
     }
 }
 
-/// Thirteen ticks: 0 dB in the middle, 2 dB per tick up and down. Stretches to fit.
+/// Thirteen ticks: 0 dB in the middle, 2 dB per tick up and down. Stretches with the card, so a
+/// tall one (pulled down, or the iPhone Duo's) isn't left empty.
 struct EQColumn: View {
     let gain: Int
     let selected: Bool
@@ -355,12 +367,13 @@ struct EQColumn: View {
                 let on = r == 0 || (level > 0 && r > 0 && r <= level) || (level < 0 && r < 0 && r >= level)
                 Capsule()
                     .fill(on ? (selected ? Z.tickActive : Z.muted) : Z.tickIdle.opacity(0.28))
-                    .frame(width: on ? 22 : 18, height: 2)
+                    // Wider, not taller, when it's chosen: its ticks stay level with the others.
+                    .frame(width: (on ? 22 : 18) + (selected ? 3 : 0), height: 2)
                     .animation(.easeOut(duration: 0.16).delay(Double(abs(r)) * 0.01), value: level)
                 if row < 12 { Spacer(minLength: 4) }
             }
         }
-        .frame(maxHeight: 170)
+        .frame(maxHeight: 340)
         .animation(.easeOut(duration: 0.2), value: selected)
     }
 }
@@ -378,7 +391,7 @@ struct RoomKey: View {
             HStack(spacing: 8) {
                 StatusDot(on: on)
                 Text("Room")
-                    .font(ZFont.mono(11, on ? .medium : .regular))
+                    .font(ZFont.small(11, strong: on))
                     .foregroundStyle(on ? Z.ink : Z.secondary)
             }
             .padding(.horizontal, Z.rowTextInset)
@@ -406,7 +419,7 @@ struct PresetBar: View {
                 let on = preset == active
                 Button { onPick(preset) } label: {
                     Text(preset.name)
-                        .font(ZFont.mono(11, on ? .medium : .regular))
+                        .font(ZFont.small(11, strong: on))
                         .foregroundStyle(on ? Z.page : Z.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background {
@@ -438,17 +451,15 @@ struct ModeScreen: View {
     let live: LiveReading
     /// The board link: "Demo board", "Connecting…", or the board's name.
     let link: String
-    /// The row the cursor is on: the four of the app's own, then the board's custom controls.
+    /// The row the cursor is on: the app's own (`modeRows`), then the board's custom controls.
     let cursor: Int
-    /// The wheel is setting the slider under the cursor (the LEDs, or a custom slider).
+    /// The wheel is setting the slider under the cursor (the crossover, the LEDs, the chimes, or a
+    /// custom slider).
     let editing: Bool
     /// The wheel's part-turn, while this card is showing.
     var motion: WheelMotion? = nil
     /// The expanded mode: sliders are set by dragging along their row.
     var direct = false
-    /// How far the card is pulled down, 0…1: the rows go from its top to its bottom, nearer
-    /// the thumb, as the finger pulls.
-    var lift: CGFloat = 0
     /// A custom button just pressed, by `id`: its row says so for a moment.
     var pressed: String? = nil
     /// The cards are being swiped or pulled, or a slider dragged: the list holds still.
@@ -459,7 +470,7 @@ struct ModeScreen: View {
     var onHold: (Bool) -> Void = { _ in }
 
     /// The first custom control's row. Rows before it are the app's own.
-    static let firstCustom = 4
+    private var firstCustom: Int { state.modeRows.count }
 
     @State private var dragFrom: Int?
     @State private var dragClaimed: Bool?
@@ -472,18 +483,18 @@ struct ModeScreen: View {
     }
 
     var body: some View {
-        // Output, Karaoke, LEDs and Board take the cursor, then any custom controls, under a
+        // The app's own rows (`modeRows`) take the cursor, then any custom controls, under a
         // separator a row tall. The rows sit as far from the card's top as from its sides, so
         // the cursor is concentric with the card's corners. Pulled down, they sit as far from
         // its bottom instead, and the meter goes on top. The meter's title is set like a row,
         // so it keeps the rows' rhythm with no gap at all: where the card is short, that's what
         // lets everything fit inside it. Rows that don't fit scroll, and follow the cursor.
         let custom = state.custom
-        let last = Self.firstCustom - 1 + custom.count
+        let last = firstCustom - 1 + custom.count
         let wheel = RowCursor(cursor: cursor, progress: motion?.progress ?? 0, rows: 0...last)
-        let c = custom.isEmpty ? wheel : wheel.skippingGap(after: Self.firstCustom - 1)
-        let slots = custom.isEmpty ? Self.firstCustom : Self.firstCustom + 1 + custom.count
-        PullStack(lift: lift) {
+        let c = custom.isEmpty ? wheel : wheel.skippingGap(after: firstCustom - 1)
+        let slots = custom.isEmpty ? firstCustom : firstCustom + 1 + custom.count
+        PullStack {
             ScrollViewReader { list in
                 ScrollView(.vertical) {
                     rows(lit: c.lit)
@@ -521,23 +532,23 @@ struct ModeScreen: View {
                 .padding(.top, -Self.slackTop)
                 .padding(.bottom, -Self.slackBottom)
                 .frame(maxHeight: Self.height(slots: slots))
-                .onAppear { list.scrollTo(Self.slot(min(last, cursor + 1)), anchor: nil) }
+                .onAppear { list.scrollTo(slot(min(last, cursor + 1)), anchor: nil) }
                 .onChange(of: cursor) { old, new in
                     // Keep the cursor's row in view, and the next one the way it's going.
                     let ahead = min(last, max(0, new + (new > old ? 1 : -1)))
-                    withAnimation(.easeOut(duration: 0.22)) { list.scrollTo(Self.slot(ahead), anchor: nil) }
+                    withAnimation(.easeOut(duration: 0.22)) { list.scrollTo(slot(ahead), anchor: nil) }
                 }
-                .onChange(of: lift == 0) {
+                .modifier(OnLeavingRest {
                     // The list gets shorter or taller with the pull: once it settles, the cursor's
                     // row is in view.
-                    withAnimation(.easeOut(duration: 0.22)) { list.scrollTo(Self.slot(cursor), anchor: nil) }
-                }
+                    withAnimation(.easeOut(duration: 0.22)) { list.scrollTo(slot(cursor), anchor: nil) }
+                })
             }
-            .pulled(.rows, lift: lift)
+            .pulled(.rows)
             meter
-                .pulled(.foot, lift: lift)
+                .pulled(.foot)
             meter
-                .pulled(.head, lift: lift)
+                .pulled(.head)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(.easeOut(duration: 0.22), value: editing)
@@ -548,7 +559,7 @@ struct ModeScreen: View {
     }
 
     /// Where row `row` sits in the list: the custom rows come after the separator.
-    private static func slot(_ row: Int) -> Int { row < firstCustom ? row : row + 1 }
+    private func slot(_ row: Int) -> Int { row < firstCustom ? row : row + 1 }
 
     /// The list's height for `slots` rows, the separator counted as one.
     private static func height(slots: Int) -> CGFloat {
@@ -570,8 +581,8 @@ struct ModeScreen: View {
         }
     }
 
-    /// Sideways along a slider's row: 5% for every 10 points, from where it was.
-    private func levelDrag(row: Int, level: Int) -> some Gesture {
+    /// Sideways along a slider's row: one `step` for every 10 points, from where it was.
+    private func levelDrag(row: Int, level: Int, step: Int = 5, in range: ClosedRange<Int> = 0...100) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { g in
                 if dragClaimed == nil {
@@ -586,7 +597,7 @@ struct ModeScreen: View {
                 }
                 guard dragClaimed == true, let from = dragFrom else { return }
                 let steps = Int((g.translation.width / 10).rounded())
-                onLevel(row, min(100, max(0, (from / 5 + steps) * 5)))
+                onLevel(row, min(range.upperBound, max(range.lowerBound, (from / step + steps) * step)))
             }
             .onEnded { _ in
                 if dragClaimed == true { onHold(false) }
@@ -597,7 +608,29 @@ struct ModeScreen: View {
 
     private func rows(lit: @escaping (Int) -> Double) -> some View {
         VStack(spacing: 2) {
-            MenuRow(title: "Output", lit: lit(0)) {
+            ForEach(Array(state.modeRows.enumerated()), id: \.element) { row, kind in
+                own(kind, row: row, lit: lit(row))
+                    .id(slot(row))
+            }
+
+            if !state.custom.isEmpty {
+                separator
+                    .id(firstCustom)
+                ForEach(Array(state.custom.enumerated()), id: \.element.id) { k, control in
+                    let row = firstCustom + k
+                    customRow(control, row: row, lit: lit(slot(row)))
+                        .id(slot(row))
+                }
+            }
+        }
+    }
+
+    /// One of the app's own rows.
+    @ViewBuilder
+    private func own(_ kind: ModeRow, row: Int, lit: Double) -> some View {
+        switch kind {
+        case .output:
+            MenuRow(title: "Output", lit: lit) {
                 HStack(spacing: 8) {
                     Text(state.channel.detail)
                     Text(state.channel.name)
@@ -606,28 +639,47 @@ struct ModeScreen: View {
                 }
                 .clipped()
             }
-            .onTapGesture { onTap(0) }
-            .id(Self.slot(0))
+            .onTapGesture { onTap(row) }
 
-            MenuRow(title: "Karaoke", lit: lit(1)) {
+        case .crossover:
+            let hz = state.crossover ?? Crossover.range.lowerBound
+            let span = Double(Crossover.range.upperBound - Crossover.range.lowerBound)
+            MenuRow(title: "Crossover", lit: lit) {
+                sliderValue(Int((Double(hz - Crossover.range.lowerBound) / span * 100).rounded()),
+                            text: Crossover.text(hz), open: (editing && cursor == row) || direct, lit: lit)
+            }
+            .onTapGesture { onTap(row) }
+            .simultaneousGesture(levelDrag(row: row, level: hz, step: 200, in: Crossover.range),
+                                 including: direct ? .all : .subviews)
+
+        case .karaoke:
+            MenuRow(title: "Karaoke", lit: lit) {
                 HStack(spacing: 8) {
                     Text(state.karaoke ? "On" : "Off")
                         .contentTransition(.interpolate)
-                    MiniSwitch(on: state.karaoke, lit: lit(1))
+                    MiniSwitch(on: state.karaoke, lit: lit)
                 }
             }
-            .onTapGesture { onTap(1) }
+            .onTapGesture { onTap(row) }
             .accessibilityAddTraits(.isToggle)
-            .id(Self.slot(1))
 
-            MenuRow(title: "LEDs", lit: lit(2)) {
-                sliderValue(state.led, open: (editing && cursor == 2) || direct, lit: lit(2))
+        case .leds:
+            MenuRow(title: "LEDs", lit: lit) {
+                sliderValue(state.led, open: (editing && cursor == row) || direct, lit: lit)
             }
-            .onTapGesture { onTap(2) }
-            .simultaneousGesture(levelDrag(row: 2, level: state.led), including: direct ? .all : .subviews)
-            .id(Self.slot(2))
+            .onTapGesture { onTap(row) }
+            .simultaneousGesture(levelDrag(row: row, level: state.led), including: direct ? .all : .subviews)
 
-            MenuRow(title: "Board", lit: lit(3)) {
+        case .chimes:
+            let level = state.chime ?? 0
+            MenuRow(title: "Chimes", lit: lit) {
+                sliderValue(level, text: level == 0 ? "Off" : nil, open: (editing && cursor == row) || direct, lit: lit)
+            }
+            .onTapGesture { onTap(row) }
+            .simultaneousGesture(levelDrag(row: row, level: level), including: direct ? .all : .subviews)
+
+        case .board:
+            MenuRow(title: "Board", lit: lit) {
                 HStack(spacing: 6) {
                     Text(link)
                         .contentTransition(.interpolate)
@@ -636,18 +688,14 @@ struct ModeScreen: View {
                 }
                 .animation(.smooth(duration: 0.3), value: link)
             }
-            .onTapGesture { onTap(3) }
-            .id(Self.slot(3))
+            .onTapGesture { onTap(row) }
 
-            if !state.custom.isEmpty {
-                separator
-                    .id(Self.firstCustom)
-                ForEach(Array(state.custom.enumerated()), id: \.element.id) { k, control in
-                    let row = Self.firstCustom + k
-                    customRow(control, row: row, lit: lit(Self.slot(row)))
-                        .id(Self.slot(row))
-                }
+        case .guide:
+            MenuRow(title: "Setup guide", lit: lit) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
             }
+            .onTapGesture { onTap(row) }
         }
     }
 
@@ -696,14 +744,14 @@ struct ModeScreen: View {
     }
 
     /// A slider's trailing side: its level, with its scale beside it while it's being set.
-    private func sliderValue(_ level: Int, open: Bool, lit: Double) -> some View {
+    private func sliderValue(_ level: Int, text: String? = nil, open: Bool, lit: Double) -> some View {
         HStack(spacing: 8) {
             if open {
                 TickRow(total: 20, lit: Int((Double(level) / 5).rounded()), cascade: open, onCursor: lit)
                     .frame(width: 84)
                     .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
-            Text("\(level)%")
+            Text(text ?? "\(level)%")
                 .contentTransition(.numericText(value: Double(level)))
         }
     }
@@ -725,7 +773,7 @@ private struct PowerReadout: View {
                 Text(String(format: "%.1f W", live.watts))
             }
             .lineLimit(1)
-            .font(ZFont.mono(11))
+            .font(ZFont.small(11))
             .foregroundStyle(Z.dim)
             // A live reading, a few times a second: the figures change in place. Rolling
             // them would keep the card animating, and the phone working, the whole time.

@@ -43,38 +43,57 @@ final class BLEBoardLink: NSObject, BoardLink {
     private var peripheral: CBPeripheral?
     private var commandChar: CBCharacteristic?
     private var updateChar: CBCharacteristic?
-    var onUpdate: ((String, Bool) -> Void)?
+
+    /// An update's progress (BLE_PROTOCOL.md §10).
+    enum Update {
+        /// The share of the image sent, 0…1.
+        case sent(Double)
+        case accepted
+        case failed(String)
+    }
+
+    var onUpdate: ((Update) -> Void)?
     private var image: Data?
     private var offset = 0
     private var finishing = false
+    private var signed = false
+    /// Most of the image goes without an answer to each piece, which takes a quarter of the time.
+    private var fast = false
     private var timeout: Task<Void, Never>?
+    private static let run = 7
 
-    func update(_ bytes: Data) {
+    /// Sends an image. `signature`: its release's, for a board that takes those without its
+    /// buttons held.
+    func update(_ bytes: Data, signature: Data?, fast: Bool) {
         guard image == nil else { return }
+        // Each frame goes whole, in one packet.
         guard let p = peripheral, p.state == .connected, updateChar != nil,
-              p.maximumWriteValueLength(for: .withResponse) >= 37 else {
-            endUpdate("Firmware update unavailable on this connection.")
+              p.maximumWriteValueLength(for: .withoutResponse) >= (signature == nil ? 37 : 101) else {
+            onUpdate?(.failed("This connection can't carry an update. Reconnect and try again."))
             return
         }
         image = bytes
         offset = 0
         finishing = false
-        var begin = Data([1])
+        signed = signature != nil
+        self.fast = fast
+        var begin = Data([signature == nil ? 1 : 6])
         withUnsafeBytes(of: UInt32(bytes.count).littleEndian) { begin.append(contentsOf: $0) }
         begin.append(contentsOf: SHA256.hash(data: bytes))
+        if let signature { begin.append(signature) }
         frame(begin)
     }
 
     private func frame(_ data: Data) {
         guard let p = peripheral, let c = updateChar else {
-            endUpdate("Disconnected")
+            endUpdate(.failed("The board disconnected."))
             return
         }
         timeout?.cancel()
         timeout = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(35))
             guard !Task.isCancelled, let self, let p = self.peripheral else { return }
-            self.endUpdate("Transfer timed out. Reconnect to retry.")
+            self.endUpdate(.failed("The transfer stalled. It will start again next time."))
             self.central?.cancelPeripheralConnection(p)
         }
         p.writeValue(data, for: c, type: .withResponse)
@@ -82,35 +101,49 @@ final class BLEBoardLink: NSObject, BoardLink {
 
     fileprivate func acknowledged(_ p: CBPeripheral, _ c: CBCharacteristic, ok: Bool) {
         guard p === peripheral, c === updateChar, let bytes = image else { return }
-        if !ok {
-            endUpdate("Update rejected. Check the file and hold both buttons again.")
-        } else if finishing {
-            endUpdate("Image accepted. Reconnect after restart.")
+        guard ok else {
+            let why = finishing ? "The board didn't accept this firmware."
+                : offset > 0 ? "The transfer was interrupted."
+                : signed ? "The board didn't accept this release's signature."
+                : "Hold both buttons on the board for 3 seconds, then try again."
+            endUpdate(.failed(why))
+            return
+        }
+        if finishing {
+            endUpdate(.accepted)
         } else if offset == bytes.count {
             finishing = true
-            onUpdate?("Verifying firmware…", true)
             frame(Data([3]))
         } else {
             // Avoid ATT prepared writes, even when CoreBluetooth offers a 512-byte long write.
-            let capacity = min(512, p.maximumWriteValueLength(for: .withoutResponse))
-            let end = min(offset + capacity - 5, bytes.count)
-            var packet = Data([2])
-            withUnsafeBytes(of: UInt32(offset).littleEndian) { packet.append(contentsOf: $0) }
-            packet.append(bytes[offset..<end])
-            onUpdate?("Updating · \(offset * 100 / bytes.count)%", true)
-            offset = end
-            frame(packet)
+            let piece = min(512, p.maximumWriteValueLength(for: .withoutResponse)) - 5
+            func next() -> Data {
+                let end = min(offset + piece, bytes.count)
+                var packet = Data([2])
+                withUnsafeBytes(of: UInt32(offset).littleEndian) { packet.append(contentsOf: $0) }
+                packet.append(bytes[offset..<end])
+                offset = end
+                return packet
+            }
+            onUpdate?(.sent(Double(offset) / Double(bytes.count)))
+            // A few without an answer, then one with: it fails if any of them did.
+            if fast, let command = commandChar {
+                for _ in 0..<Self.run where p.canSendWriteWithoutResponse && offset + piece < bytes.count {
+                    p.writeValue(next(), for: command, type: .withoutResponse)
+                }
+            }
+            frame(next())
         }
     }
 
-    private func endUpdate(_ message: String) {
+    private func endUpdate(_ result: Update) {
         timeout?.cancel()
         image = nil
-        onUpdate?(message, false)
+        onUpdate?(result)
     }
 
     private func clearCharacteristics() {
-        if image != nil { endUpdate("Update interrupted. Reconnect to retry.") }
+        if image != nil { endUpdate(.failed("The board disconnected during the update.")) }
         updateChar = nil
         commandChar = nil
     }

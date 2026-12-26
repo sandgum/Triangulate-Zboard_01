@@ -10,6 +10,8 @@
 //    option plays the end stop as its click. On sliders, flick it and it coasts on, still
 //    clicking and stepping, until it slows to a stop or hits an end stop. Touch it to catch it.
 //    On the Play screen the volume arc turns exactly as far as the wheel.
+//    Under the pulled card it has sunk out of reach and doesn't turn: the volume arc grows a
+//    knob and is a slider.
 //    Press its edges: it rocks toward your finger, volume arc and all. The left and right keys
 //    skip tracks, or step sideways through a card's own choices where it has them (SideKeys).
 //    The centre: tap it for the screen's own action (play/pause, select, reset…), named under
@@ -79,7 +81,8 @@ struct ClickWheel: View {
     @Binding var view: AppView
     var diameter: CGFloat = 316
     /// The volume arc's two labels sit over the arc's ends, running inward, instead of beyond
-    /// them: for a wheel as wide as the screen, where beyond the ends is off the screen.
+    /// them: for a wheel as wide as the screen, where beyond the ends is off the screen. On any
+    /// other they come in as the wheel sinks, when beyond the ends is under the view bar.
     var arcLabelsInward = false
     /// One word for what tapping the centre does on this screen: "PAUSE", "SELECT"…
     var centerAction: String
@@ -106,29 +109,18 @@ struct ClickWheel: View {
     /// mark and the lettering fade away, play moves up to where the mark was, and the side keys
     /// travel round the wheel toward the top, `keySpread` degrees either side of it.
     var expansion: CGFloat = 0
+    /// The card is being pulled, or the Duo folded: the wheel is built again every frame.
+    var moving = false
     var keySpread: Double = 30
     /// In the expanded mode, how far out sideways from the wheel's centre the arc's labels may
     /// reach (in the wheel's own points, before it grows) and still be on the screen.
     var arcLabelRoom: CGFloat = .infinity
-    // The Duo's wheels (see `Duo`):
-    /// The size of the keys, strokes and lettering against a 316-point wheel's, where it isn't
-    /// the wheel's own: a sunk wheel grows far more than its keys do.
-    var detail: CGFloat? = nil
-    /// How far round the volume arc goes, in degrees, centred on the top.
-    var arcSpan: Double = 100
-    /// How many times the finger's turn the wheel counts: on a big wheel with a shorter arc, so
-    /// the arc's lit end still keeps up with the finger.
-    var turnGain: Double = 1
-    /// The keys' glyphs are turned by this many degrees: upright on a wheel that's turned.
-    var glyphTurn: Double = 0
-    /// The lettering is set for a wheel this size and scaled, so it isn't set again every frame
-    /// while the wheel grows.
-    var restDiameter: CGFloat? = nil
-    /// The keys' places, in the wheel's own points, in place of their usual ones.
-    var keySpots: KeySpots? = nil
-    /// The wheel flattened into a band down the screen's side.
-    var band: Band? = nil
+    /// The iPhone Duo's wheel (see `Duo`), drawn in place on the whole screen, in its points. Nil
+    /// on every other iPhone, where the wheel has a frame of its own.
+    var stage: Duo.Wheel? = nil
     var onRotate: (Int) -> WheelResult
+    /// The volume line, which is a slider once the wheel has sunk, has been moved to this.
+    var onVolume: (Int) -> Void = { _ in }
     var onCenter: () -> Void
     var onPrevious: () -> Void
     var onNext: () -> Void
@@ -152,6 +144,7 @@ struct ClickWheel: View {
     @State private var accum: Double = 0           // radians turned that haven't clicked yet
     @State private var drag: Drag?
     @State private var engine = WheelEngine()
+    @State private var slide: Slide?
 
     @State private var shake: Double = 0           // nudge when you hit an end stop
     @State private var touch: UnitPoint?           // where the finger is, while turning
@@ -186,30 +179,22 @@ struct ClickWheel: View {
         var overHub = false
     }
 
+    /// A finger on the volume line.
+    private struct Slide {
+        var start: CGPoint
+        /// What's between the finger's place along the line and the volume, since it can take hold
+        /// anywhere: the volume moves as far as the finger does, and never jumps to it.
+        var offset: Double
+        /// Where the knob is, between whole percents too.
+        var level: Double
+        /// The step it last clicked at. Until the first click it's where the finger took hold,
+        /// so the next step either way clicks, and trembling about one doesn't click again.
+        var step: Double
+    }
+
     private struct MenuTouch {
         var start: Date
         var moved = false
-    }
-
-    struct KeySpots {
-        var previous: CGPoint
-        var next: CGPoint
-        var play: CGPoint
-    }
-
-    /// The band: `body` wide at the right of a view `size` big, its right corners `top` and
-    /// `bottom` round (the display's). The volume line runs from `lineBottom` up to `lineTop`
-    /// beside it; the keys sit at the heights given.
-    struct Band {
-        var size: CGSize
-        var body: CGFloat
-        var top: CGFloat
-        var bottom: CGFloat
-        var lineTop: CGFloat
-        var lineBottom: CGFloat
-        var next: CGFloat
-        var play: CGFloat
-        var previous: CGFloat
     }
 
     static let ringText = "ZBOARD_01 · STEREO SPEAKER AMPLIFIER · BLUETOOTH & WI-FI"
@@ -231,10 +216,6 @@ struct ClickWheel: View {
     /// Inside this radius is the centre button: the wheel doesn't turn there.
     private static let hubRadius: CGFloat = hubSize / 2 + 2
 
-    // Volume arc, across the top: 100° for 0–100%.
-    private static let volumeStart = -140.0
-    private static let volumeEnd = -40.0
-
     private static let space = "wheel"
 
     // MARK: Layout
@@ -252,17 +233,40 @@ struct ClickWheel: View {
     /// The largest wheel whose arc fits in `h` points of height.
     static func diameter(fittingHeight h: CGFloat) -> CGFloat { h * 316 / (316 + 22) }
 
-    private var s: CGFloat { detail ?? diameter / 316 }
+    /// The size of the keys, strokes and lettering, against a 316-point wheel's. The Duo's sunk
+    /// wheel grows far more than its keys do, so there it isn't the wheel's own.
+    private var s: CGFloat { stage?.detail ?? diameter / 316 }
+    /// The size the centre, the mark and the lettering are set at: the resting wheel's. The Duo's
+    /// grows under the pull, and setting type again at a new size every frame costs more than
+    /// everything else on the screen, so there they're scaled (`grown`) instead.
+    private var set: CGFloat { stage.map { $0.rest / 316 } ?? s }
+    private var grown: CGFloat { s / set }
+    /// The keys', at the largest they get, so they're only ever scaled down.
+    private var keySet: CGFloat { stage.map { max($0.rest / 316, Duo.sunkDetail) } ?? s }
     private var R: CGFloat { diameter / 2 }
     private var arcRadius: CGFloat { R + 14 * s }
+    /// The wheel's edge, in its view's points.
+    private var edge: (rect: CGRect, radius: CGFloat) {
+        stage?.outline ?? (CGRect(x: 0, y: 0, width: diameter, height: diameter), R)
+    }
+    private var centre: CGPoint { CGPoint(x: edge.rect.midX, y: edge.rect.midY) }
+    /// The wheel's centre as a point in its view, which turns, tilts and scales about it.
+    private var pivot: UnitPoint {
+        guard let size = stage?.screen else { return .center }
+        return UnitPoint(x: centre.x / size.width, y: centre.y / size.height)
+    }
+    /// How far the Duo's wheel has flattened into a band, 0…1.
+    private var flat: Double { Double(min(1, max(0, stage?.flat ?? 0))) }
+    /// Sunk, the wheel doesn't turn. Its volume line is a slider instead.
+    private var isSunk: Bool { e >= 0.5 }
     /// Rocking and shaking, less on a wheel much bigger than its keys, where the same angle
-    /// would swing its edge a long way.
-    private var calm: Double { Double(min(1, s * 316 / diameter)) }
+    /// would swing its edge a long way, and none on a band.
+    private var calm: Double { Double(min(1, s * 316 / diameter)) * (1 - flat) }
     /// The square the volume arc is drawn in, centred on the wheel.
     private var arcLayer: CGFloat { diameter + 64 * s }
     /// The open menu: a capsule whose round ends sit exactly over the skip buttons.
-    private var menuWidth: CGFloat { diameter - 44 * s }
-    private var menuHeight: CGFloat { 78 * s }
+    private var menuWidth: CGFloat { (stage?.rest ?? diameter) - 44 * set }
+    private var menuHeight: CGFloat { 78 * set }
 
     // Expanded mode: how much of the wheel goes below the screen, and where its keys sit then.
     static let hiddenFraction: CGFloat = 0.6
@@ -302,6 +306,7 @@ struct ClickWheel: View {
             // A turn belongs to the screen, and the feel, it started on.
             .onChange(of: view) { stopTurning() }
             .onChange(of: feel) { stopTurning() }
+            .onChange(of: isSunk) { stopTurning() }
             .task(id: isPlaying) {
                 // Keep the lettering's clock running while it coasts to a stop.
                 guard !isPlaying else { spinCoasting = false; return }
@@ -325,13 +330,12 @@ struct ClickWheel: View {
             .onDisappear { engine.clock.stop() }
     }
 
-    /// The round wheel with its arc's band on top, or the flat band.
+    /// The wheel with its arc's band on top, or on the Duo, in its place on the screen.
     @ViewBuilder private var shaped: some View {
-        if let band {
-            bandWheel(band)
+        if stage != nil {
+            wheel.overlay { volumeSlider }
         } else {
-            wheel
-                .frame(width: diameter, height: diameter)
+            wheel.overlay { volumeSlider }
                 .padding(.top, 22 * s)
                 .frame(width: diameter + 8 * s)
         }
@@ -339,68 +343,204 @@ struct ClickWheel: View {
 
     // MARK: Volume arc
 
+    /// What the volume line is drawn in: on the Duo, the screen; elsewhere, a square about the wheel.
+    private var arcSize: CGSize { stage?.screen ?? CGSize(width: arcLayer, height: arcLayer) }
+    private var arcCentre: CGPoint { stage == nil ? CGPoint(x: arcLayer / 2, y: arcLayer / 2) : centre }
+
+    /// The volume line, all of it.
+    private var volumeTrack: WheelTrack {
+        if let stage { return stage.track(gap: 14 * s) }
+        let c = arcCentre, r = arcRadius
+        return WheelTrack(rect: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), radius: r,
+                          from: (180 - arcHalf) / 360, to: (180 + arcHalf) / 360)
+    }
+
+    /// Half the arc, in degrees. As the wheel grows and sinks its ends draw in, so that they stay
+    /// on the screen and in reach, with the labels over them.
+    private var arcHalf: Double {
+        if let stage { return stage.span / 2 }
+        guard arcLabelRoom.isFinite else { return 50 }
+        let outer = arcRadius + 21 * s              // the labels' outer edge, over the arc
+        let fits = asin(min(1, Double(arcLabelRoom / outer))) * 180 / .pi
+        return 50 + (min(50, fits) - 50) * e
+    }
+
+    /// How far the volume line has become a slider, 0…1: over the last of the pull.
+    private var sliding: Double { max(0, (e - 0.6) / 0.4) }
+
     private var volumeArc: some View {
-        let a0 = -90 - arcSpan / 2
-        let a1 = -90 + arcSpan / 2
+        let size = arcSize, c = arcCentre, track = volumeTrack
         // Between clicks the arc follows the wheel, so its end turns exactly as far as the wheel.
         let between = volumeLive ? accum / feel.detent * volumePerClick : 0
-        let shown = min(100, max(0, Double(volume) + between))
-        let lit = a0 + (a1 - a0) * shown / 100
+        let shown = slide?.level ?? min(100, max(0, Double(volume) + between))
+        // Greyed while the wheel turns something else. Sunk, it's always the volume's own.
+        let live = volumeLive ? 1 : sliding, active = volumeActive || slide != nil
+        var lit = track
+        lit.to = track.from + (track.to - track.from) * shown / 100
         let digits = String(volume)
         let readout = "VOL " + String(repeating: " ", count: max(0, 3 - digits.count)) + digits + "%"
-        let labelRadius = arcLabelsInward ? arcRadius + 12 * s : arcRadius
         return ZStack {
-            ArcShape(radius: arcRadius, start: a0, end: a1)
-                .stroke(Z.ink.opacity(0.09), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
+            ZStack {
+                track.stroke(Z.ink.opacity(0.09), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
 
-            // The lit strokes never animate a volume change: they sit where the wheel puts them.
-            Group {
+                // The lit strokes never animate a volume change: they sit where the wheel puts them.
                 // Glow under the lit part, stronger while the volume moves. Gone when greyed out.
-                ArcShape(radius: arcRadius, start: a0, end: lit)
-                    .stroke(Z.ink.opacity(volumeActive ? 0.8 : 0.42),
-                            style: StrokeStyle(lineWidth: (volumeActive ? 8 : 5) * s, lineCap: .round))
-                    .blur(radius: (volumeActive ? 8 : 5) * s)
-                    .opacity(volumeLive ? 1 : 0)
+                lit.stroke(Z.ink.opacity(active ? 0.8 : 0.42),
+                           style: StrokeStyle(lineWidth: (active ? 8 : 5) * s, lineCap: .round))
+                    .blur(radius: (active ? 8 : 5) * s)
+                    .opacity(live)
 
-                ArcShape(radius: arcRadius, start: a0, end: lit)
-                    .stroke(AngularGradient(colors: [Z.ink.opacity(0.4), Z.ink], center: .center,
-                                            startAngle: .degrees(a0), endAngle: .degrees(max(lit, a0 + 1))),
-                            style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
-                    .opacity(volumeLive ? 1 : 0)
-                ArcShape(radius: arcRadius, start: a0, end: lit)
-                    .stroke(Z.dim.opacity(0.45), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
-                    .opacity(volumeLive ? 0 : 1)
+                let a0 = track.angle(track.from)
+                lit.stroke(AngularGradient(colors: [Z.ink.opacity(0.4), Z.ink],
+                                           center: UnitPoint(x: c.x / size.width, y: c.y / size.height),
+                                           startAngle: .degrees(a0), endAngle: .degrees(max(track.angle(lit.to), a0 + 1))),
+                           style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
+                    .opacity(live)
+                lit.stroke(Z.dim.opacity(0.45), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
+                    .opacity(1 - live)
+
+                // The knob, once the wheel has sunk: take hold of it, or of the line anywhere.
+                Circle()
+                    .fill(Z.ink)
+                    .frame(width: 14 * s, height: 14 * s)
+                    .scaleEffect((slide == nil ? 1 : 1.2) * (0.4 + 0.6 * sliding))
+                    .opacity(sliding)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.6), value: slide == nil)
+                    .geometryGroup()
+                    .position(track.point(lit.to))
             }
             .animation(nil, value: volume)
+            // One picture, drawn by the GPU: on its own the lit stroke's gradient is painted by the CPU.
+            .drawingGroup()
 
-            // Expanded, the grown wheel would carry the labels off the screen's sides: they slide
-            // up along the arc, toward the top, until they're back on.
-            let lift = labelLift(radius: labelRadius) * e
-            ArcLabel(text: readout, radius: labelRadius,
-                     angle: arcLabelsInward ? a0 + 1 : a0 - 3, anchor: arcLabelsInward ? .start : .end, side: .top,
-                     color: volumeLive && volumeActive ? Z.ink : Z.dim)
-                .opacity(volumeLive ? 1 : 0.55)
-                .rotationEffect(.degrees(lift))
-            ArcLabel(text: "TAS5825M", radius: labelRadius,
-                     angle: arcLabelsInward ? a1 - 1 : a1 + 3, anchor: arcLabelsInward ? .end : .start, side: .top,
-                     color: Z.dim)
-                .opacity(volumeLive ? 1 : 0.55)
-                .rotationEffect(.degrees(-lift))
+            arcLabels(readout, about: c, lit: live == 1 && active)
+                .opacity((0.55 + 0.45 * live) * max(0, 1 - 4 * flat))
+            // There from the start, unseen: made as the pull begins, they'd hold up its first frame.
+            if stage?.band != nil {
+                lineLabels(readout, beside: track, lit: live == 1 && active)
+                    .opacity((0.55 + 0.45 * live) * max(0, (flat - 0.75) / 0.25))
+            }
         }
-        .animation(.easeOut(duration: 0.25), value: volumeActive)
+        .frame(width: size.width, height: size.height)
+        .animation(.easeOut(duration: 0.25), value: active)
         .animation(.easeOut(duration: 0.25), value: volumeLive)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    /// How many degrees the arc's labels move up toward the top so their outer ends, which start
-    /// a degree in from the arc's ends, stay within `arcLabelRoom` of the centre sideways.
-    private func labelLift(radius: CGFloat) -> Double {
-        guard arcLabelRoom.isFinite else { return 0 }
-        let outer = radius + 6 * s                       // the letters' outer edge
-        let fromTop = arcSpan / 2 - 1                    // where the labels start: 49° from the top
-        let allowed = asin(min(1, Double(arcLabelRoom / outer))) * 180 / .pi
-        return max(0, fromTop - allowed)
+    /// The arc's labels, set along it: beyond its ends, or over them, running inward.
+    private func arcLabels(_ readout: String, about c: CGPoint, lit: Bool) -> some View {
+        let name = "TAS5825M"
+        let half = arcHalf, top = -90 + (stage?.turn ?? 0)
+        let inward = stage?.inward ?? (arcLabelsInward ? 1 : e)
+        // On the way from beyond the ends to over them they rise clear of the arc first.
+        let over = min(1, 2 * inward), along = max(0, 2 * inward - 1)
+        // Over a slider they stand off further, clear of its knob.
+        let radius = arcRadius + (12 * CGFloat(over) + 3 * CGFloat(sliding)) * s
+        func span(_ text: String) -> Double { ArcLabel.span(count: text.count, size: 10, radius: radius) }
+        func place(_ beyond: Double, _ inside: Double) -> Double { beyond + (inside - beyond) * along }
+        return ZStack {
+            ArcLabel(text: readout, radius: radius,
+                     angle: place(top - half - 3 - span(readout), top - half + 1), anchor: .start, side: .top,
+                     color: lit ? Z.ink : Z.dim)
+            ArcLabel(text: name, radius: radius,
+                     angle: place(top + half + 3, top + half - 1 - span(name)), anchor: .start, side: .top,
+                     color: Z.dim)
+        }
+        .frame(width: arcLayer, height: arcLayer)
+        .position(c)
+    }
+
+    /// The labels beside the band's straight line, by its ends, reading up.
+    private func lineLabels(_ readout: String, beside track: WheelTrack, lit: Bool) -> some View {
+        let x = track.rect.minX - (12 + 3 * CGFloat(sliding)) * s
+        let letter = ArcLabel.advance(size: 10, weight: .regular) + 1
+        let band = stage?.band
+        func label(_ text: String, _ color: Color) -> some View {
+            Text(text)
+                .font(ZFont.mono(10))
+                .tracking(1)
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .fixedSize()
+                .contentTransition(.numericText())
+                .rotationEffect(.degrees(-90))
+        }
+        return ZStack {
+            label(readout, lit ? Z.ink : Z.dim)
+                .position(x: x, y: (band?.lineBottom ?? 0) - 2 - letter * CGFloat(readout.count) / 2)
+            label("TAS5825M", Z.dim)
+                .position(x: x, y: (band?.lineTop ?? 0) + 2 + letter * 4)
+        }
+    }
+
+    // MARK: Volume slider
+
+    /// The volume line as a slider, once the wheel has sunk. It's only made once everything is
+    /// still: where it can be held is worked out from the line and the keys.
+    @ViewBuilder private var volumeSlider: some View {
+        if isSunk, !moving {
+            let track = volumeTrack, r = 22 * s
+            Color.clear
+                .contentShape(SliderReach(track: track, reach: 20 * s, keys: sunkKeys.map {
+                    CGRect(x: $0.x - r, y: $0.y - r, width: 2 * r, height: 2 * r)
+                }))
+                .gesture(slideGesture(along: track))
+                .accessibilityElement()
+                .accessibilityLabel("Volume")
+                .accessibilityValue("\(volume) percent")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: onVolume(min(100, volume + Int(volumePerClick)))
+                    case .decrement: onVolume(max(0, volume - Int(volumePerClick)))
+                    @unknown default: break
+                    }
+                }
+                .frame(width: arcSize.width, height: arcSize.height)
+        }
+    }
+
+    /// Where the keys are once the wheel has sunk, as the volume line is drawn.
+    private var sunkKeys: [CGPoint] {
+        if let stage { return stage.keys }
+        let c = arcCentre, side = R - Self.sideKeyInset * s, a = keySpread * .pi / 180
+        return [CGPoint(x: c.x - side * sin(a), y: c.y - side * cos(a)),
+                CGPoint(x: c.x + side * sin(a), y: c.y - side * cos(a)),
+                CGPoint(x: c.x, y: c.y - R + Self.playKeyInset * s)]
+    }
+
+    /// The volume goes as far along its line as the finger does, from wherever it took hold, with
+    /// the wheel's soft click every step and its thud at either end.
+    private func slideGesture(along track: WheelTrack) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { g in
+                let finger = (track.fraction(beside: g.location) - track.from) / (track.to - track.from) * 100
+                guard let was = slide, was.start == g.startLocation else {
+                    engine.haptics.prepare()
+                    engine.blockedDirection = 0
+                    slide = Slide(start: g.startLocation, offset: Double(volume) - finger, level: Double(volume),
+                                  step: Double(volume) / volumePerClick)
+                    return
+                }
+                let to = finger + was.offset, level = min(100, max(0, to))
+                guard level != was.level || to != level else { return }
+                slide?.level = level
+                if Int(level.rounded()) != volume { onVolume(Int(level.rounded())) }
+                if to >= 100 || to <= 0 {
+                    slide?.step = level / volumePerClick
+                    hitEnd(to >= 100 ? 1 : -1)
+                } else {
+                    engine.blockedDirection = 0
+                    let up = (level / volumePerClick).rounded(.down), down = (level / volumePerClick).rounded(.up)
+                    if up > was.step || down < was.step {
+                        slide?.step = up > was.step ? up : down
+                        engine.haptics.click(.soft)
+                    }
+                }
+            }
+            .onEnded { _ in
+                withAnimation(.easeOut(duration: 0.15)) { slide = nil }
+            }
     }
 
     // MARK: Wheel
@@ -408,10 +548,13 @@ struct ClickWheel: View {
     private var wheel: some View {
         ZStack {
             dial
+                .accessibilityHidden(isSunk)        // it doesn't turn: the volume slider has its place
+                .frame(width: edge.rect.width, height: edge.rect.height)
+                .position(centre)
             visual
         }
-        .frame(width: diameter, height: diameter)
-        .contentShape(Circle())
+        .frame(width: stage?.screen.width ?? diameter, height: stage?.screen.height ?? diameter)
+        .contentShape(WheelEdge(rect: edge.rect, radius: edge.radius))
         .coordinateSpace(.named(Self.space))
         .simultaneousGesture(rotation)
         .simultaneousGesture(catchGesture)
@@ -437,92 +580,133 @@ struct ClickWheel: View {
     private var e: Double { Double(min(1, max(0, expansion))) }
 
     private var visual: some View {
-        ZStack {
-            // Body: the design's dark radial gradient with its inner highlight and shade.
-            Circle()
-                .fill(baseGradient
-                    .shadow(.inner(color: .white.opacity(0.22), radius: 6 * s, y: 2 * s))
-                    .shadow(.inner(color: Z.shade(0.65, light: 0.14), radius: 10 * s, y: -8 * s)))
-                .shadow(color: Z.shade(0.75, light: 0.16), radius: 25 * s, y: 24 * s)
+        // The end stop's shake turns everything but the glass: glass in a turned view is drawn
+        // too big. A band has nowhere to turn, so it slides.
+        let swing = Angle.degrees(shake * calm)
+        // The Duo's keys cross the middle on their way, so what's there goes sooner.
+        let gone = stage == nil ? 1 - e : max(0, 1 - 4 * e)
+        return ZStack {
+            shell
+            ZStack {
+                lettering
+                    .position(centre)
+                logoKey
+                    .scaleEffect(grown)
+                    .position(logoPlace)
+                    .opacity(gone)
+                    .allowsHitTesting(e < 0.5)
+                sideAndPlayKeys
+            }
+            .rotationEffect(swing, anchor: pivot)
+
+            centerMenu
+                .opacity(gone)
+                .scaleEffect(grown * (1 - 0.25 * e))
+                .allowsHitTesting(e < 0.5)
+                .position(centre)
+        }
+        .frame(width: stage?.screen.width ?? diameter, height: stage?.screen.height ?? diameter)
+        // The arc is part of the wheel: it rocks, tilts and shakes with it.
+        // Over the wheel, though beside it: under, the wheel's shadow would dull it.
+        .overlay { volumeArc.rotationEffect(swing, anchor: pivot) }
+        .offset(y: shake * 1.5 * flat)
+        .scaleEffect(pressedKey == .center ? 0.985 : 1, anchor: pivot)
+        .rotation3DEffect(tilt.angle, axis: tilt.axis, anchor: pivot, perspective: 0.6)
+    }
+
+    /// The wheel itself: its body, the light under the finger, its face of glass, and its rim.
+    private var shell: some View {
+        let edge = edge
+        let shape = RoundedRectangle(cornerRadius: edge.radius, style: .circular)
+        return ZStack {
+            // The design's dark radial gradient with its inner highlight and shade. A band's runs
+            // straight across it.
+            ZStack {
+                shape
+                    .fill(baseGradient
+                        .shadow(.inner(color: .white.opacity(0.22), radius: 6 * s, y: 2 * s))
+                        .shadow(.inner(color: Z.shade(0.65, light: 0.14), radius: 10 * s, y: -8 * s)))
+                    .opacity(1 - flat)
+                if stage?.band != nil {
+                    shape
+                        .fill(bandGradient
+                            .shadow(.inner(color: .white.opacity(0.22), radius: 6 * s, x: 2 * s))
+                            .shadow(.inner(color: Z.shade(0.65, light: 0.14), radius: 10 * s, x: -8 * s)))
+                        .opacity(flat)
+                }
+            }
+            .shadow(color: Z.shade(0.75, light: 0.16), radius: 25 * s, x: -12 * s * flat, y: 24 * s * (1 - flat))
 
             touchLight
 
             // The glass face, inside the bezel. Interactive: it flexes and glows under touch.
             Color.clear
-                .glassEffect(.clear.interactive(), in: .circle)
+                .glassEffect(.clear.interactive(),
+                             in: RoundedRectangle(cornerRadius: max(0, edge.radius - 6 * s), style: .circular))
                 .padding(6 * s)
 
-            Circle()
+            shape
                 .strokeBorder(Z.rim.opacity(0.85), lineWidth: 6 * s)
-
-            lettering
-
-            logoKey
-                .position(x: diameter / 2, y: 55 * s)
-                .opacity(1 - e)
-                .allowsHitTesting(e < 0.5)
-            if let spots = keySpots {
-                key(.previous, glyph: sideKeys == .tracks ? .back : .left, label: sideLabel(previous: true))
-                    .opacity(menuOpen && e < 0.5 ? 0 : 1)
-                    .position(spots.previous)
-                key(.next, glyph: sideKeys == .tracks ? .forward : .right, label: sideLabel(previous: false))
-                    .opacity(menuOpen && e < 0.5 ? 0 : 1)
-                    .position(spots.next)
-                playKey
-                    .position(spots.play)
-            } else {
-                // The side keys travel round the wheel; play rises straight up through the
-                // centre as the centre fades, to where the mark was.
-                let centre = CGPoint(x: R, y: R)
-                let side = R - Self.sideKeyInset * s
-                key(.previous, glyph: sideKeys == .tracks ? .back : .left, label: sideLabel(previous: true))
-                    .opacity(menuOpen && e < 0.5 ? 0 : 1)
-                    .modifier(KeySpot(progress: e, centre: centre,
-                                      from: .polar(180, R - 48 * s), to: .polar(270 - keySpread, side)))
-                key(.next, glyph: sideKeys == .tracks ? .forward : .right, label: sideLabel(previous: false))
-                    .opacity(menuOpen && e < 0.5 ? 0 : 1)
-                    .modifier(KeySpot(progress: e, centre: centre,
-                                      from: .polar(0, R - 48 * s), to: .polar(-90 + keySpread, side)))
-                playKey
-                    .modifier(KeySpot(progress: e, centre: centre,
-                                      from: .point(diameter / 2, diameter - 48 * s),
-                                      to: .point(diameter / 2, Self.playKeyInset * s)))
-            }
-
-            centerMenu
-                .opacity(1 - e)
-                .scaleEffect(1 - 0.25 * e)
-                .allowsHitTesting(e < 0.5)
         }
-        .frame(width: diameter, height: diameter)
-        // The arc is part of the wheel: it rocks, tilts and shakes with it.
-        .background { volumeArc.frame(width: arcLayer, height: arcLayer) }
-        .rotationEffect(.degrees(shake * calm))
-        .scaleEffect(pressedKey == .center ? 0.985 : 1)
-        .rotation3DEffect(tilt.angle, axis: tilt.axis, perspective: 0.6)
+        .frame(width: edge.rect.width, height: edge.rect.height)
+        .position(centre)
     }
 
-    /// The lettering round the face, turning while music plays. Set for `restDiameter` if
-    /// there is one, and scaled to the wheel.
+    /// The mark's place, at the wheel's top. On the Duo it goes round with the wheel as it fades.
+    private var logoPlace: CGPoint {
+        // Inside the lettering, which stays a circle while the wheel stretches.
+        let up = min(edge.rect.width, edge.rect.height) / 2 - 55 * s
+        let a = (stage?.turn ?? 0) * .pi / 180
+        return CGPoint(x: centre.x + up * CGFloat(sin(a)), y: centre.y - up * CGFloat(cos(a)))
+    }
+
+    @ViewBuilder private var sideAndPlayKeys: some View {
+        let previous = key(.previous, glyph: sideKeys == .tracks ? .back : .left, label: sideLabel(previous: true))
+            .opacity(menuOpen && e < 0.5 ? 0 : 1)
+        let next = key(.next, glyph: sideKeys == .tracks ? .forward : .right, label: sideLabel(previous: false))
+            .opacity(menuOpen && e < 0.5 ? 0 : 1)
+        if let spots = stage?.keys {
+            let small = s / keySet
+            previous.scaleEffect(small).position(spots[0])
+            next.scaleEffect(small).position(spots[1])
+            playKey.scaleEffect(small).position(spots[2])
+        } else {
+            // The side keys travel round the wheel; play rises straight up through the
+            // centre as the centre fades, to where the mark was.
+            let side = R - Self.sideKeyInset * s
+            previous.modifier(KeySpot(progress: e, centre: centre,
+                                      from: .polar(180, R - 48 * s), to: .polar(270 - keySpread, side)))
+            next.modifier(KeySpot(progress: e, centre: centre,
+                                  from: .polar(0, R - 48 * s), to: .polar(-90 + keySpread, side)))
+            playKey.modifier(KeySpot(progress: e, centre: centre,
+                                     from: .point(diameter / 2, diameter - 48 * s),
+                                     to: .point(diameter / 2, Self.playKeyInset * s)))
+        }
+    }
+
+    /// The lettering round the face, turning while music plays. On the Duo it's set for the
+    /// resting wheel and scaled, so it isn't set again every frame while the wheel grows.
     private var lettering: some View {
-        let base = restDiameter ?? diameter
-        let bs = restDiameter.map { $0 / 316 } ?? s
-        let scale = (base - 20 * bs) / 300
-        return TimelineView(.animation(paused: reduceMotion || !(isPlaying || spinCoasting))) { ctx in
+        let base = stage?.rest ?? diameter
+        let scale = (base - 20 * set) / 300
+        // A wheel that grows far past its size (the Duo's) loses it sooner, before it's huge.
+        let shown = stage == nil ? 1 - e : max(0, 1 - 2.5 * e), gone = shown == 0
+        // While the card moves the letters turn with its frames. Two clocks would have the screen
+        // worked out twice for every frame shown.
+        return TimelineView(.animation(paused: reduceMotion || gone || moving || !(isPlaying || spinCoasting))) { ctx in
             RingText(text: Self.ringText,
                      font: ZFont.orbitron(8.5 * scale),
                      color: Z.ring,
                      tracking: 2 * scale,
                      radius: 134 * scale)
                 .equatable()
-                .padding(10 * bs)
-                .rotationEffect(.degrees(spinAngle(at: ctx.date)))
+                .padding(10 * set)
+                .rotationEffect(.degrees(spinAngle(at: moving ? .now : ctx.date)))
         }
         .frame(width: base, height: base)
-        .scaleEffect(diameter / base)
-        .rotationEffect(.degrees(follow))
-        // A wheel that grows far past its size (the Duo's) loses it sooner, before it's huge.
-        .opacity(restDiameter == nil ? 1 - e : max(0, 1 - 2.5 * e))
+        .scaleEffect(min(edge.rect.width, edge.rect.height) / base)
+        .rotationEffect(.degrees(follow + (stage?.turn ?? 0)))
+        .opacity(shown)
         .allowsHitTesting(false)
     }
 
@@ -534,16 +718,25 @@ struct ClickWheel: View {
         ], center: UnitPoint(x: 0.3, y: 0.25), startRadius: 0, endRadius: 1.026 * diameter)
     }
 
+    /// The band's: the same colours, straight across.
+    private var bandGradient: LinearGradient {
+        LinearGradient(stops: [
+            .init(color: Color(dark: 0x0A090A, 0.98, light: 0xDCDADC, 0.98), location: 0),
+            .init(color: Color(dark: 0x131113, 0.92, light: 0xEEECEE, 0.96), location: 0.45),
+            .init(color: Color(dark: 0xFFFFFF, 0.1, light: 0xFFFFFF, 1), location: 1),
+        ], startPoint: .leading, endPoint: .trailing)
+    }
+
     /// A soft light that follows your finger around the glass.
     private var touchLight: some View {
         Circle()
             .fill(RadialGradient(colors: [Color(dark: 0xFFFFFF, 0.14, light: 0x000000, 0.07), .clear],
                                  center: .center, startRadius: 0, endRadius: diameter * 0.36))
             .frame(width: diameter * 0.72, height: diameter * 0.72)
-            .position(x: lightPoint.x * diameter, y: lightPoint.y * diameter)
+            .position(x: lightPoint.x * edge.rect.width, y: lightPoint.y * edge.rect.height)
             .opacity(touch == nil ? 0 : 1)
-            .frame(width: diameter, height: diameter)
-            .clipShape(Circle())
+            .frame(width: edge.rect.width, height: edge.rect.height)
+            .clipShape(RoundedRectangle(cornerRadius: edge.radius, style: .circular))
             .blendMode(.plusLighter)
             .allowsHitTesting(false)
     }
@@ -596,17 +789,17 @@ struct ClickWheel: View {
     /// The centre button, the menu. It opens into a capsule of the four views.
     private var centerMenu: some View {
         ZStack {
-            VStack(spacing: 13 * s) {
+            VStack(spacing: 13 * set) {
                 miniMenu
                 Text(centerAction)
-                    .font(ZFont.orbitron(13 * s))
-                    .tracking(1.8 * s)
+                    .font(ZFont.orbitron(13 * set))
+                    .tracking(1.8 * set)
                     .foregroundStyle(Z.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
             }
-            .padding(.top, 2.4 * s)
+            .padding(.top, 2.4 * set)
             .animation(.easeOut(duration: 0.2), value: centerAction)
             .opacity(menuOpen ? 0 : 1)
             .scaleEffect(menuOpen ? 0.8 : 1)
@@ -620,19 +813,19 @@ struct ClickWheel: View {
             HStack(spacing: 0) {
                 ForEach(AppView.allCases) { v in
                     Text(v.label)
-                        .font(ZFont.mono(12 * s, v == view ? .medium : .regular))
+                        .font(ZFont.mono(12 * set, v == view ? .medium : .regular))
                         .foregroundStyle(Z.ink.mix(with: Z.page, by: pick.lit(v.rawValue)))
                         .frame(width: menuWidth / 4, height: menuHeight)
                 }
             }
-            .modifier(SlotLens(pick, count: AppView.allCases.count, inset: 6 * s))
-            .background { SlotHighlight(pick, count: AppView.allCases.count, inset: 6 * s) }
+            .modifier(SlotLens(pick, count: AppView.allCases.count, inset: 6 * set))
+            .background { SlotHighlight(pick, count: AppView.allCases.count, inset: 6 * set) }
             .frame(width: menuWidth, height: menuHeight)
             .animation(Self.landing, value: view)
             .opacity(menuOpen ? 1 : 0)
             .scaleEffect(menuOpen ? 1 : 0.5)
         }
-        .frame(width: menuOpen ? menuWidth : Self.hubSize * s, height: menuOpen ? menuHeight : Self.hubSize * s)
+        .frame(width: menuOpen ? menuWidth : Self.hubSize * set, height: menuOpen ? menuHeight : Self.hubSize * set)
         .clipShape(.capsule)
         .contentShape(.capsule)
         // Not interactive glass: that swells under the finger, and the white pick would no
@@ -658,23 +851,23 @@ struct ClickWheel: View {
             ForEach(AppView.allCases) { v in
                 let on = v == view
                 Image(systemName: v.symbol)
-                    .font(.system(size: 10 * s, weight: .semibold))
+                    .font(.system(size: 10 * set, weight: .semibold))
                     .foregroundStyle(on ? Z.page : Z.muted)
-                    .frame(width: 23 * s, height: 20.4 * s)
+                    .frame(width: 23 * set, height: 20.4 * set)
                     .background {
                         if on {
                             Capsule()
                                 .fill(Z.ink)
-                                .padding(2.4 * s)
+                                .padding(2.4 * set)
                                 .matchedGeometryEffect(id: "mini", in: menuSpace)
                         }
                     }
             }
         }
-        .padding(2.4 * s)
+        .padding(2.4 * set)
         .animation(.snappy(duration: 0.26), value: view)
         .background(Capsule().fill(Z.ink.opacity(0.08)))
-        .overlay(Capsule().strokeBorder(Z.ink.opacity(0.14), lineWidth: 0.9 * s))
+        .overlay(Capsule().strokeBorder(Z.ink.opacity(0.14), lineWidth: 0.9 * set))
         .accessibilityHidden(true)
     }
 
@@ -698,7 +891,7 @@ struct ClickWheel: View {
                     withAnimation(.snappy(duration: 0.24, extraBounce: 0.06)) { menuOpen = true }
                 }
                 guard t.moved else { return }
-                let f = Double((g.location.x - (R - menuWidth / 2)) / (menuWidth / 4)) - 0.5
+                let f = Double((g.location.x - (centre.x - menuWidth / 2)) / (menuWidth / 4)) - 0.5
                 if menuTrack == nil {
                     menuTrack = SlideTrack(at: f)
                 } else {
@@ -720,7 +913,7 @@ struct ClickWheel: View {
 
     /// Shows the view under `x`, with one firm click, if it isn't already showing.
     private func pick(at x: CGFloat) {
-        let slot = Int(((x - (R - menuWidth / 2)) / (menuWidth / 4)).rounded(.down))
+        let slot = Int(((x - (centre.x - menuWidth / 2)) / (menuWidth / 4)).rounded(.down))
         guard let v = AppView(rawValue: min(AppView.allCases.count - 1, max(0, slot))), v != view else { return }
         engine.haptics.click(.hard)
         view = v
@@ -740,13 +933,13 @@ struct ClickWheel: View {
     /// Opens the board sheet.
     private var logoKey: some View {
         Button { fire(.menu) } label: {
-            let mark = VStack(spacing: 5 * s) {
+            let mark = VStack(spacing: 5 * set) {
                 TriangulateLogo()
                     .fill(Z.ink, style: FillStyle(eoFill: true))
-                    .frame(width: 21 * s, height: 21 * s / TriangulateLogo.aspect)
+                    .frame(width: 21 * set, height: 21 * set / TriangulateLogo.aspect)
                 Text(linkStatus)
-                    .font(ZFont.mono(7 * s, .medium))
-                    .tracking(1.4 * s)
+                    .font(ZFont.mono(7 * set, .medium))
+                    .tracking(1.4 * set)
                     .foregroundStyle(Z.ink)
                     .lineLimit(1)
                     .fixedSize()
@@ -760,16 +953,16 @@ struct ClickWheel: View {
                     mark.phaseAnimator([0.0, 1.0]) { mark, glow in
                         mark
                             .opacity(0.5 + 0.5 * glow)
-                            .shadow(color: Z.ink.opacity(0.6 * glow), radius: 6 * s)
+                            .shadow(color: Z.ink.opacity(0.6 * glow), radius: 6 * set)
                     } animation: { _ in .easeInOut(duration: 1.1) }
                 } else {
                     mark
                         .opacity(linked ? 1 : 0.5)
-                        .shadow(color: Z.ink.opacity(linked ? 0.6 : 0), radius: 6 * s)
+                        .shadow(color: Z.ink.opacity(linked ? 0.6 : 0), radius: 6 * set)
                 }
             }
             .animation(.easeOut(duration: 0.4), value: linkStatus)
-            .frame(width: 66 * s, height: 46 * s)
+            .frame(width: 66 * set, height: 46 * set)
             .contentShape(Rectangle())
         }
         .buttonStyle(WheelKeyStyle(key: .menu, pressed: $pressedKey, highlight: false))
@@ -789,14 +982,13 @@ struct ClickWheel: View {
         Button { fire(key) } label: {
             ZStack {
                 GlyphShape(glyph: glyph)
-                    .stroke(Z.ink, style: glyphStroke(20 * s))
-                    .frame(width: 20 * s, height: 20 * s)
+                    .stroke(Z.ink, style: glyphStroke(20 * keySet))
+                    .frame(width: 20 * keySet, height: 20 * keySet)
                     .id(glyph)
                     .transition(.blurReplace)
             }
             .animation(.easeOut(duration: 0.2), value: glyph)
-            .rotationEffect(.degrees(glyphTurn))
-            .frame(width: 44 * s, height: 44 * s)
+            .frame(width: 44 * keySet, height: 44 * keySet)
             .contentShape(Circle())
         }
         .buttonStyle(WheelKeyStyle(key: key, pressed: $pressedKey))
@@ -807,19 +999,18 @@ struct ClickWheel: View {
         Button { fire(.playPause) } label: {
             ZStack {
                 GlyphShape(glyph: .pause)
-                    .stroke(Z.ink, style: glyphStroke(22 * s))
+                    .stroke(Z.ink, style: glyphStroke(22 * keySet))
                     .opacity(isPlaying ? 1 : 0)
                     .scaleEffect(isPlaying ? 1 : 0.4)
                     .rotationEffect(.degrees(isPlaying ? 0 : -90))
                 GlyphShape(glyph: .play)
-                    .stroke(Z.ink, style: glyphStroke(22 * s))
+                    .stroke(Z.ink, style: glyphStroke(22 * keySet))
                     .opacity(isPlaying ? 0 : 1)
                     .scaleEffect(isPlaying ? 0.4 : 1)
                     .rotationEffect(.degrees(isPlaying ? 90 : 0))
             }
-            .frame(width: 22 * s, height: 22 * s)
-            .rotationEffect(.degrees(glyphTurn))
-            .frame(width: 44 * s, height: 44 * s)
+            .frame(width: 22 * keySet, height: 22 * keySet)
+            .frame(width: 44 * keySet, height: 44 * keySet)
             .contentShape(Circle())
             .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isPlaying)
         }
@@ -840,142 +1031,20 @@ struct ClickWheel: View {
         }
     }
 
-    // MARK: Band
-
-    /// The wheel flattened into a band down the screen's right edge: its rim and glass face
-    /// run straight down, its right corners the display's, and the volume arc is a line beside
-    /// it that fills upward. Next, play and previous sit one above another. Slide a finger up
-    /// the band to turn it clockwise.
-    private func bandWheel(_ b: Band) -> some View {
-        let x0 = b.size.width - b.body
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
-                                           bottomTrailingRadius: b.bottom, topTrailingRadius: b.top)
-        let face = UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0,
-                                          bottomTrailingRadius: max(0, b.bottom - 6 * s),
-                                          topTrailingRadius: max(0, b.top - 6 * s))
-        let keyX = x0 + 6 * s + (b.body - 6 * s) / 2
-        return ZStack(alignment: .topLeading) {
-            dial
-            ZStack {
-                shape
-                    .fill(LinearGradient(stops: [
-                        .init(color: Color(dark: 0x0A090A, 0.98, light: 0xDCDADC, 0.98), location: 0),
-                        .init(color: Color(dark: 0x131113, 0.92, light: 0xEEECEE, 0.96), location: 0.45),
-                        .init(color: Color(dark: 0xFFFFFF, 0.1, light: 0xFFFFFF, 1), location: 1),
-                    ], startPoint: .leading, endPoint: .trailing)
-                    .shadow(.inner(color: .white.opacity(0.22), radius: 6 * s, x: 2 * s))
-                    .shadow(.inner(color: Z.shade(0.65, light: 0.14), radius: 10 * s, x: -8 * s)))
-                    .shadow(color: Z.shade(0.75, light: 0.16), radius: 25 * s, x: -12 * s)
-                Color.clear
-                    .glassEffect(.clear.interactive(), in: face)
-                    .padding(6 * s)
-                shape
-                    .strokeBorder(Z.rim.opacity(0.85), lineWidth: 6 * s)
-            }
-            .frame(width: b.body, height: b.size.height)
-            .offset(x: x0)
-
-            bandLine(b)
-
-            key(.next, glyph: sideKeys == .tracks ? .forward : .right, label: sideLabel(previous: false))
-                .position(x: keyX, y: b.next)
-            playKey
-                .position(x: keyX, y: b.play)
-            key(.previous, glyph: sideKeys == .tracks ? .back : .left, label: sideLabel(previous: true))
-                .position(x: keyX, y: b.previous)
-        }
-        .frame(width: b.size.width, height: b.size.height)
-        .offset(y: shake * 1.5)
-        .contentShape(Rectangle())
-        .coordinateSpace(.named(Self.space))
-        .simultaneousGesture(rotation)
-        .simultaneousGesture(catchGesture)
-    }
-
-    /// The volume arc, straightened: a line beside the band, lit from the bottom. Its labels
-    /// sit beside its ends, reading up, as the arc's do over its ends.
-    private func bandLine(_ b: Band) -> some View {
-        let x = b.size.width - b.body - 14 * s
-        let height = b.size.height
-        let between = volumeLive ? accum / feel.detent * volumePerClick : 0
-        let shown = min(100, max(0, Double(volume) + between))
-        let lit = b.lineBottom - (b.lineBottom - b.lineTop) * CGFloat(shown / 100)
-        let digits = String(volume)
-        let readout = "VOL " + String(repeating: " ", count: max(0, 3 - digits.count)) + digits + "%"
-        let letter = ArcLabel.advance(size: 10, weight: .regular) + 1
-        let labelX = x - 12 * s
-        func line(to end: CGFloat) -> Path {
-            Path { p in
-                p.move(to: CGPoint(x: x, y: b.lineBottom))
-                p.addLine(to: CGPoint(x: x, y: end))
-            }
-        }
-        func label(_ text: String) -> some View {
-            Text(text)
-                .font(ZFont.mono(10))
-                .tracking(1)
-                .lineLimit(1)
-                .fixedSize()
-                .contentTransition(.numericText())
-                .rotationEffect(.degrees(-90))
-        }
-        return ZStack(alignment: .topLeading) {
-            line(to: b.lineTop)
-                .stroke(Z.ink.opacity(0.09), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
-            Group {
-                line(to: lit)
-                    .stroke(Z.ink.opacity(volumeActive ? 0.8 : 0.42),
-                            style: StrokeStyle(lineWidth: (volumeActive ? 8 : 5) * s, lineCap: .round))
-                    .blur(radius: (volumeActive ? 8 : 5) * s)
-                    .opacity(volumeLive ? 1 : 0)
-                line(to: lit)
-                    .stroke(LinearGradient(colors: [Z.ink.opacity(0.4), Z.ink],
-                                           startPoint: UnitPoint(x: 0.5, y: b.lineBottom / height),
-                                           endPoint: UnitPoint(x: 0.5, y: min(lit, b.lineBottom - 1) / height)),
-                            style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
-                    .opacity(volumeLive ? 1 : 0)
-                line(to: lit)
-                    .stroke(Z.dim.opacity(0.45), style: StrokeStyle(lineWidth: 3 * s, lineCap: .round))
-                    .opacity(volumeLive ? 0 : 1)
-            }
-            .animation(nil, value: volume)
-
-            label(readout)
-                .foregroundStyle(volumeLive && volumeActive ? Z.ink : Z.dim)
-                .position(x: labelX, y: b.lineBottom - 2 - letter * CGFloat(readout.count) / 2)
-            label("TAS5825M")
-                .foregroundStyle(Z.dim)
-                .position(x: labelX, y: b.lineTop + 2 + letter * 8 / 2)
-        }
-        .opacity(volumeLive ? 1 : 0.55)
-        .frame(width: b.size.width, height: height)
-        .animation(.easeOut(duration: 0.25), value: volumeActive)
-        .animation(.easeOut(duration: 0.25), value: volumeLive)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     // MARK: Turning
 
-    /// The band's whole line is the arc's 100°.
-    private static let bandTurn = (volumeEnd - volumeStart) * .pi / 180
-
-    /// How far round the finger is, in radians clockwise from the right, about the wheel's
-    /// centre; on the band, how far up it is, the line's length being the arc's angle.
+    /// How far round the finger is, in radians clockwise from the right, about the wheel's centre.
     private func fingerAngle(_ p: CGPoint) -> Double {
-        if let band {
-            return -Double(p.y) * Self.bandTurn / Double(max(1, band.lineBottom - band.lineTop))
-        }
-        return atan2(p.y - R, p.x - R)
+        atan2(Double(p.y - centre.y), Double(p.x - centre.x))
     }
 
     private var rotation: some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .local)
             .onChanged { g in
-                let c = CGPoint(x: R, y: R)
+                let c = centre
                 if drag == nil {
                     let r = hypot(g.startLocation.x - c.x, g.startLocation.y - c.y)
-                    let onRing = band != nil || (r > Self.hubRadius * s && r < R + 12)
+                    let onRing = !isSunk && r > Self.hubRadius * s && r < R + 12
                     drag = Drag(angle: fingerAngle(g.startLocation),
                                 time: g.time, ignored: !onRing)
                     if onRing {
@@ -984,10 +1053,10 @@ struct ClickWheel: View {
                         runClock()
                     }
                 }
-                guard var t = drag, !t.ignored else { return }
+                guard var t = drag, !t.ignored, !isSunk else { return }
 
                 let a = fingerAngle(g.location)
-                if band == nil, hypot(g.location.x - c.x, g.location.y - c.y) < Self.hubRadius * s {
+                if hypot(g.location.x - c.x, g.location.y - c.y) < Self.hubRadius * s {
                     // Over the centre button the wheel holds still (near the middle a small
                     // slide is a big angle). It picks up again from where the finger comes out.
                     // Coming onto it, a part-turned click springs back, so the cursor settles on
@@ -1005,7 +1074,6 @@ struct ClickWheel: View {
                 var d = a - t.angle
                 if d > .pi { d -= 2 * .pi } else if d < -.pi { d += 2 * .pi }
                 t.angle = a
-                d *= turnGain
                 t.pending += d
                 let dt = g.time.timeIntervalSince(t.time)
                 if dt > 0.004 {
@@ -1015,12 +1083,11 @@ struct ClickWheel: View {
                 }
                 drag = t
 
-                if band == nil {
-                    let u = UnitPoint(x: g.location.x / diameter, y: g.location.y / diameter)
-                    withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.8)) {
-                        touch = u
-                        lightPoint = u
-                    }
+                let u = UnitPoint(x: (g.location.x - edge.rect.minX) / edge.rect.width,
+                                  y: (g.location.y - edge.rect.minY) / edge.rect.height)
+                withAnimation(.interactiveSpring(response: 0.22, dampingFraction: 0.8)) {
+                    touch = u
+                    lightPoint = u
                 }
                 turn(by: d)
                 clickOnce()
@@ -1050,8 +1117,8 @@ struct ClickWheel: View {
                     touchDown = true
                     turnedThisTouch = false
                 }
-                let c = CGPoint(x: R, y: R)
-                let onHub = band == nil && hypot(g.startLocation.x - c.x, g.startLocation.y - c.y) < Self.hubRadius * s
+                let c = centre
+                let onHub = hypot(g.startLocation.x - c.x, g.startLocation.y - c.y) < Self.hubRadius * s
                 if engine.isCoasting, !onHub { catchCoast() }
             }
             .onEnded { _ in

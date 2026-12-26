@@ -182,7 +182,7 @@ fun MenuRow(
         )
         CompositionLocalProvider(
             LocalContentColor provides z.muted.mix(z.page.copy(alpha = 0.65f), lit),
-            LocalTextStyle provides ZFont.mono(11f),
+            LocalTextStyle provides ZFont.small(11f),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 trailing()
@@ -420,11 +420,10 @@ enum class PullRole {
  * is gone a fifth of the way down, and the head comes in over the last fifth.
  */
 fun Modifier.pulled(role: PullRole, lift: () -> Float): Modifier = layoutId(role).graphicsLayer {
-    val t = lift().coerceIn(0f, 1f)
     alpha = when (role) {
         PullRole.Rows -> 1f
-        PullRole.Foot -> max(0f, 1 - t / 0.2f)
-        PullRole.Head -> max(0f, (t - 0.8f) / 0.2f)
+        PullRole.Foot -> max(0f, 1 - lift() / 0.2f)
+        PullRole.Head -> max(0f, (lift() - 0.8f) / 0.2f)
     }
 }
 
@@ -489,6 +488,9 @@ data class SlideTrack(val finger: Double, val direction: Int = 0, private val tu
     }
 }
 
+/** The corners of a pick that fills its part of the bar. */
+val FILLED_CORNER = 18.dp
+
 /** The pick's rectangle in a switcher `size` big with `count` slots, across it or (`vertical`) down it. */
 fun slotPick(size: Size, position: Double, count: Int, inset: Float, vertical: Boolean = false): Rect {
     if (vertical) {
@@ -505,13 +507,17 @@ fun slotPick(size: Size, position: Double, count: Int, inset: Float, vertical: B
  * The pick with its ends: round, except on the first and last options, where its corners
  * follow a tighter end of its bar (`firstEnd`/`lastEnd`, in pixels), turning from one to the
  * other between those options and their neighbours. Down the screen the first end is the top.
+ * `fills`: the pick fills its part of the bar, `inset` in from it all round, its corners `corner` round
+ * and its ends concentric with the bar's.
  */
 fun slotShape(
     size: Size, position: Double, count: Int, inset: Float,
-    firstEnd: Float? = null, lastEnd: Float? = null, vertical: Boolean = false,
+    firstEnd: Float? = null, lastEnd: Float? = null, vertical: Boolean = false, fills: Boolean = false,
+    corner: Float = 0f,
 ): RoundRect {
-    val pick = slotPick(size, position, count, inset, vertical)
-    val pill = min(pick.width, pick.height) / 2
+    // Pulled past an end, one that fills its part is held inside the bar.
+    val pick = slotPick(size, position, count, inset, vertical).let { if (fills) it.intersect(Rect(Offset.Zero, size).deflate(inset)) else it }
+    val pill = min(if (fills) corner else Float.MAX_VALUE, min(pick.width, pick.height) / 2)
     val p = position.toFloat()
     val left = firstEnd?.let { pill + (it - pill) * (1 - p).coerceIn(0f, 1f) } ?: pill
     val right = lastEnd?.let { pill + (it - pill) * (p - (count - 2)).coerceIn(0f, 1f) } ?: pill
@@ -539,9 +545,10 @@ fun Modifier.slotHighlight(
     firstEnd: Dp? = null,
     lastEnd: Dp? = null,
     vertical: Boolean = false,
+    fills: Boolean = false,
 ): Modifier = drawBehind {
     val c = cursor()
-    val shape = slotShape(size, c.position, count, inset.toPx(), firstEnd?.toPx(), lastEnd?.toPx(), vertical)
+    val shape = slotShape(size, c.position, count, inset.toPx(), firstEnd?.toPx(), lastEnd?.toPx(), vertical, fills, FILLED_CORNER.toPx())
     val g = c.glass.toFloat().coerceIn(0f, 1f)
     if (g < 1f) drawPath(Path().apply { addRoundRect(shape) }, palette.ink, alpha = 1 - g)
 }

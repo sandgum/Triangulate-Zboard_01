@@ -140,7 +140,7 @@ bool tud_audio_rx_done_isr(uint8_t port, uint16_t bytes, uint8_t function, uint8
 
 // The render task calls this at the amplifier's pace. It leaves silence in the
 // block until the buffer is half full, both at the start and after a dropout.
-void usb_read(int16_t *stereo, int frames)
+void usb_play(int16_t *stereo, int frames)
 {
     static bool primed;
     if (tud_audio_available() >= TARGET) primed = true;

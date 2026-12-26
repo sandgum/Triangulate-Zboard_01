@@ -95,6 +95,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as ZApp).store.updates.appOpened()
+    }
+
     override fun onResume() {
         super.onResume()
         // Notification access may have just been allowed in Settings.

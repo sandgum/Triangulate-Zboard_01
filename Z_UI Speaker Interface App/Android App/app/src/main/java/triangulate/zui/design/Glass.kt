@@ -12,7 +12,9 @@ package triangulate.zui.design
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -79,14 +81,31 @@ fun Modifier.glass(
     elevated: Boolean = kind == GlassKind.Regular,
     backdrop: Backdrop? = null,
 ): Modifier {
+    // Read as state: the library keeps its drawing until some it read changes, and a pane can
+    // change shape as it moves.
+    val shapeNow by rememberUpdatedState(shape)
+    return glass({ shapeNow }, palette, kind, tint, elevated, backdrop, bends = shape is CornerBasedShape)
+}
+
+/** Glass whose shape is read while drawing, for a pane that changes shape as the card is pulled. `bends`: it's a rounded rectangle, so it has the lens. */
+@Composable
+fun Modifier.glass(
+    shape: () -> Shape,
+    palette: Palette,
+    kind: GlassKind = GlassKind.Regular,
+    tint: Color? = null,
+    elevated: Boolean = kind == GlassKind.Regular,
+    backdrop: Backdrop? = null,
+    bends: Boolean = true,
+): Modifier {
     val shown = backdrop ?: LocalBackdrop.current ?: rememberPlainBackdrop(palette.background)
     val light = palette.light
     val surface = glassSurface(kind, light)
-    val bends = shape is CornerBasedShape
+    val shapeNow by rememberUpdatedState(shape)
     val regular = kind == GlassKind.Regular
     return drawBackdrop(
         backdrop = shown,
-        shape = { shape },
+        shape = { shapeNow() },
         effects = {
             vibrancy()
             blur((if (regular) 6.dp else 2.dp).toPx())

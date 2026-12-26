@@ -35,16 +35,32 @@ enum class InputSource(val wire: String, val title: String, val short: String, v
     }
 }
 
-enum class ChannelMode(val wire: String, val title: String, val detail: String) {
-    Stereo("stereo", "Stereo", "L / R"),
-    Mono("mono", "Mono", "L + R");
-
-    val toggled: ChannelMode get() = if (this == Stereo) Mono else Stereo
+/**
+ * What the board's two speaker outputs play. Two-way sends the bass to speaker A and the treble
+ * to speaker B, split at the crossover. On the wire (BLE_PROTOCOL.md) `ch` stays "mono" for it,
+ * so older apps still read it, and `ways` tells the two apart.
+ */
+enum class ChannelMode(val wire: String, val ways: Int, val title: String, val short: String, val detail: String) {
+    Stereo("stereo", 1, "Stereo 1-way", "Stereo", "L / R"),
+    Mono("mono", 1, "Mono 1-way", "Mono", "L + R"),
+    TwoWay("mono", 2, "Mono 2-way", "2-way", "A low / B high");
 
     companion object {
         fun fromWire(s: String): ChannelMode? = entries.firstOrNull { it.wire == s }
     }
 }
+
+/** Where two-way splits bass from treble, in Hz. */
+object Crossover {
+    const val MIN = 1_000
+    const val MAX = 8_000
+    const val STEP = 100
+
+    fun text(hz: Int): String = "%.1f kHz".format(hz / 1_000.0)
+}
+
+/** The Mode card's own rows, above the board's custom controls. */
+enum class ModeRow { Output, Crossover, Karaoke, Leds, Chimes, Board, Guide }
 
 /** Set by the Battery/USB switch on the board; the app only reports it. */
 enum class PowerSource(val wire: String, val title: String) {
@@ -152,10 +168,14 @@ class LiveReading {
 data class BoardState(
     val name: String = "Zboard_01",
     val firmware: String = "–",
+    /** The amplifier is on, not in standby. */
+    val isOn: Boolean = true,
     val volume: Int = 64,
     val input: InputSource = InputSource.Bluetooth,
     val available: Set<InputSource> = InputSource.entries.toSet(),
     val channel: ChannelMode = ChannelMode.Stereo,
+    /** Hz. Null until the board reports one: firmware before 0.5 has no crossover. */
+    val crossover: Int? = null,
     val power: PowerSource = PowerSource.UsbPD,
     // Kept in the store's LiveReading instead; the demo board simulates with them.
     val volts: Double = 20.0,
@@ -163,6 +183,13 @@ data class BoardState(
     val nowPlaying: NowPlaying = NowPlaying(),
     val eq: List<Int> = listOf(0, 0, 0, 0, 0),
     val led: Int = 40,
+    /**
+     * Volume of the board's own sounds, %, whatever the music's is. Null until the board reports
+     * one: firmware before 0.6 plays them as loud as the music last was.
+     */
+    val chime: Int? = null,
+    /** It installs signed releases without its buttons held (BLE_PROTOCOL.md §10). */
+    val takesReleases: Boolean = false,
     /** Karaoke mode, run by the ESP32. The app only switches it and shows it. */
     val karaoke: Boolean = false,
     /** Room correction (§8): the firmware can play the sweep, said by reporting its length. */
@@ -177,14 +204,29 @@ data class BoardState(
 ) {
     val watts: Double get() = volts * amps
 
+    /**
+     * The crossover's row is there only while there is one to set, and the chimes' if the
+     * firmware has a volume for them.
+     */
+    val modeRows: List<ModeRow>
+        get() = ModeRow.entries.filter {
+            when (it) {
+                ModeRow.Crossover -> channel == ChannelMode.TwoWay
+                ModeRow.Chimes -> chime != null
+                else -> true
+            }
+        }
+
     fun apply(p: BoardPatch): BoardState {
         var s = this
         p.name?.let { s = s.copy(name = it) }
         p.fw?.let { s = s.copy(firmware = it) }
+        p.on?.let { s = s.copy(isOn = it) }
         p.vol?.let { s = s.copy(volume = it.coerceIn(0, 100)) }
         p.input?.let { s = s.copy(input = it) }
         p.avail?.let { s = s.copy(available = it.toSet()) }
-        p.ch?.let { s = s.copy(channel = it) }
+        p.xo?.let { s = s.copy(crossover = it.coerceIn(Crossover.MIN, Crossover.MAX)) }
+        p.ch?.let { s = s.copy(channel = if (it == ChannelMode.Mono && p.ways == 2) ChannelMode.TwoWay else it) }
         p.src?.let { s = s.copy(power = it) }
         p.v?.let { s = s.copy(volts = it) }
         p.i?.let { s = s.copy(amps = it) }
@@ -198,6 +240,8 @@ data class BoardState(
         if (np != s.nowPlaying) s = s.copy(nowPlaying = np)
         p.eq?.let { if (it.size == 5) s = s.copy(eq = it.map { g -> g.coerceIn(-12, 12) }) }
         p.led?.let { s = s.copy(led = it.coerceIn(0, 100)) }
+        p.chime?.let { s = s.copy(chime = it.coerceIn(0, 100)) }
+        p.rel?.let { s = s.copy(takesReleases = it) }
         p.karaoke?.let { s = s.copy(karaoke = it) }
         p.cal?.let { s = s.copy(calStored = it) }
         p.calon?.let { s = s.copy(calOn = it) }
@@ -236,10 +280,15 @@ data class BoardState(
 data class BoardPatch(
     var name: String? = null,
     var fw: String? = null,
+    /** The amplifier is on, not in standby. */
+    var on: Boolean? = null,
     var vol: Int? = null,
     var input: InputSource? = null,
     var avail: List<InputSource>? = null,
     var ch: ChannelMode? = null,
+    /** 2 when mono is split between a woofer and a tweeter, and where, in Hz. */
+    var ways: Int? = null,
+    var xo: Int? = null,
     var src: PowerSource? = null,
     var v: Double? = null,
     var i: Double? = null,
@@ -251,6 +300,9 @@ data class BoardPatch(
     var dur: Double? = null,
     var eq: List<Int>? = null,
     var led: Int? = null,
+    var chime: Int? = null,
+    /** It takes signed releases without its buttons held (§10). */
+    var rel: Boolean? = null,
     var karaoke: Boolean? = null,
     var cal: Boolean? = null,
     var calon: Boolean? = null,
@@ -273,12 +325,15 @@ data class BoardPatch(
             val p = BoardPatch()
             p.name = o.str("name")
             p.fw = o.str("fw")
+            p.on = o.bool("on")
             p.vol = o.int("vol")
             p.input = o.str("in")?.let(InputSource::fromWire)
             p.avail = o.optJSONArray("avail")?.let { a ->
                 (0 until a.length()).mapNotNull { (a.opt(it) as? String)?.let(InputSource::fromWire) }
             }
             p.ch = o.str("ch")?.let(ChannelMode::fromWire)
+            p.ways = o.int("ways")
+            p.xo = o.int("xo")
             p.src = o.str("src")?.let(PowerSource::fromWire)
             p.v = o.num("v")
             p.i = o.num("i")
@@ -293,6 +348,8 @@ data class BoardPatch(
                 if (g.size == a.length()) g else null
             }
             p.led = o.int("led")
+            p.chime = o.int("chime")
+            p.rel = o.bool("rel")
             p.karaoke = o.bool("karaoke")
             p.cal = o.bool("cal")
             p.calon = o.bool("calon")
@@ -329,6 +386,8 @@ sealed class BoardCommand {
     data class Volume(val value: Int) : BoardCommand()
     data class Input(val source: InputSource) : BoardCommand()
     data class Channel(val mode: ChannelMode) : BoardCommand()
+    /** The two-way crossover, in Hz. */
+    data class SetCrossover(val hz: Int) : BoardCommand()
     data object Play : BoardCommand()
     data object Pause : BoardCommand()
     data object Next : BoardCommand()
@@ -337,6 +396,8 @@ sealed class BoardCommand {
     data class Seek(val seconds: Int) : BoardCommand()
     data class Eq(val gains: List<Int>) : BoardCommand()
     data class Led(val value: Int) : BoardCommand()
+    /** The volume of the board's own sounds. */
+    data class Chime(val value: Int) : BoardCommand()
     data class Karaoke(val on: Boolean) : BoardCommand()
     /** Room correction (§8): play the sweep, 1 bare, 2 through the staged set, 0 stop. */
     data class Measure(val mode: Int) : BoardCommand()
@@ -354,7 +415,8 @@ sealed class BoardCommand {
         Sync -> mapOf("cmd" to q("sync"))
         is Volume -> mapOf("cmd" to q("vol"), "value" to "$value")
         is Input -> mapOf("cmd" to q("in"), "value" to q(source.wire))
-        is Channel -> mapOf("cmd" to q("ch"), "value" to q(mode.wire))
+        is Channel -> mapOf("cmd" to q("ch"), "value" to q(mode.wire), "ways" to "${mode.ways}")
+        is SetCrossover -> mapOf("cmd" to q("xo"), "value" to "$hz")
         Play -> mapOf("cmd" to q("play"))
         Pause -> mapOf("cmd" to q("pause"))
         Next -> mapOf("cmd" to q("next"))
@@ -362,6 +424,7 @@ sealed class BoardCommand {
         is Seek -> mapOf("cmd" to q("seek"), "value" to "$seconds")
         is Eq -> mapOf("cmd" to q("eq"), "value" to gains.joinToString(",", "[", "]"))
         is Led -> mapOf("cmd" to q("led"), "value" to "$value")
+        is Chime -> mapOf("cmd" to q("chime"), "value" to "$value")
         is Karaoke -> mapOf("cmd" to q("karaoke"), "value" to "$on")
         is Measure -> mapOf("cmd" to q("measure"), "value" to "$mode")
         is CalSet -> mapOf(

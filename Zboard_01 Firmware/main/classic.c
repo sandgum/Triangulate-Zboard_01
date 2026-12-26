@@ -11,7 +11,7 @@
 static SemaphoreHandle_t lock;
 static track_t track = {.rate = 48000};
 static esp_avrc_conn_hdl_t controller, target;
-static bool connected, volume_subscribed;
+static bool connected, volume_subscribed, reports; // reports: the phone says when it pauses
 static int volume = 25, requested = -1;
 
 static void a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *p)
@@ -27,11 +27,13 @@ static void a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *p)
         }
         break;
     case ESP_A2D_AUDIO_STATE_EVT:
-        track.playing = p->audio_stat.state == ESP_A2D_AUDIO_STATE_STARTED;
+        // A phone also starts the stream for its own clicks and alerts.
+        if (!reports) track.playing = p->audio_stat.state == ESP_A2D_AUDIO_STATE_STARTED;
         break;
     case ESP_A2D_CONNECTION_STATE_EVT:
         if (p->conn_stat.state == ESP_A2D_CONNECTION_STATE_DISCONNECTED)
             track = (track_t){.rate = 48000};
+        else if (p->conn_stat.state == ESP_A2D_CONNECTION_STATE_CONNECTED) track.linked = true;
         break;
     default: break;
     }
@@ -45,19 +47,32 @@ static void metadata(void)
     esp_avrc_ct_send_register_notification_cmd_by_handle(controller, 2, ESP_AVRC_RN_TRACK_CHANGE, 0);
 }
 
+// Each request brings a single answer, when the phone next plays or pauses.
+static void watch(void)
+{
+    esp_avrc_ct_send_register_notification_cmd_by_handle(controller, 4, ESP_AVRC_RN_PLAY_STATUS_CHANGE, 0);
+}
+
 static void remote(esp_avrc_ct_cb_event_t event, esp_avrc_ct_cb_param_t *p)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
     switch (event) {
     case ESP_AVRC_CT_CONNECTION_STATE_EVT:
         connected = p->conn_stat.connected;
+        reports = false;
         controller = p->conn_stat.conn_hdl;
         if (connected) esp_avrc_ct_send_get_rn_capabilities_cmd_by_handle(controller, 0);
         break;
     case ESP_AVRC_CT_GET_RN_CAPABILITIES_RSP_EVT:
         metadata();
+        watch();
         break;
     case ESP_AVRC_CT_CHANGE_NOTIFY_EVT:
+        if (p->change_ntf.event_id == ESP_AVRC_RN_PLAY_STATUS_CHANGE) {
+            reports = true;
+            track.playing = p->change_ntf.event_parameter.playback == ESP_AVRC_PLAYBACK_PLAYING;
+            watch();
+        }
         if (p->change_ntf.event_id == ESP_AVRC_RN_TRACK_CHANGE) {
             track.title[0] = track.artist[0] = track.album[0] = 0;
             track.pos = track.dur = 0;
@@ -84,6 +99,7 @@ static void remote(esp_avrc_ct_cb_event_t event, esp_avrc_ct_cb_param_t *p)
         break;
     }
     case ESP_AVRC_CT_PLAY_STATUS_RSP_EVT:
+        reports = true;
         track.playing = p->play_status_rsp.play_status == ESP_AVRC_PLAYBACK_PLAYING;
         if (p->play_status_rsp.song_length != UINT32_MAX) track.dur = p->play_status_rsp.song_length;
         if (p->play_status_rsp.song_position != UINT32_MAX) track.pos = p->play_status_rsp.song_position;
@@ -144,7 +160,7 @@ void classic_key(uint8_t key)
     xSemaphoreTake(lock, portMAX_DELAY);
     if (connected) {
         for (int state = 0; state <= 1; state++)
-            esp_avrc_ct_send_passthrough_cmd_by_handle(controller, 4 + (label++ % 12), key, state);
+            esp_avrc_ct_send_passthrough_cmd_by_handle(controller, 5 + (label++ % 11), key, state);
     }
     xSemaphoreGive(lock);
 }

@@ -47,11 +47,14 @@ Every key is optional: send a **patch** holding only what changed. Unknown keys 
 |---|---|---|
 | `name` | string | Board name shown in the device sheet |
 | `fw` | string | Firmware version |
-| `on` | bool | Amplifier enabled. In standby the board still accepts sync and physically armed updates. |
+| `on` | bool | Amplifier enabled. In standby the board still accepts `sync`, `chime` and updates. |
 | `vol` | int 0–100 | Master volume, % (TAS5825M digital volume) |
+| `chime` | int 0–100 | Volume of the board's own sounds, on the same scale as `vol` but independent of it: at 50 they are as loud as with `vol` at 50. `0` turns them off. Default 50. **Sending it at all tells the app the firmware has it.** |
 | `in` | `"bt"` \| `"wifi"` \| `"line"` \| `"usb"` | Active input (Bluetooth, Wi-Fi, PCM1862 line-in, USB-C audio) |
 | `avail` | array of the input values above | Inputs usable right now. Missing ones are greyed out as "Not connected" (for example `line` with no jack inserted). |
-| `ch` | `"stereo"` \| `"mono"` | Output mode, L / R or L + R |
+| `ch` | `"stereo"` \| `"mono"` | Output mode, L / R or L + R. Two-way is `"mono"` with `ways` at 2. |
+| `ways` | 1 \| 2 | 2 when mono is split: bass on speaker A, treble on speaker B. 1 otherwise. Send it with `ch`. |
+| `xo` | int, Hz, 1000–8000 | The two-way crossover. **Sending it at all tells the app the firmware has two-way**; leave it out if it doesn't. |
 | `src` | `"pd"` \| `"bat"` | Power source from the Battery/USB switch (read-only in the app) |
 | `v` | number, volts | INA226 bus voltage |
 | `i` | number, amps | INA226 current. The app shows `v × i` as watts against a 100 W scale. |
@@ -68,6 +71,9 @@ Every key is optional: send a **patch** holding only what changed. Unknown keys 
 | `calon` | bool | The stored room correction is in use (false: bypassed) |
 | `meas` | int 0–2 | A measurement sweep is playing (1 bare, 2 through the staged set), 0 when not |
 | `ctl` | array of control objects | Custom controls: add one, or change one already shown (§9) |
+| `rel` | bool | `true` if this build takes signed releases without its buttons (0x06, §10). `false` or missing: only with the buttons held (0x01). |
+| `nonce` | string, 32 hex digits | Only after a `nonce` command: the number to sign for an update (§10) |
+| `load` | array of 4 ints | Only after a `load` command: mean and peak audio processing time in percent of the time there is, how often the amplifier ran out of sound, and free internal memory in KB. For testing; the app ignores it. |
 | `ctldel` | array of `id` strings | Custom controls to take away (§9). `["*"]` takes them all. |
 
 The app clamps `vol`, `led` and `eq` to these ranges, and ignores an `eq` array that is not 5 long.
@@ -81,7 +87,7 @@ The app clamps `vol`, `led` and `eq` to these ranges, and ignores an `eq` array 
 Example lines:
 
 ```json
-{"name":"Zboard_01","fw":"0.1.0","vol":64,"in":"bt","avail":["bt","wifi","usb"],"ch":"stereo","src":"pd","v":20.01,"i":0.42,"play":true,"title":"Lilac Static","artist":"Demo Signal","album":"Copper Pour","pos":158,"dur":222,"eq":[0,0,0,0,0],"led":40}
+{"name":"Zboard_01","fw":"0.1.0","vol":64,"in":"bt","avail":["bt","wifi","usb"],"ch":"stereo","ways":1,"xo":3000,"src":"pd","v":20.01,"i":0.42,"play":true,"title":"Lilac Static","artist":"Demo Signal","album":"Copper Pour","pos":158,"dur":222,"eq":[0,0,0,0,0],"led":40}
 {"pos":159}
 {"v":19.97,"i":1.33}
 ```
@@ -95,7 +101,8 @@ One object per line, always with a `cmd` key. Keys are sorted, so `value` comes 
 | Sync | `{"cmd":"sync"}` | Reply with the full state |
 | Volume | `{"cmd":"vol","value":66}` | Set volume 0–100, reply `{"vol":66}` |
 | Input | `{"cmd":"in","value":"line"}` | Switch source, reply `{"in":"line"}` plus new track info |
-| Output mode | `{"cmd":"ch","value":"mono"}` | Set L+R or L/R, reply `{"ch":"mono"}` |
+| Output mode | `{"cmd":"ch","value":"mono","ways":2}` | Set L/R (`"stereo"`), L+R (`"mono"`) or two-way (`"mono"` with `ways` 2), reply with `ch` and `ways`. Older apps leave `ways` out. While in two-way, ignore a `ch` without it: that app doesn't know a tweeter may be connected. Remember two-way when the power goes. |
+| Crossover | `{"cmd":"xo","value":3000}` | Set the two-way crossover, 1000–8000 Hz, reply with `xo`. Remember it. |
 | Play | `{"cmd":"play"}` | Resume, reply `{"play":true}` |
 | Pause | `{"cmd":"pause"}` | Pause, reply `{"play":false}` |
 | Next | `{"cmd":"next"}` | Skip forward, reply with the new `title`/`artist`/`album`/`pos`/`dur` |
@@ -103,6 +110,7 @@ One object per line, always with a `cmd` key. Keys are sorted, so `value` comes 
 | Seek | `{"cmd":"seek","value":95}` | Jump to that second of the track, reply `{"pos":95}`. AVRCP has no seek, so for a Bluetooth track just reply with the real `pos`: the app snaps back. (The app seeks Music app tracks on the phone itself.) |
 | EQ | `{"cmd":"eq","value":[6,4,0,-1,0]}` | Set all 5 band gains in dB, reply with `eq` |
 | LEDs | `{"cmd":"led","value":45}` | Set brightness 0–100, reply with `led` |
+| Chime volume | `{"cmd":"chime","value":50}` | Set the volume of the board's sounds, 0–100, reply with `chime`. Works in standby too. Remember it when the power goes. About 0.5 s after the last one, if the board is on, play the current input's sound once, so the user can hear the setting. |
 | Karaoke | `{"cmd":"karaoke","value":true}` | Turn karaoke mode on or off, reply `{"karaoke":true}`. What karaoke mode does is the firmware's: the app only switches it and shows it. Remember it across reconnects and report it in the full state. |
 | Room: sweep | `{"cmd":"measure","value":1}` | See §8 |
 | Room: stage a set | `{"cmd":"calset","pre":-1.5,"value":[[92,4.32,-6.1],[260,2.1,4.8]]}` | See §8 |
@@ -111,15 +119,17 @@ One object per line, always with a `cmd` key. Keys are sorted, so `value` comes 
 | Room: use or bypass | `{"cmd":"calon","value":false}` | See §8 |
 | Room: remove | `{"cmd":"calclear"}` | See §8 |
 | Custom control | `{"cmd":"ctl","id":"bass","value":55}` | See §9 |
+| Load | `{"cmd":"load"}` | Reply with the full state and `load`, counted since the last one. Only the Mac tool sends it. |
+| Number to sign | `{"cmd":"nonce"}` | See §10. Only the Mac updater sends it. |
 
 Ignore commands you don't recognise, and selecting an input that isn't in `avail`.
 
 ## 6. How the app behaves (so the firmware doesn't fight it)
 
 - **Optimistic UI.** The app shows a change as soon as the user makes it, then sends the command. The board's reply is the truth. If it clamps or refuses a value, send back what it actually applied and the app snaps to it.
-- **Throttle while turning.** For `vol`, `eq`, `led` and custom sliders, the app sends at once and then at most every 60 ms with the latest value while the wheel turns. The firmware will see bursts of up to about 16 commands a second.
+- **Throttle while turning.** For `vol`, `eq`, `led`, `chime`, `xo` and custom sliders, the app sends at once and then at most every 60 ms with the latest value while the wheel turns. The firmware will see bursts of up to about 16 commands a second.
 - **Seek once.** Scrubbing a track moves only the app's clock while the wheel turns. One `seek` goes out when the finger lifts and the wheel has stopped.
-- **Echo window.** For 0.5 s after the user last changed `vol`, `eq`, `led`, `pos` (a seek), `karaoke` or a custom control's value, the app ignores those keys from the board, so a slightly old echo can't make the wheel jump back. After that, the board's value wins.
+- **Echo window.** For 0.5 s after the user last changed `vol`, `eq`, `led`, `chime`, `xo`, `pos` (a seek), `karaoke` or a custom control's value, the app ignores those keys from the board, so a slightly old echo can't make the wheel jump back. After that, the board's value wins.
 - **Reconnect.** The app remembers the last board and reconnects to it. Every new connection starts with `sync`, so don't rely on state saved from an earlier connection.
 - **No board?** The app runs a built-in demo board until you connect a real one. The demo shows example values only.
 
@@ -132,7 +142,7 @@ Ignore commands you don't recognise, and selecting an input that isn't in `avail
 - [ ] `sync` → full state
 - [ ] A patch on every change, from any source (app, buttons, AVRCP)
 - [ ] `pos` once a second while playing; `v`/`i` at 2–4 Hz
-- [ ] Clamp `vol`, `led` to 0–100 and `eq` to −12…12, and echo what was applied
+- [ ] Clamp `vol`, `led`, `chime` to 0–100 and `eq` to −12…12, and echo what was applied
 - [ ] `karaoke` command and state key, remembered across reconnects
 - [ ] Room correction (§8): the sweep, a staged set, keep/drop/bypass/remove, and `sweep` in the full state once it all works
 - [ ] Custom controls (§9), if your firmware adds any: `ctl` in the full state, and a reply to every `ctl` command
@@ -211,7 +221,7 @@ When the amp is on, Bluetooth is selected and the ADC is present, the `mic` cust
 
 Connect to the board in Z_UI, then hold SW3 and SW4 together for 3 seconds. Amber LEDs indicate a 60-second window to begin one transfer on that connection. Choose a trusted ESP-IDF application binary in the device sheet. Keep the app open until the board accepts the image. The first installation requires a wired flash including the bootloader and partition table.
 
-Use one ATT write request per frame. Wait for the write response before sending the next frame. The board replies after processing the frame. All integers below are unsigned 32-bit little-endian. The opcode is one byte. There is no newline.
+Send each frame as one ATT write request and wait for its response, which the board gives after processing the frame. From 0.4.0, 0x02 frames can also go to Command without a response while a transfer is open. Send at most seven of those in a row, then one to the update characteristic with a response. It fails if any of them did. All integers below are unsigned 32-bit little-endian. The opcode is one byte. There is no newline.
 
 | Opcode | Remaining bytes | Action |
 |---|---|---|
@@ -219,7 +229,31 @@ Use one ATT write request per frame. Wait for the write response before sending 
 | 0x02 | Offset, then 1 to min(507, MTU − 8) image bytes | Append at the exact next offset, starting at zero |
 | 0x03 | None | Verify length, hash, ESP image and project name, then select the new boot partition |
 | 0x04 | None | Abort an incomplete transfer |
+| 0x05 | The 36 bytes of 0x01, then a raw 64-byte ECDSA P-256 signature | Same as 0x01, without the buttons (below) |
+| 0x06 | The 36 bytes of 0x01, then a raw 64-byte ECDSA P-256 signature | Same as 0x01, for a signed release, without the buttons (below) |
 
 Minimum ATT MTU is 40. The app uses a single connection and suspends normal commands during transfer. Any unsuccessful write ends the attempt. A disconnect, 30 seconds without a frame, or an invalid sequence abandons the incomplete slot. Reconnect and re-arm to retry from byte zero. After a successful final response, the board restarts after about 1.5 seconds. Check `fw` after reconnecting. Acceptance of the image precedes the new firmware's boot checks.
 
-The digest detects corruption. It does not authenticate the publisher. The prototype permits custom firmware and relies on physical arming and a trusted phone and file. Treat the BLE control service as local and unauthenticated.
+**Back on after an update (0.6.0).** An update puts the board in standby. If it was on when the update began, it comes back on by itself, with the same input and volume, once the new firmware has passed its checks, about 5 seconds after it starts. It also comes back on if the transfer fails or stops. A board that was in standby stays there. The board does this once, so firmware that cannot start is rolled back and does not try again.
+
+**Updates from a trusted computer (0.4.0).** A build can include the public key of one computer. That computer can start a transfer with 0x05 instead of 0x01, and nobody has to hold the buttons. The rest of the transfer is the same.
+
+1. Send `{"cmd":"nonce"}`. The state then carries `nonce`, a 16-byte random number as 32 hex digits, new for every connection. No `nonce` means older firmware or a build that trusts no computer.
+2. Sign these 68 bytes with ECDSA P-256 and SHA-256: the ASCII text `zboard_01 update`, the 16 bytes of the number, the 4-byte image length and the 32-byte image digest.
+3. Send 0x05. It needs an ATT MTU of at least 104. Each connection allows one attempt.
+
+**Signed releases (0.6.0).** Z_UI installs releases from GitHub by itself. The computer that holds the key signs each release once, so the signature covers no random number, and any phone can bring it. State has `rel` at `true` if the board can check it.
+
+1. In the repository `sandgum/Triangulate-Zboard_01`, a firmware release has the tag `firmware-x.y.z`, for example `firmware-0.6.0`. Its text is the notes for the user. Its assets are `zboard_01.bin`, the image, and `zboard_01.json`:
+
+   ```json
+   {"version":"0.6.0","size":1879376,"sha256":"<64 hex digits>","signature":"<base64 of 64 bytes>"}
+   ```
+
+2. Check the image's length and SHA-256 against that file.
+3. Send 0x06 with the image length, the digest and the signature, 101 bytes in all. It needs an ATT MTU of at least 104. The write fails if the signature is wrong. The signature is ECDSA P-256 with SHA-256 over these 53 bytes: the ASCII text `zboard_01 release`, the 4-byte image length and the 32-byte image digest.
+4. Send the image with 0x02 and 0x03 as usual. The board refuses 0x03 unless the image's version is higher than the one it runs, compared as three numbers. That keeps an old release from being sent again. 0x01 and 0x05 can still install any version.
+
+Without `rel`, use 0x01 and ask the user to hold the buttons.
+
+The digest detects corruption. On its own it does not authenticate the publisher. With 0x01, the prototype permits custom firmware and relies on physical arming and a trusted phone and file. Treat the BLE control service as local and unauthenticated.

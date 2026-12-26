@@ -369,3 +369,12 @@ void separator_sample(separator_t *s, stem_t stem, float *l, float *r)
     if (!(s->pos&(HOP-1))) frame(s);
 }
 #endif
+
+void separator_block(separator_t *s, stem_t stem, const int16_t *in, float *out, int frames)
+{
+    for (int i=0; i<frames; i++, in+=2, out+=2) {
+        out[0] = in[0];
+        out[1] = in[1];
+        separator_sample(s,stem,out,out+1);
+    }
+}

@@ -80,13 +80,50 @@ enum InputSource: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// What the board's two speaker outputs play. Two-way sends the bass to speaker A and the
+/// treble to speaker B, split at the crossover.
 enum ChannelMode: String, Codable {
-    case stereo, mono
+    case stereo, mono, twoWay
 
-    var name: String { self == .stereo ? "Stereo" : "Mono" }
-    var detail: String { self == .stereo ? "L / R" : "L + R" }
-    var toggled: ChannelMode { self == .stereo ? .mono : .stereo }
+    var name: String {
+        switch self {
+        case .stereo: "Stereo 1-way"
+        case .mono: "Mono 1-way"
+        case .twoWay: "Mono 2-way"
+        }
+    }
+
+    var short: String {
+        switch self {
+        case .stereo: "Stereo"
+        case .mono: "Mono"
+        case .twoWay: "2-way"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .stereo: "L / R"
+        case .mono: "L + R"
+        case .twoWay: "A low / B high"
+        }
+    }
+
+    /// On the wire (BLE_PROTOCOL.md): `ch` stays "mono" for two-way, so older apps still read it.
+    var wire: String { self == .stereo ? "stereo" : "mono" }
+    var ways: Int { self == .twoWay ? 2 : 1 }
 }
+
+/// Where two-way splits bass from treble, in Hz.
+enum Crossover {
+    static let range = 1_000...8_000
+    static let step = 100
+
+    static func text(_ hz: Int) -> String { String(format: "%.1f kHz", Double(hz) / 1_000) }
+}
+
+/// The Mode card's own rows, above the board's custom controls.
+enum ModeRow { case output, crossover, karaoke, leds, chimes, board, guide }
 
 /// Set by the Battery/USB switch on the board; the app only reports it.
 enum PowerSource: String, Codable {
@@ -225,10 +262,14 @@ struct ControlPatch: Decodable, Equatable {
 struct BoardState: Equatable {
     var name = "Zboard_01"
     var firmware = "–"
+    /// The amplifier is on, not in standby.
+    var isOn = true
     var volume = 64
     var input: InputSource = .bluetooth
     var available: Set<InputSource> = Set(InputSource.allCases)
     var channel: ChannelMode = .stereo
+    /// Hz. Nil until the board reports one: firmware before 0.5 has no crossover.
+    var crossover: Int?
     var power: PowerSource = .usbPD
     // What the board reports many times a second. The store keeps these in its LiveReading
     // instead, and leaves them out of its BoardState; the demo board simulates with them.
@@ -237,6 +278,11 @@ struct BoardState: Equatable {
     var nowPlaying = NowPlaying()
     var eq = [0, 0, 0, 0, 0]  // dB per band
     var led = 40              // WS2812B brightness, %
+    /// Volume of the board's own sounds, %, whatever the music's is. Nil until the board reports
+    /// one: firmware before 0.6 plays them as loud as the music last was.
+    var chime: Int?
+    /// It installs signed releases without its buttons held (BLE_PROTOCOL.md §10).
+    var takesReleases = false
     /// Karaoke mode, run by the ESP32. The app only switches it and shows it.
     var karaoke = false
     /// Room correction (BLE_PROTOCOL.md §8). `canCalibrate`: the firmware can play the
@@ -252,13 +298,21 @@ struct BoardState: Equatable {
 
     var watts: Double { volts * amps }
 
+    /// The crossover's row is there only while there is one to set, and the chimes' if the
+    /// firmware has a volume for them.
+    var modeRows: [ModeRow] {
+        [.output] + (channel == .twoWay ? [.crossover] : []) + [.karaoke, .leds] + (chime == nil ? [] : [.chimes]) + [.board, .guide]
+    }
+
     mutating func apply(_ p: BoardPatch) {
         if let v = p.name { name = v }
         if let v = p.fw { firmware = v }
+        if let v = p.on { isOn = v }
         if let v = p.vol { volume = min(100, max(0, v)) }
         if let v = p.input { input = v }
         if let v = p.avail { available = Set(v) }
-        if let v = p.ch { channel = v }
+        if let v = p.xo { crossover = min(Crossover.range.upperBound, max(Crossover.range.lowerBound, v)) }
+        if let v = p.ch { channel = v == .mono && p.ways == 2 ? .twoWay : v }
         if let v = p.src { power = v }
         if let v = p.v { volts = v }
         if let v = p.i { amps = v }
@@ -270,6 +324,8 @@ struct BoardState: Equatable {
         if let v = p.dur { nowPlaying.duration = v }
         if let v = p.eq, v.count == 5 { eq = v.map { min(12, max(-12, $0)) } }
         if let v = p.led { led = min(100, max(0, v)) }
+        if let v = p.chime { chime = min(100, max(0, v)) }
+        if let v = p.rel { takesReleases = v }
         if let v = p.karaoke { karaoke = v }
         if let v = p.cal { calStored = v }
         if let v = p.calon { calOn = v }
@@ -303,10 +359,14 @@ struct BoardState: Equatable {
 struct BoardPatch: Decodable {
     var name: String?
     var fw: String?
+    var on: Bool?
     var vol: Int?
     var input: InputSource?
     var avail: [InputSource]?
     var ch: ChannelMode?
+    /// 2 when mono is split between a woofer and a tweeter, and where, in Hz.
+    var ways: Int?
+    var xo: Int?
     var src: PowerSource?
     var v: Double?
     var i: Double?
@@ -318,6 +378,8 @@ struct BoardPatch: Decodable {
     var dur: Double?
     var eq: [Int]?
     var led: Int?
+    var chime: Int?
+    var rel: Bool?
     var karaoke: Bool?
     var cal: Bool?
     var calon: Bool?
@@ -330,7 +392,7 @@ struct BoardPatch: Decodable {
     var ctldel: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case name, fw, vol, input = "in", avail, ch, src, v, i, play, title, artist, album, pos, dur, eq, led, karaoke
+        case name, fw, on, vol, input = "in", avail, ch, ways, xo, src, v, i, play, title, artist, album, pos, dur, eq, led, chime, rel, karaoke
         case cal, calon, meas, sweep, fs
         case ctl, ctldel
     }
@@ -342,11 +404,15 @@ enum BoardCommand: Equatable {
     case volume(Int)
     case input(InputSource)
     case channel(ChannelMode)
+    /// The two-way crossover, in Hz.
+    case crossover(Int)
     case play, pause, next, previous
     /// Jump to this second of the track.
     case seek(Int)
     case eq([Int])
     case led(Int)
+    /// The volume of the board's own sounds.
+    case chime(Int)
     case karaoke(Bool)
     /// Room correction (BLE_PROTOCOL.md §8). Play the measurement sweep: 1 through the bare
     /// speaker, 2 through the staged set, 0 stop.
@@ -369,7 +435,8 @@ enum BoardCommand: Equatable {
         case .sync: ["cmd": "sync"]
         case .volume(let v): ["cmd": "vol", "value": v]
         case .input(let s): ["cmd": "in", "value": s.rawValue]
-        case .channel(let c): ["cmd": "ch", "value": c.rawValue]
+        case .channel(let c): ["cmd": "ch", "value": c.wire, "ways": c.ways]
+        case .crossover(let hz): ["cmd": "xo", "value": hz]
         case .play: ["cmd": "play"]
         case .pause: ["cmd": "pause"]
         case .next: ["cmd": "next"]
@@ -377,6 +444,7 @@ enum BoardCommand: Equatable {
         case .seek(let t): ["cmd": "seek", "value": t]
         case .eq(let g): ["cmd": "eq", "value": g]
         case .led(let v): ["cmd": "led", "value": v]
+        case .chime(let v): ["cmd": "chime", "value": v]
         case .karaoke(let on): ["cmd": "karaoke", "value": on]
         case .measure(let mode): ["cmd": "measure", "value": mode]
         case .calSet(let pre, let filters):

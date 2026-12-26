@@ -2,7 +2,8 @@
 //  DeviceSheet.swift
 //  Z_UI Speaker Interface
 //
-//  Find and connect to a board. Shows the board's own 3D model.
+//  Find and connect to a board, and keep its firmware up to date. The board's own 3D model has
+//  most of the sheet.
 //
 
 import SwiftUI
@@ -11,126 +12,354 @@ import UniformTypeIdentifiers
 
 struct DeviceSheet: View {
     @Environment(BoardStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     @State private var choosingFirmware = false
+    /// The user asked for a check: its answer shows for a moment.
+    @State private var asked = false
+    @State private var controlsHeight = Z.rowHeight
 
     var body: some View {
-        VStack(spacing: 18) {
-            BoardModelView()
-                .frame(height: 210)
-
-            VStack(spacing: 6) {
-                Text(store.state.name)
-                    .font(ZFont.orbitron(16))
-                    .tracking(2.4)
-                    .foregroundStyle(Z.ink)
-                Text(subtitle)
-                    .font(ZFont.mono(11))
-                    .foregroundStyle(Z.muted)
-                    .multilineTextAlignment(.center)
-                    .contentTransition(.interpolate)
-            }
-            .animation(.smooth, value: subtitle)
-
-            if !store.updateNote.isEmpty {
-                Text(store.updateNote)
-                    .font(ZFont.mono(11))
-                    .foregroundStyle(Z.ink)
-                    .multilineTextAlignment(.center)
-            }
-            if store.status == .connected && !store.updating {
-                VStack(spacing: 6) {
-                    Button("Update firmware") { choosingFirmware = true }
-                        .font(ZFont.inter(15, .medium))
-                        .buttonStyle(.glass)
-                    Text("Hold both buttons for 3 seconds, then choose a trusted zboard_01.bin. Keep the app open.")
-                        .font(ZFont.mono(11))
-                        .foregroundStyle(Z.muted)
-                        .multilineTextAlignment(.center)
+        WholeSheet { size, inset in
+            let place = SheetPlaces(size: size, inset: inset, controls: controlsHeight)
+            ZStack(alignment: .topLeading) {
+                BoardModelView()
+                    .frame(width: place.model.width, height: place.model.height)
+                    .offset(x: place.model.minX, y: place.model.minY)
+                Group {
+                    if place.beside { column } else { foot }
                 }
-            }
-
-            VStack(spacing: 8) {
-                ForEach(store.discovered) { board in
-                    Button { store.connect(board) } label: {
-                        HStack(spacing: 10) {
-                            StatusDot(on: store.connectedID == board.id,
-                                      pulsing: store.status == .connecting)
-                            Text(board.name)
-                                .font(ZFont.inter(15, .medium))
-                                .foregroundStyle(Z.ink)
-                            Spacer()
-                            Text("\(board.rssi) dBm")
-                                .font(ZFont.mono(10))
-                                .foregroundStyle(Z.muted)
-                        }
-                        .padding(.horizontal, 18)
-                        .frame(height: 48)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                    }
-                    .buttonStyle(PressScaleStyle(scale: 0.97))
-                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+                .frame(width: place.controls.width, height: place.beside ? place.controls.height : nil)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    if !place.beside { controlsHeight = height }
                 }
-                if store.discovered.isEmpty {
-                    Text(store.isScanning ? "Looking for boards…" : "Tap Find boards to search nearby")
-                        .font(ZFont.mono(11))
-                        .foregroundStyle(Z.dim)
-                        .frame(height: 44)
-                }
+                .offset(x: place.controls.minX, y: place.beside ? place.controls.minY : size.height - SheetPlaces.margin - controlsHeight)
             }
-            .animation(.spring(response: 0.4, dampingFraction: 0.75), value: store.discovered)
-            .disabled(store.updating)
-
-            // The buttons sit at the sheet's foot, as far in from its bottom as from its sides,
-            // with corners concentric with the sheet's own.
-            Spacer(minLength: 0)
-
-            GlassEffectContainer(spacing: 12) {
-                HStack(spacing: 12) {
-                    Button {
-                        store.isScanning ? store.stopScan() : store.scan()
-                    } label: {
-                        Text(store.isScanning ? "Stop" : "Find boards")
-                            .font(ZFont.inter(15, .medium))
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .contentShape(Self.footShape)
-                    }
-                    .buttonStyle(PressScaleStyle(scale: 0.97))
-                    .glassEffect(.regular.interactive(), in: Self.footShape)
-
-                    Button {
-                        store.status == .connected ? store.disconnect() : store.startDemo()
-                    } label: {
-                        Text(store.status == .connected ? "Disconnect" : "Demo board")
-                            .font(ZFont.inter(15, .medium))
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .contentShape(Self.footShape)
-                    }
-                    .buttonStyle(PressScaleStyle(scale: 0.97))
-                    .glassEffect(.regular.interactive(), in: Self.footShape)
-                }
-            }
-            .foregroundStyle(Z.ink)
-            .sensoryFeedback(.success, trigger: store.status == .connected)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
-        .padding(24)
+        .foregroundStyle(Z.ink)
+        .animation(.smooth(duration: 0.35), value: controlsHeight)
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: others)
+        .sensoryFeedback(.success, trigger: store.status == .connected)
         .presentationDetents([.medium, .large])
-        .fileImporter(isPresented: $choosingFirmware, allowedContentTypes: [.data]) { result in
-            if case .success(let url) = result { store.installFirmware(url) }
-        }
         .presentationDragIndicator(.visible)
+        .fileImporter(isPresented: $choosingFirmware, allowedContentTypes: [.data]) { result in
+            if case .success(let url) = result { store.updates.install(file: url) }
+        }
+        .onDisappear { store.stopScan() }
     }
 
-    /// Concentric with the sheet's corners, whatever its size and detent.
+    // MARK: The controls
+
+    /// Under the model: the board's name and its buttons in one row, with news above it.
+    private var foot: some View {
+        VStack(spacing: 12) {
+            news
+            boards
+            HStack(spacing: 8) {
+                title
+                Spacer(minLength: 4)
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        mainButton.fixedSize()
+                        moreButton
+                    }
+                }
+            }
+        }
+    }
+
+    /// Beside the model: the name level with the board, and the buttons at the sheet's foot.
+    private var column: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Spacer(minLength: 0)
+            title
+            news
+            boards
+            Spacer(minLength: 0)
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    mainButton
+                    moreButton
+                }
+            }
+        }
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(store.state.name)
+                .font(ZFont.orbitron(16))
+                .tracking(2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(subtitle)
+                .font(ZFont.small(11))
+                .foregroundStyle(Z.muted)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .contentTransition(.interpolate)
+        }
+        .animation(.smooth, value: subtitle)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The board's firmware: an update, or the answer to a check.
+    @ViewBuilder private var news: some View {
+        if store.updates.words != nil {
+            UpdateStrip(updates: store.updates)
+                .padding(.horizontal, Z.rowTextInset)
+                .padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: Z.rowHeight / 2).fill(Z.ink.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: Z.rowHeight / 2).strokeBorder(Z.ink.opacity(0.12), lineWidth: 1))
+                .transition(.opacity)
+        } else if asked {
+            Text(store.updates.checkNote)
+                .font(ZFont.small(11))
+                .foregroundStyle(Z.muted)
+                .contentTransition(.interpolate)
+                .animation(.smooth, value: store.updates.checkNote)
+                .transition(.opacity)
+        }
+    }
+
+    /// Boards nearby, other than the one that's connected.
+    private var others: [DiscoveredBoard] {
+        store.discovered.filter { store.status != .connected || $0.id != store.connectedID }
+    }
+
+    @ViewBuilder private var boards: some View {
+        if !others.isEmpty {
+            let row: CGFloat = 48, gap: CGFloat = 8
+            ScrollView {
+                VStack(spacing: gap) {
+                    ForEach(others) { board in
+                        Button { store.connect(board) } label: {
+                            HStack(spacing: 10) {
+                                StatusDot(on: false, pulsing: store.status == .connecting)
+                                Text(board.name)
+                                    .font(ZFont.inter(15, .medium))
+                                    .lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text("\(board.rssi) dBm")
+                                    .font(ZFont.small(10))
+                                    .foregroundStyle(Z.muted)
+                            }
+                            .padding(.horizontal, 18)
+                            .frame(height: row)
+                            .background(Capsule().fill(Z.ink.opacity(0.06)))
+                            .overlay(Capsule().strokeBorder(Z.ink.opacity(0.12), lineWidth: 1))
+                            .contentShape(.capsule)
+                        }
+                        .buttonStyle(PressScaleStyle(scale: 0.97))
+                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            // Two at a time; more scroll, the next one showing that there are.
+            .frame(height: (row + gap) * min(2.5, CGFloat(others.count)) - gap)
+            .disabled(store.updates.phase.isBusy)
+        }
+    }
+
+    private var mainButton: some View {
+        Button {
+            if store.isScanning { store.stopScan() }
+            else if store.status == .connected { store.disconnect() }
+            else { store.scan() }
+        } label: {
+            Text(store.isScanning ? "Stop" : store.status == .connected ? "Disconnect" : "Find boards")
+                .font(ZFont.inter(15, .medium))
+                .lineLimit(1)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, minHeight: Z.rowHeight)
+                .contentShape(Self.footShape)
+        }
+        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .glassEffect(.regular.interactive(), in: Self.footShape)
+        .disabled(store.updates.phase.isBusy)
+    }
+
+    /// Everything that isn't needed often.
+    private var moreButton: some View {
+        Menu {
+            if store.status == .connected {
+                Button("Find other boards", systemImage: "antenna.radiowaves.left.and.right") { store.scan() }
+            }
+            if store.status != .demo && store.status != .connected {
+                Button("Use the demo board", systemImage: "play.circle") { store.startDemo() }
+            }
+            Button("Setup guide", systemImage: "questionmark.circle") {
+                dismiss()
+                withAnimation(.smooth(duration: 0.5)) { store.openGuide() }
+            }
+            Section("Firmware") {
+                Button("Check for updates", systemImage: "arrow.clockwise") { ask() }
+                Toggle("Update automatically", isOn: Bindable(store.updates).automatic)
+                if store.status == .connected {
+                    Button("Choose a file…", systemImage: "folder") { choosingFirmware = true }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: Z.rowHeight, height: Z.rowHeight)
+                .contentShape(Self.footShape)
+        }
+        .tint(Z.ink)
+        .glassEffect(.regular.interactive(), in: Self.footShape)
+        .disabled(store.updates.phase.isBusy)
+        .accessibilityLabel("More")
+    }
+
+    private func ask() {
+        asked = true
+        store.updates.check()
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            withAnimation(.smooth) { asked = false }
+        }
+    }
+
+    /// The buttons sit at the sheet's foot, as far in from its bottom as from its sides, with
+    /// corners concentric with the sheet's own, whatever its size and detent.
     private static let footShape = ConcentricRectangle(corners: .concentric(minimum: .fixed(16)), isUniform: true)
 
     private var subtitle: String {
-        if let note = store.bluetoothNote, store.status != .connected { return note + " · using the demo board" }
+        if store.isScanning { return "Looking for boards…" }
+        if let note = store.bluetoothNote, store.status != .connected { return note + " · demo board" }
         switch store.status {
-        case .demo: return "Demo board · no hardware connected"
+        case .demo: return "Demo · no board connected"
         case .connecting: return "Connecting…"
-        case .connected: return "Connected · firmware \(store.state.firmware)"
-        case .offline: return "Offline · the board went out of range"
+        case .connected: return "Connected · \(store.state.firmware)"
+        case .offline: return "Offline · out of range"
         }
+    }
+}
+
+/// Where the board sheet puts its model and its controls. The model gets everything the controls
+/// don't need, out to the sheet's edges; they go beside it where that leaves it clearly bigger.
+struct SheetPlaces {
+    var beside: Bool
+    var model: CGRect
+    var controls: CGRect
+
+    /// The controls' distance from the sheet's edges.
+    static let margin: CGFloat = 24
+    /// Clear of the grabber.
+    private static let top: CGFloat = 10
+    private static let gap: CGFloat = 8
+
+    /// `controls`: how tall they are under the model.
+    init(size: CGSize, inset: EdgeInsets, controls height: CGFloat) {
+        let W = size.width, H = size.height
+        let under = CGSize(width: W, height: max(80, H - Self.top - Self.gap - height - Self.margin))
+        let column = min(300, max(236, W * 0.36))
+        // The controls go on the side with nothing in its way: the front camera is on the other.
+        let right = inset.leading >= inset.trailing
+        let taken = column + Self.margin + max(0, right ? inset.trailing : inset.leading)
+        let side = CGSize(width: max(80, W - taken), height: H - 2 * Self.top)
+        // Judged with nothing extra showing, so an update coming in doesn't move everything.
+        let usual = CGSize(width: W, height: H - Self.top - Self.gap - Z.rowHeight - Self.margin)
+        beside = Turntable.boardWidth(in: side) > 1.1 * Turntable.boardWidth(in: usual)
+        if beside {
+            model = CGRect(x: right ? 0 : taken, y: Self.top, width: side.width, height: side.height)
+            controls = CGRect(x: right ? W - taken : taken - column, y: Self.margin, width: column, height: H - 2 * Self.margin)
+        } else {
+            model = CGRect(x: 0, y: Self.top, width: under.width, height: under.height)
+            controls = CGRect(x: Self.margin, y: H - Self.margin - height, width: W - 2 * Self.margin, height: height)
+        }
+    }
+}
+
+/// A sheet's content over the whole sheet, told its size and what the system keeps clear of. On
+/// the iPhone Duo's front display that's a strip all the way down one side, for a status bar
+/// that's only at its top.
+struct WholeSheet<Content: View>: View {
+    @ViewBuilder let content: (CGSize, EdgeInsets) -> Content
+
+    var body: some View {
+        GeometryReader { geo in
+            let inset = geo.safeAreaInsets
+            content(CGSize(width: geo.size.width + inset.leading + inset.trailing,
+                           height: geo.size.height + inset.top + inset.bottom), inset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+        }
+    }
+}
+
+/// How the board's firmware update is going: in the banner over the card, and in the board sheet.
+struct UpdateStrip: View {
+    let updates: FirmwareUpdates
+
+    var body: some View {
+        if let words = updates.words {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(words.title)
+                            .font(ZFont.inter(15, .medium))
+                            .foregroundStyle(Z.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Text(words.detail)
+                            .font(ZFont.small(11))
+                            .foregroundStyle(Z.muted)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .monospacedDigit()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let action = words.action {
+                        Button { updates.install() } label: {
+                            Text(action)
+                                .font(ZFont.inter(14, .medium))
+                                .foregroundStyle(Z.page)
+                                .padding(.horizontal, 14)
+                                .frame(height: 32)
+                                .background(Capsule().fill(Z.ink))
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(PressScaleStyle(scale: 0.94))
+                    }
+                }
+                if case .installing(let share) = updates.phase {
+                    TickRow(lit: Int((share * Double(TickRow.standard)).rounded()), animated: false)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Says that there's a click wheel behind the card, and where to push the card back from for it.
+struct WheelHint: View {
+    let push: Axis
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: push == .vertical ? "arrow.up" : "arrow.left")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(Z.page)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Z.ink))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Click wheel navigation")
+                    .font(ZFont.inter(15, .medium))
+                    .foregroundStyle(Z.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(push == .vertical ? "Drag this card’s bottom bar up." : "Drag this card’s right-hand bar left.")
+                    .font(ZFont.plain(15))
+                    .foregroundStyle(Z.ink.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .onAppear { AccessibilityNotification.Announcement("There’s a click wheel too. Shrink the card to bring it out.").post() }
     }
 }
 
@@ -140,27 +369,17 @@ struct DeviceSheet: View {
 /// A drag that's more down than sideways is left to the sheet, so it can be swiped away here too.
 struct BoardModelView: View {
     @State private var turntable = Turntable()
+    /// The board has been drawn, and comes into view.
+    @State private var shown = false
+    /// It's taking a while: say so.
+    @State private var slow = false
 
     var body: some View {
         GeometryReader { geo in
             let aspect = Float(max(geo.size.width, 1) / max(geo.size.height, 1))
             RealityView { content in
-                guard let model = try? await ModelEntity(named: "Zboard_01") else { return }
-                let bounds = model.visualBounds(relativeTo: nil)
-                let extent = max(bounds.extents.x, max(bounds.extents.y, bounds.extents.z))
-                model.position = -bounds.center
-
-                // The file is Z-up (KiCad's board normal) and RealityKit loads it Y-up, so here
-                // the board's normal is Y. Stand the board up on its edge, turned half a turn
-                // about its normal so the green terminal blocks are along the top.
-                let flat = Entity()
-                flat.addChild(model)
-                flat.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
-                    * simd_quatf(angle: Turntable.boardTurn, axis: [0, 1, 0])
-
-                let pivot = Entity()
-                pivot.addChild(flat)
-                pivot.scale = SIMD3(repeating: 1 / max(extent, 0.0001))
+                guard let stand = await BoardModel.stand() else { return }
+                let pivot = stand.pivot
                 content.add(pivot)
 
                 let camera = PerspectiveCamera()
@@ -168,14 +387,28 @@ struct BoardModelView: View {
                 content.add(camera)
 
                 turntable.attach(pivot: pivot, camera: camera, aspect: aspect)
+                // Its first frames take longest, with everything still to be readied for drawing:
+                // it stays out of sight for those, and so never jumps in part way.
+                var frames = 0
                 turntable.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
                     turntable.tick(Float(event.deltaTime))
+                    frames += 1
+                    if frames == 4 { withAnimation(.smooth(duration: 0.6)) { shown = true } }
                 }
             } update: { _ in
                 turntable.frame(aspect: aspect)
-            } placeholder: {
-                ProgressView().tint(Z.muted)
             }
+            .scaleEffect(shown ? 1 : 0.92)
+            .opacity(shown ? 1 : 0)
+            .overlay {
+                ProgressView().tint(Z.muted)
+                    .opacity(slow && !shown ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.3), value: slow)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(1))
+            slow = true
         }
         .gesture(SidewaysPan(
             onChange: { dx in turntable.drag(by: Float(dx) * 0.012) },
@@ -187,13 +420,15 @@ struct BoardModelView: View {
 /// Spins the board model. Shared by the gesture and RealityKit's frame updates.
 @MainActor
 final class Turntable {
-    static let fov: Float = 34
-    /// The board's turn about its own normal (KiCad's Z), putting the terminal blocks on top.
-    static let boardTurn: Float = .pi
+    /// A long lens: up close, the edge turning toward the camera would need room of its own, and
+    /// the board would come out smaller.
+    static let fov = BoardCamera.fov
     /// Turntable pace, radians a second.
     private static let cruise: Float = 0.35
-    /// Camera height over the board, as a slope: about 27° down onto it.
-    private static let elevation: Float = atan2(0.75, 1.45)
+    /// The camera looks 14° down onto the board: enough to see its depth, and little enough that
+    /// it stays big.
+    private static let elevation: Float = 14 * .pi / 180
+    private static let margin: Float = 1.06
 
     var subscription: Any?
     private weak var pivot: Entity?
@@ -202,6 +437,31 @@ final class Turntable {
     private var low: Float = -0.1
     private var high: Float = 0.1
     private var aspect: Float = 1.6
+
+    /// How wide the board comes out in a view of `size`, in points, for choosing a layout: its
+    /// longest side is 1, it stands 0.974 tall, and turning it sweeps a radius of 0.545.
+    static func boardWidth(in size: CGSize) -> CGFloat {
+        guard size.width > 0, size.height > 0 else { return 0 }
+        let away = distance(aspect: Float(size.width / size.height), radius: 0.545, half: 0.487)
+        return size.height / 2 / CGFloat(tan(fov / 2 * .pi / 180) * away)
+    }
+
+    /// How far back the camera must stand to keep all the board sweeps in view.
+    private static func distance(aspect: Float, radius: Float, half: Float) -> Float {
+        let tanV = tan(fov / 2 * .pi / 180) / margin
+        let tanH = tanV * aspect
+        let back = SIMD3<Float>(0, sin(elevation), cos(elevation))
+        let up = SIMD3<Float>(0, cos(elevation), -sin(elevation))
+        var distance: Float = 0
+        for h in [-half, half] {
+            for step in 0..<72 {
+                let a = Float(step) / 72 * 2 * .pi
+                let p = SIMD3<Float>(radius * cos(a), h, radius * sin(a))
+                distance = max(distance, simd_dot(p, back) + max(abs(p.x) / tanH, abs(simd_dot(p, up)) / tanV))
+            }
+        }
+        return distance
+    }
 
     /// Starts with the component side facing the camera.
     private var angle: Float = .pi
@@ -227,21 +487,9 @@ final class Turntable {
     func frame(aspect: Float) {
         guard let camera, abs(aspect - self.aspect) > 0.001 else { return }
         self.aspect = aspect
-        let margin: Float = 1.08
-        let tanV = tan(Self.fov / 2 * .pi / 180) / margin
-        let tanH = tanV * aspect
         let mid = (low + high) / 2
         let back = SIMD3<Float>(0, sin(Self.elevation), cos(Self.elevation))
-        let up = SIMD3<Float>(0, cos(Self.elevation), -sin(Self.elevation))
-        var distance: Float = 0
-        for h in [low - mid, high - mid] {
-            for step in 0..<72 {
-                let a = Float(step) / 72 * 2 * .pi
-                let p = SIMD3<Float>(radius * cos(a), h, radius * sin(a))
-                let need = simd_dot(p, back) + max(abs(p.x) / tanH, abs(simd_dot(p, up)) / tanV)
-                distance = max(distance, need)
-            }
-        }
+        let distance = Self.distance(aspect: aspect, radius: radius, half: (high - low) / 2)
         let target = SIMD3<Float>(0, mid, 0)
         camera.look(at: target, from: target + back * distance, relativeTo: nil)
     }

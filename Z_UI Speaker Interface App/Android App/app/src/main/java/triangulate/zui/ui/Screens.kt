@@ -15,7 +15,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,11 +40,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -73,7 +74,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import triangulate.zui.design.AsRow
 import triangulate.zui.design.Insets
 import triangulate.zui.design.Kicker
@@ -97,16 +97,19 @@ import triangulate.zui.design.cursorHighlight
 import triangulate.zui.design.PillGlass
 import triangulate.zui.design.cursorShape
 import triangulate.zui.design.mix
+import triangulate.zui.design.padding
 import triangulate.zui.design.pulled
 import triangulate.zui.design.rowInset
-import triangulate.zui.design.zspring
+import triangulate.zui.design.tall
 import triangulate.zui.model.AppView
 import triangulate.zui.model.BoardState
+import triangulate.zui.model.Crossover
 import triangulate.zui.model.CustomControl
 import triangulate.zui.model.EQBands
 import triangulate.zui.model.EQPreset
 import triangulate.zui.model.InputSource
 import triangulate.zui.model.LiveReading
+import triangulate.zui.model.ModeRow
 import triangulate.zui.model.NowPlaying
 import triangulate.zui.model.PowerSource
 import kotlin.math.abs
@@ -114,9 +117,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-
-/** Insets as padding. */
-fun Modifier.padding(i: Insets): Modifier = padding(start = i.leading.dp, top = i.top.dp, end = i.trailing.dp, bottom = i.bottom.dp)
 
 /** A tap with no ripple: the design's rows answer with the cursor, not a splash. */
 fun Modifier.tap(onTap: () -> Unit): Modifier = clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onTap)
@@ -136,10 +136,10 @@ fun NowPlayingScreen(
     /** Source and link, shown top right: "Demo · BT · Stereo". */
     status: String,
     trackForward: Boolean,
-    /** How far in the words sit from the card's edges. */
-    insets: Insets = cardInsets,
+    /** How far in the words sit from the card's edges. Like what the other cards are given of a pull, read while laying out. */
+    insets: () -> Insets = { cardInsets },
     /** Further in, for the top line alone: clear of what the system shows over the card's side. */
-    headerInsets: Insets = Insets(),
+    headerInsets: () -> Insets = { Insets() },
     /** In the expanded mode, a tap on the art plays or pauses. */
     onTap: (() -> Unit)? = null,
     /** A tap on the hint: opens what it asks for (the notification access setting). */
@@ -158,7 +158,7 @@ fun NowPlayingScreen(
         // The art fills the whole card. Everything else sits on it, over shaded edges.
         Column(Modifier.fillMaxSize()) {
             Box(
-                Modifier.fillMaxWidth().height((insets.top + 80).dp)
+                Modifier.fillMaxWidth().tall { insets().top + 80 }
                     .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0.55f), bg.copy(alpha = 0f)))),
             )
             Spacer(Modifier.weight(1f))
@@ -184,7 +184,7 @@ fun NowPlayingScreen(
                         Spacer(Modifier.weight(1f).width(8.dp))
                         Crossfade(status, animationSpec = tween(300), label = "status") { s ->
                             Text(
-                                s.uppercase(), style = ZFont.mono(10f, 0.8f).shaded(),
+                                s.uppercase(), style = ZFont.small(10f, tracking = 0.8f).shaded(),
                                 color = z.ink.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -192,38 +192,41 @@ fun NowPlayingScreen(
                 }
             }
             Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
-            Column(
-                Modifier.fillMaxWidth().rowInset().padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                val title = np.title.ifEmpty { "Nothing playing" }
-                Crossfade(title, animationSpec = tween(300), label = "title") { t ->
-                    Text(
-                        t, style = ZFont.inter(24f, -0.4f).shaded(), color = z.ink,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
+            // In a layer of its own: as the card grows this moves down, and isn't drawn again.
+            Column(Modifier.graphicsLayer {}) {
+                Column(
+                    Modifier.fillMaxWidth().rowInset().padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val title = np.title.ifEmpty { "Nothing playing" }
+                    Crossfade(title, animationSpec = tween(300), label = "title") { t ->
+                        Text(
+                            t, style = ZFont.inter(24f, -0.4f).shaded(), color = z.ink,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val second = if (np.title.isEmpty()) hint.ifEmpty { " " } else np.artist.ifEmpty { " " }
+                    Crossfade(second, animationSpec = tween(300), label = "artist") { a ->
+                        val hinting = np.title.isEmpty() && onHint != null && hint.isNotEmpty()
+                        Text(
+                            a, style = ZFont.plain(15f).shaded(), color = z.ink.copy(alpha = 0.8f), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (hinting) Modifier.tap { onHint?.invoke() } else Modifier,
+                        )
+                    }
+                    Crossfade(np.album.ifEmpty { " " }, animationSpec = tween(300), label = "album") { a ->
+                        Text(a, style = ZFont.plain(13f).shaded(), color = z.ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                val second = if (np.title.isEmpty()) hint.ifEmpty { " " } else np.artist.ifEmpty { " " }
-                Crossfade(second, animationSpec = tween(300), label = "artist") { a ->
-                    val hinting = np.title.isEmpty() && onHint != null && hint.isNotEmpty()
-                    Text(
-                        a, style = ZFont.inter(15f).shaded(), color = z.ink.copy(alpha = 0.8f), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = if (hinting) Modifier.tap { onHint?.invoke() } else Modifier,
-                    )
-                }
-                Crossfade(np.album.ifEmpty { " " }, animationSpec = tween(300), label = "album") { a ->
-                    Text(a, style = ZFont.inter(13f).shaded(), color = z.ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            val lit = if (np.duration > 0) (np.position / np.duration * TickRowDefaults.STANDARD).roundToInt() else 0
-            TickRow(lit, Modifier.rowInset())
-            AsRow {
-                Row(Modifier.fillMaxWidth()) {
-                    val style = ZFont.mono(11f).shaded()
-                    Text(clock(np.position), style = style, color = z.ink.copy(alpha = 0.7f))
-                    Spacer(Modifier.weight(1f))
-                    Text(clock(np.duration), style = style, color = z.ink.copy(alpha = 0.7f))
+                val lit = if (np.duration > 0) (np.position / np.duration * TickRowDefaults.STANDARD).roundToInt() else 0
+                TickRow(lit, Modifier.rowInset())
+                AsRow {
+                    Row(Modifier.fillMaxWidth()) {
+                        val style = ZFont.small(11f).shaded()
+                        Text(clock(np.position), style = style, color = z.ink.copy(alpha = 0.7f))
+                        Spacer(Modifier.weight(1f))
+                        Text(clock(np.duration), style = style, color = z.ink.copy(alpha = 0.7f))
+                    }
                 }
             }
         }
@@ -277,6 +280,8 @@ fun InputScreen(
     progress: () -> Double,
     /** How far the card is pulled down, 0…1. */
     lift: () -> Float,
+    /** What the system shows over the card's side, by its top: only what's beside it keeps clear. */
+    aside: () -> Insets = { Insets() },
     onTap: (Int) -> Unit,
 ) {
     val z = Z.colors
@@ -288,7 +293,8 @@ fun InputScreen(
     PullStack(lift, Modifier.fillMaxSize()) {
         PillGlass(
             { c.glass.toFloat() }, { cursorShape(it, c.position, count, 2.dp.toPx()) }, z,
-            Modifier.pulled(PullRole.Rows, lift),
+            // As tall as its rows, whatever room there is, so they aren't measured again as it grows.
+            Modifier.pulled(PullRole.Rows, lift).padding { aside().lifted(lift) }.heightIn(max = (ModeLayout.height(count) + 2).dp),
         ) {
             Column(
                 Modifier.cursorHighlight({ c }, count, z),
@@ -308,7 +314,7 @@ fun InputScreen(
             }
         }
         AsRow(Modifier.pulled(PullRole.Foot, lift)) { Kicker(AppView.Input.kicker) }
-        AsRow(Modifier.pulled(PullRole.Head, lift)) { Kicker(AppView.Input.kicker) }
+        AsRow(Modifier.pulled(PullRole.Head, lift).padding(aside)) { Kicker(AppView.Input.kicker) }
     }
 }
 
@@ -326,19 +332,21 @@ fun EQScreen(
     onRoom: () -> Unit,
     /** A control here has the finger: the cards mustn't page under it. */
     onHold: (Boolean) -> Unit,
+    /** What the system shows over the card's side, by its top: only what's beside it keeps clear. */
+    aside: () -> Insets = { Insets() },
 ) {
     val z = Z.colors
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AsRow {
+        AsRow(Modifier.padding(aside)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Kicker(AppView.Eq.kicker)
                 Spacer(Modifier.weight(1f))
                 Crossfade(EQPreset.matching(gains)?.title?.uppercase() ?: "CUSTOM", animationSpec = tween(200), label = "preset") {
-                    Text(it, style = ZFont.mono(10f, 0.8f), color = z.muted)
+                    Text(it, style = ZFont.small(10f, tracking = 0.8f), color = z.muted)
                 }
             }
         }
-        Row(Modifier.weight(1f).fillMaxWidth().rowInset()) {
+        Row(Modifier.weight(1f).fillMaxWidth().padding(aside).rowInset()) {
             for (b in 0 until 5) {
                 EQBand(b, gains[b], b == band, { onBand(b) }, { onGain(b, it) }, onHold, Modifier.weight(1f).fillMaxHeight())
             }
@@ -370,7 +378,7 @@ private fun EQBand(
     val setGain by rememberUpdatedState(onGain)
     val hold by rememberUpdatedState(onHold)
     val box = remember { arrayOfNulls<LayoutCoordinates>(2) }   // the band, and its column
-    val scale by animateFloatAsState(if (selected) 1.04f else 1f, tween(200), label = "band")
+    val scale by animateFloatAsState(if (selected) 1.06f else 1f, tween(200), label = "band")
     val density = LocalDensity.current.density
     Box(
         modifier
@@ -411,27 +419,33 @@ private fun EQBand(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale },
+            Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         ) {
             EQColumn(gain, selected, Modifier.weight(1f, fill = false).onGloballyPositioned { box[1] = it })
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 val ink = if (selected) z.ink else z.dim
-                Text(EQBands.labels[index], style = ZFont.mono(10f), color = ink)
-                Text(if (gain > 0) "+$gain" else "$gain", style = ZFont.mono(11f), color = ink)
+                Text(EQBands.labels[index], style = ZFont.small(10f), color = ink)
+                Text(if (gain > 0) "+$gain" else "$gain", style = ZFont.small(11f), color = ink)
             }
         }
     }
 }
 
-/** Thirteen ticks: 0 dB in the middle, 2 dB per tick up and down. Stretches to fit. */
+/**
+ * Thirteen ticks: 0 dB in the middle, 2 dB per tick up and down. Stretches with the card, so a
+ * tall one (pulled down, or a foldable's) isn't left empty.
+ */
 @Composable
 private fun EQColumn(gain: Int, selected: Boolean, modifier: Modifier) {
     val z = Z.colors
     val level = Math.round(gain / 2.0).toInt()
     Column(
-        modifier.heightIn(max = 170.dp).fillMaxHeight(),
+        modifier.heightIn(max = 340.dp).fillMaxHeight(),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -444,8 +458,9 @@ private fun EQColumn(gain: Int, selected: Boolean, modifier: Modifier) {
             val sel by animateFloatAsState(if (selected) 1f else 0f, tween(200), label = "sel")
             val lit = z.muted.mix(z.tickActive, sel)
             Box(
+                // Wider, not taller, when it's chosen: its ticks stay level with the others.
                 Modifier
-                    .size((18 + 4 * t).dp, 2.dp)
+                    .size((18 + 4 * t + 3 * sel).dp, 2.dp)
                     .background(z.tickIdle.copy(alpha = 0.28f).mix(lit, t), CircleShape),
             )
         }
@@ -472,7 +487,7 @@ private fun RoomKey(on: Boolean, action: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             StatusDot(on)
-            Text("Room", style = ZFont.mono(11f), color = if (on) z.ink else z.secondary)
+            Text("Room", style = ZFont.small(11f, strong = on), color = if (on) z.ink else z.secondary)
         }
     }
 }
@@ -506,7 +521,7 @@ private fun PresetBar(active: EQPreset?, onPick: (EQPreset) -> Unit, modifier: M
         for (preset in EQPreset.entries) {
             val on = preset == active
             PressButton({ onPick(preset) }, Modifier.weight(1f).fillMaxHeight()) {
-                Text(preset.title, style = ZFont.mono(11f), color = if (on) z.page else z.secondary, maxLines = 1)
+                Text(preset.title, style = ZFont.small(11f, strong = on), color = if (on) z.page else z.secondary, maxLines = 1)
             }
         }
     }
@@ -515,13 +530,11 @@ private fun PresetBar(active: EQPreset?, onPick: (EQPreset) -> Unit, modifier: M
 // MARK: - Mode
 
 object ModeLayout {
-    /** The first custom control's row. Rows before it are the app's own. */
-    const val FIRST_CUSTOM = 4
     const val SLACK_TOP = 6f
     const val SLACK_BOTTOM = 14f
 
-    /** Where row `row` sits in the list: the custom rows come after the separator. */
-    fun slot(row: Int) = if (row < FIRST_CUSTOM) row else row + 1
+    /** Where row `row` sits in the list: the custom rows, from `first` on, come after the separator. */
+    fun slot(row: Int, first: Int) = if (row < first) row else row + 1
 
     /** The list's height for `slots` rows, the separator counted as one. */
     fun height(slots: Int) = slots * Z.rowHeight.value + max(0, slots - 1) * 2
@@ -545,14 +558,16 @@ fun ModeScreen(
     live: LiveReading,
     /** The board link: "Demo board", "Connecting…", or the board's name. */
     link: String,
-    /** The row the cursor is on: the four of the app's own, then the board's custom controls. */
+    /** The row the cursor is on: the app's own (`modeRows`), then the board's custom controls. */
     cursor: Int,
-    /** The wheel is setting the slider under the cursor (the LEDs, or a custom slider). */
+    /** The wheel is setting the slider under the cursor (the crossover, the LEDs, the chimes, or a custom slider). */
     editing: Boolean,
     progress: () -> Double,
     /** The expanded mode: sliders are set by dragging along their row. */
     direct: Boolean,
     lift: () -> Float,
+    /** What the system shows over the card's side, by its top: only what's beside it keeps clear. */
+    aside: () -> Insets = { Insets() },
     /** A custom button just pressed, by `id`: its row says so for a moment. */
     pressed: String?,
     /** The cards are being swiped or pulled, or a slider dragged: the list holds still. */
@@ -564,7 +579,8 @@ fun ModeScreen(
 ) {
     val z = Z.colors
     val custom = state.custom
-    val first = ModeLayout.FIRST_CUSTOM
+    // The first custom control's row. Rows before it are the app's own.
+    val first = state.modeRows.size
     val last = first - 1 + custom.size
     val wheel = animatedCursor(RowCursor.of(cursor, progress(), 0..last), cursor)
     val c = if (custom.isEmpty()) wheel else wheel.skippingGap(first - 1)
@@ -591,20 +607,23 @@ fun ModeScreen(
         // Keep the cursor's row in view, and the next one the way it's going.
         val ahead = if (cursor == lastCursor) min(last, cursor + 1) else min(last, max(0, cursor + if (cursor > lastCursor) 1 else -1))
         lastCursor = cursor
-        reveal(ModeLayout.slot(ahead))
+        reveal(ModeLayout.slot(ahead, first))
     }
-    val settled = lift() == 0f
-    LaunchedEffect(settled) { reveal(ModeLayout.slot(cursor)) }
+    // And as the card leaves its resting place, and is back there.
+    val cursorSlot by rememberUpdatedState(ModeLayout.slot(cursor, first))
+    LaunchedEffect(lift) { snapshotFlow { lift() == 0f }.collect { reveal(cursorSlot) } }
 
     PullStack(lift, Modifier.fillMaxSize()) {
-        // More rows than fit: the list fades out at the edge they're past.
-        val above = scroll.value > 1
-        val below = scroll.value < scroll.maxValue - 1
+        // More rows than fit: the list fades out at the edge they're past. How far past changes
+        // with every frame of a pull; whether they are seldom does.
+        val above by remember { derivedStateOf { scroll.value > 1 } }
+        val below by remember { derivedStateOf { scroll.value < scroll.maxValue - 1 } }
         val fadeAbove by animateFloatAsState(if (above) 1f else 0f, tween(200), label = "above")
         val fadeBelow by animateFloatAsState(if (below) 1f else 0f, tween(200), label = "below")
         Box(
             Modifier
                 .pulled(PullRole.Rows, lift)
+                .padding { aside().lifted(lift) }
                 .heightIn(max = ModeLayout.height(slots).dp)
                 // A little room past the first and last rows, inside the scroll's clip, for the
                 // cursor's give at either end and for the fades.
@@ -640,40 +659,71 @@ fun ModeScreen(
                     Modifier.cursorHighlight({ c }, slots, z),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    MenuRow("Output", c.lit(0), Modifier.tap { onTap(0) }) {
-                        Text(state.channel.detail)
-                        AnimatedContent(
-                            state.channel,
-                            transitionSpec = {
-                                slideInVertically(tween(220)) { it } + fadeIn(tween(220)) togetherWith
-                                    slideOutVertically(tween(220)) { -it } + fadeOut(tween(220))
-                            },
-                            modifier = Modifier.clipToBounds(), label = "channel",
-                        ) { Text(it.title) }
-                    }
-                    MenuRow("Karaoke", c.lit(1), Modifier.tap { onTap(1) }) {
-                        Text(if (state.karaoke) "On" else "Off")
-                        MiniSwitch(state.karaoke, c.lit(1))
-                    }
-                    MenuRow("LEDs", c.lit(2), Modifier.tap { onTap(2) }.levelDrag(direct, 2, state.led, onLevel, onHold)) {
-                        SliderValue(state.led, open = (editing && cursor == 2) || direct, lit = c.lit(2))
-                    }
-                    MenuRow("Board", c.lit(3), Modifier.tap { onTap(3) }) {
-                        Crossfade(link, animationSpec = tween(300), label = "link") { Text(it, maxLines = 1) }
-                        SymbolIcon(Symbol.Chevron, androidx.compose.material3.LocalContentColor.current, 11.dp)
+                    state.modeRows.forEachIndexed { row, kind ->
+                        androidx.compose.runtime.key(kind) {
+                            when (kind) {
+                                ModeRow.Output -> MenuRow("Output", c.lit(row), Modifier.tap { onTap(row) }) {
+                                    Text(state.channel.detail)
+                                    AnimatedContent(
+                                        state.channel,
+                                        transitionSpec = {
+                                            slideInVertically(tween(220)) { it } + fadeIn(tween(220)) togetherWith
+                                                slideOutVertically(tween(220)) { -it } + fadeOut(tween(220))
+                                        },
+                                        modifier = Modifier.clipToBounds(), label = "channel",
+                                    ) { Text(it.title) }
+                                }
+                                ModeRow.Crossover -> {
+                                    val hz = state.crossover ?: Crossover.MIN
+                                    MenuRow(
+                                        "Crossover", c.lit(row),
+                                        Modifier.tap { onTap(row) }
+                                            .levelDrag(direct, row, hz, onLevel, onHold, step = 200, range = Crossover.MIN..Crossover.MAX),
+                                    ) {
+                                        SliderValue(
+                                            ((hz - Crossover.MIN) * 100.0 / (Crossover.MAX - Crossover.MIN)).roundToInt(),
+                                            open = (editing && cursor == row) || direct, lit = c.lit(row), text = Crossover.text(hz),
+                                        )
+                                    }
+                                }
+                                ModeRow.Karaoke -> MenuRow("Karaoke", c.lit(row), Modifier.tap { onTap(row) }) {
+                                    Text(if (state.karaoke) "On" else "Off")
+                                    MiniSwitch(state.karaoke, c.lit(row))
+                                }
+                                ModeRow.Leds -> MenuRow("LEDs", c.lit(row), Modifier.tap { onTap(row) }.levelDrag(direct, row, state.led, onLevel, onHold)) {
+                                    SliderValue(state.led, open = (editing && cursor == row) || direct, lit = c.lit(row))
+                                }
+                                ModeRow.Chimes -> {
+                                    val level = state.chime ?: 0
+                                    MenuRow("Chimes", c.lit(row), Modifier.tap { onTap(row) }.levelDrag(direct, row, level, onLevel, onHold)) {
+                                        SliderValue(
+                                            level, open = (editing && cursor == row) || direct, lit = c.lit(row),
+                                            text = if (level == 0) "Off" else "$level%",
+                                        )
+                                    }
+                                }
+                                ModeRow.Board -> MenuRow("Board", c.lit(row), Modifier.tap { onTap(row) }) {
+                                    Crossfade(link, animationSpec = tween(300), label = "link") { Text(it, maxLines = 1) }
+                                    SymbolIcon(Symbol.Chevron, androidx.compose.material3.LocalContentColor.current, 11.dp)
+                                }
+                                ModeRow.Guide -> MenuRow("Setup guide", c.lit(row), Modifier.tap { onTap(row) }) {
+                                    SymbolIcon(Symbol.Chevron, androidx.compose.material3.LocalContentColor.current, 11.dp)
+                                }
+                            }
+                        }
                     }
                     if (custom.isNotEmpty()) {
                         Separator()
                         custom.forEachIndexed { k, control ->
                             val row = first + k
-                            CustomRow(control, row, c.lit(ModeLayout.slot(row)), pressed, editing, cursor, direct, onTap, onLevel, onHold)
+                            CustomRow(control, row, c.lit(ModeLayout.slot(row, first)), pressed, editing, cursor, direct, onTap, onLevel, onHold)
                         }
                     }
                 }
             }
         }
         Meter(state.power, live, Modifier.pulled(PullRole.Foot, lift))
-        Meter(state.power, live, Modifier.pulled(PullRole.Head, lift))
+        Meter(state.power, live, Modifier.pulled(PullRole.Head, lift).padding(aside))
     }
 }
 
@@ -716,10 +766,11 @@ private fun CustomRow(
     }
 }
 
-/** Sideways along a slider's row, in the expanded mode: 5% for every 10 points, from where it was. */
+/** Sideways along a slider's row, in the expanded mode: one `step` for every 10 points, from where it was. */
 @Composable
 private fun Modifier.levelDrag(
     direct: Boolean, row: Int, level: Int, onLevel: (Int, Int) -> Unit, onHold: (Boolean) -> Unit,
+    step: Int = 5, range: IntRange = 0..100,
 ): Modifier {
     if (!direct) return this
     val now by rememberUpdatedState(level)
@@ -748,7 +799,7 @@ private fun Modifier.levelDrag(
                 if (claimed != true) continue
                 ch.consume()
                 val steps = (d.x / 10).roundToInt()
-                set(row, ((from / 5 + steps) * 5).coerceIn(0, 100))
+                set(row, ((from / step + steps) * step).coerceIn(range))
             }
             if (claimed == true) hold(false)
         }
@@ -757,7 +808,7 @@ private fun Modifier.levelDrag(
 
 /** A slider's trailing side: its level, with its scale beside it while it's being set. */
 @Composable
-private fun SliderValue(level: Int, open: Boolean, lit: Double) {
+private fun SliderValue(level: Int, open: Boolean, lit: Double, text: String = "$level%") {
     AnimatedVisibility(
         open,
         enter = scaleIn(tween(220), 0.6f, androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)) + fadeIn(tween(220)),
@@ -765,7 +816,7 @@ private fun SliderValue(level: Int, open: Boolean, lit: Double) {
     ) {
         TickRow(Math.round(level / 5.0).toInt(), Modifier.width(84.dp), total = 20, onCursor = lit)
     }
-    Text("$level%")
+    Text(text)
 }
 
 /** The title, then the power meter: where the power comes from, and how much is drawn. */
@@ -788,12 +839,12 @@ private fun PowerReadout(source: PowerSource, live: LiveReading) {
         TickRow((min(1.0, live.watts / 100) * 45).roundToInt(), Modifier.rowInset(), animated = false)
         AsRow {
             Row(Modifier.fillMaxWidth()) {
-                val style = ZFont.mono(11f)
+                val style = ZFont.small(11f)
                 Text(
                     source.title + " · %.2f V · %.2f A".format(live.volts, live.amps),
-                    Modifier.weight(1f, fill = false), style = style, color = z.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Modifier.weight(1f), style = style, color = z.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.weight(1f).width(8.dp))
+                Spacer(Modifier.width(8.dp))
                 Text("%.1f W".format(live.watts), style = style, color = z.dim, maxLines = 1)
             }
         }

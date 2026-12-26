@@ -1,5 +1,6 @@
 #pragma once
 #include "dsp.h"
+#include "lights.h"
 #include "esp_err.h"
 #include <stddef.h>
 #include <stdint.h>
@@ -17,21 +18,26 @@ typedef struct {
     char title[49], artist[49], album[49];
     int rate;
     uint32_t pos, dur;
-    bool playing;
+    bool playing, linked;
 } track_t;
 
 void audio_init(void);
 bool audio_line_present(void);
-bool audio_apply(const mix_t *mix, int volume);
+bool audio_apply(const mix_t *mix, int volume, int chimes);
+bool audio_failed(void); // the amplifier stopped taking its volume
 void audio_feed(const uint8_t *data, uint32_t len);
 bool audio_sweep_done(void);
 bool audio_power(float *volts, float *amps);
-void audio_lights(int level, input_t input, bool armed);
+void audio_lights(const scene_t *next);
+void audio_chime(int chime);
+// The sound task's work since the last call, in percent of the time it has.
+typedef struct { unsigned sum, hops, peak, gaps; } load_t;
+load_t audio_load(void);
 
 void usb_init(void);
 bool usb_ready(void);
 void usb_listen(bool on);
-void usb_read(int16_t *stereo, int frames);
+void usb_play(int16_t *stereo, int frames); // the ROM already has a usb_read
 int usb_poll(void);
 void usb_volume(int volume);
 
@@ -47,9 +53,14 @@ bool ble_ready(void);
 bool ble_connected(void);
 void command(const char *line);
 bool update_frame(const uint8_t *data, size_t len);
+void update_connected(void);
+bool update_nonce(char hex[33]);
+bool update_trusts(void); // this build installs signed releases by itself
 void update_abort(void);
 bool update_active(void);
 void update_arm(void);
 bool update_armed(void);
 void update_poll(void);
-void standby(void);
+// An update stops the sound. It comes back if the update stops half way, or after the restart.
+void update_begins(void);
+void update_ends(bool restarting);

@@ -1,8 +1,10 @@
 #include "dsp.h"
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 
 #define TAU 6.28318530718f
+enum { BLOCK = 128, FADE = 480 };
 
 static void add_peak(dsp_t *d, peak_t p)
 {
@@ -10,16 +12,26 @@ static void add_peak(dsp_t *d, peak_t p)
     float w = TAU * p.hz / d->mix.rate;
     float a = powf(10, p.db / 40), alpha = sinf(w) / (2 * p.q);
     float scale = 1 / (1 + alpha / a);
-    float b1 = -2 * cosf(w) * scale;
-    d->sections[d->count++] = (biquad_t){
-        .b0 = (1 + alpha*a)*scale, .b1 = b1, .b2 = (1 - alpha*a)*scale,
-        .a1 = b1, .a2 = (1 - alpha/a)*scale
-    };
+    biquad_t *f = &d->sections[d->count++];
+    f->b0 = (1 + alpha*a)*scale;
+    f->b1 = f->a1 = -2 * cosf(w) * scale;
+    f->b2 = (1 - alpha*a)*scale;
+    f->a2 = (1 - alpha/a)*scale;
+}
+
+// Two Butterworth filters in a row on each side make a fourth-order Linkwitz-Riley
+// crossover: 24 dB per octave, and the two speakers add back up to a flat response.
+// State-variable filters, because those can be retuned while music plays without a thump.
+static void split(dsp_t *d)
+{
+    float hz = fminf(CROSSOVER_MAX,fmaxf(CROSSOVER_MIN,d->mix.crossover));
+    d->split_g = tanf(.5f * TAU * hz / d->mix.rate);
+    d->split_a = 1 / (1 + d->split_g*(d->split_g + 1.41421356f));
 }
 
 void dsp_setup(dsp_t *d, const mix_t *mix)
 {
-    memset(d,0,sizeof *d);
+    memset(d,0,offsetof(dsp_t,separator)); // separator_init clears the rest
     dsp_update(d,mix);
 }
 
@@ -34,8 +46,11 @@ void dsp_update(dsp_t *d, const mix_t *mix)
     // Avoid restarting the overlap buffers when adjusting mic volume or EQ.
     if (mix->active && mix->stem != ORIGINAL && !mix->measure &&
         (!d->mix.active || d->mix.stem == ORIGINAL || d->mix.measure ||
-         d->mix.input != mix->input || d->mix.rate != mix->rate))
+         d->mix.input != mix->input || d->mix.rate != mix->rate)) {
         separator_init(&d->separator,mix->rate);
+        d->warm = 0;
+    }
+    if ((mix->stem != ORIGINAL) != (d->mix.stem != ORIGINAL)) d->jump = true;
     d->mic_target = mix->mic && !mix->measure && mix->input != LINE ?
         powf(10.f,fminf(0.f,(mix->mic-70)*.03f)) : 0;
     if (!d->mic_target) d->mic_gain=0;
@@ -43,6 +58,9 @@ void dsp_update(dsp_t *d, const mix_t *mix)
     prev.mic=mix->mic;
     d->mix=*mix;
     if (!memcmp(&prev,mix,sizeof prev)) return;
+    if (mix->output != TWO_WAY || prev.output != TWO_WAY) memset(d->split,0,sizeof d->split);
+    split(d);
+    int before = d->count;
     d->count=0;
     d->sample=0;
     d->phase=0;
@@ -55,41 +73,65 @@ void dsp_update(dsp_t *d, const mix_t *mix)
         const float hz[] = {60,250,1000,4000,12000};
         for (int i = 0; i < 5; i++) add_peak(d, (peak_t){hz[i], 1, mix->eq[i]});
     }
+    // The same filters at new settings carry on from where they were, without a click.
+    if (d->count != before || mix->measure != prev.measure)
+        for (int i = 0; i < 13; i++) for (int side = 0; side < 2; side++)
+            d->sections[i].z1[side] = d->sections[i].z2[side] = 0;
 }
 
-static int16_t filter(dsp_t *d, float x, int side)
+static int16_t clip(float x) { return (int16_t)fmaxf(-32768, fminf(32767, x)); }
+
+static void filter(biquad_t *b, float *data, int frames)
 {
-    x *= d->gain;
-    for (int i = 0; i < d->count; i++) {
-        biquad_t *b = &d->sections[i];
-        float y = b->b0*x + b->z1[side];
-        b->z1[side] = b->b1*x - b->a1*y + b->z2[side];
-        b->z2[side] = b->b2*x - b->a2*y;
-        x = y;
+    float a = b->z1[0], c = b->z2[0], e = b->z1[1], f = b->z2[1];
+    for (int i = 0; i < frames; i++) {
+        float l = data[2*i], r = data[2*i+1];
+        float y = b->b0*l + a, z = b->b0*r + e;
+        a = b->b1*l - b->a1*y + c;
+        c = b->b2*l - b->a2*y;
+        e = b->b1*r - b->a1*z + f;
+        f = b->b2*r - b->a2*z;
+        data[2*i] = y;
+        data[2*i+1] = z;
     }
-    return (int16_t)fmaxf(-32768, fminf(32767, x));
+    b->z1[0] = a; b->z2[0] = c; b->z1[1] = e; b->z2[1] = f;
 }
 
-void dsp_process(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
+static void block(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
 {
-    for (int i = 0; i < frames; i++, stereo += 2) {
-        float l = stereo[0], r = stereo[1];
-        if (d->mix.measure) {
+    float data[2*BLOCK];
+    if (d->mix.measure) {
+        for (int i = 0; i < frames; i++) {
             int left = d->mix.rate * SWEEP_SECONDS - d->sample;
-            if (left <= 0) {
-                stereo[0] = stereo[1] = 0;
-                continue;
-            }
             float edge = fminf(d->sample, left-1) * 100 / d->mix.rate;
-            l = r = 8192 * sinf(d->phase) * fminf(1, edge);
+            data[2*i] = data[2*i+1] = left > 0 ? 8192 * sinf(d->phase) * fminf(1, edge) : 0;
+            if (left <= 0) continue;
             d->phase += d->delta;
             if (d->phase >= TAU) d->phase -= TAU;
             d->delta *= d->ratio;
             ++d->sample;
-        } else {
-            if (d->mix.stem != ORIGINAL)
-                separator_sample(&d->separator,d->mix.stem,&l,&r);
-            if (d->mix.mono) l = r = (l+r)*.5f;
+        }
+    } else {
+        if (d->mix.stem != ORIGINAL) {
+            separator_block(&d->separator,d->mix.stem,stereo,data,frames);
+            for (int i = 0; i < frames && d->warm < MUSIC_DELAY+FADE; i++, d->warm++) {
+                float gain = fmaxf(0,d->warm-MUSIC_DELAY)/FADE;
+                data[2*i] *= gain;
+                data[2*i+1] *= gain;
+            }
+        } else for (int i = 0; i < 2*frames; i++) data[i] = stereo[i];
+        for (int side = 0; side < 2; side++) {
+            if (d->jump) d->tail[side] = d->last[side] - data[side];
+            for (int i = 0; i < frames && d->tail[side]; i++) {
+                data[2*i+side] += d->tail[side];
+                d->tail[side] = fabsf(d->tail[side]) < .5f ? 0 : .99f*d->tail[side];
+            }
+            d->last[side] = data[2*(frames-1)+side];
+        }
+        d->jump = false;
+        for (int i = 0; i < frames; i++) {
+            float l = data[2*i], r = data[2*i+1];
+            if (d->mix.output != STEREO) l = r = (l+r)*.5f;
             // Inject live voice after source separation so the singer isn't
             // suppressed or delayed by the model. Both inputs share the master EQ.
             if (mic && d->mic_target > 0) {
@@ -98,8 +140,38 @@ void dsp_process(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
                 l += x;
                 r += x;
             }
+            data[2*i] = l;
+            data[2*i+1] = r;
         }
-        stereo[0] = filter(d,l,0);
-        stereo[1] = filter(d,r,1);
+    }
+    for (int i = 0; i < 2*frames; i++) data[i] *= d->gain;
+    for (int i = 0; i < d->count; i++) filter(&d->sections[i],data,frames);
+    for (int i = 0; i < 2*frames; i++) stereo[i] = clip(data[i]);
+}
+
+void dsp_process(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
+{
+    for (int n; frames > 0; frames -= n, stereo += 2*n) {
+        n = frames < BLOCK ? frames : BLOCK;
+        block(d,stereo,mic,n);
+        if (mic) mic += 2*n;
+    }
+}
+
+void dsp_output(dsp_t *d, int16_t *stereo, int frames)
+{
+    if (d->mix.output != TWO_WAY) return;
+    const float g = d->split_g, damp = g + 1.41421356f;
+    for (int side = 0; side < 2; side++) for (int i = 0; i < frames; i++) {
+        float x = stereo[2*i+side];
+        for (int pass = 0; pass < 2; pass++) {
+            svf_t *s = &d->split[side][pass];
+            float high = (x - damp*s->band - s->low) * d->split_a;
+            float band = g*high + s->band, low = g*band + s->low;
+            s->band = g*high + band;
+            s->low = g*band + low;
+            x = side ? high : low;
+        }
+        stereo[2*i+side] = clip(roundf(x));
     }
 }

@@ -62,7 +62,8 @@ extension Color {
     }
 }
 
-/// Type: Orbitron, the wide face from the wheel, for everything, in one weight per mode:
+/// Type: Orbitron, the wide face from the wheel, for titles and lettering, and Oxanium for small
+/// type that has to be read right (`plain`, `small`). Orbitron comes in one weight per mode:
 /// Medium on black, a step heavier (SemiBold) on white, where thin strokes look thinner. The
 /// weights asked for here don't change it, so hierarchy comes from size and colour. It runs
 /// wide, so the old reading and readout sizes are scaled down to match their old widths. The
@@ -86,7 +87,27 @@ enum ZFont {
         return .custom(face, size: size * 0.8)
     }
 
-    /// Labels and readouts (was SF Mono).
+    /// Small type that has to be read right: Oxanium, squared like Orbitron but with plainer
+    /// letters and figures (the user, 2026-12-25). A step heavier on white, as Orbitron is.
+    private static func oxanium(strong: Bool) -> String {
+        FontRegistry.ensure()
+        let light = face == face(light: true)
+        return strong ? (light ? "OxaniumRoman-Bold" : "OxaniumRoman-SemiBold") : (light ? "OxaniumRoman-SemiBold" : "OxaniumRoman-Medium")
+    }
+
+    /// Sentences and names: the setup guide, a track's artist, room correction's steps. Scales
+    /// with Dynamic Type.
+    static func plain(_ size: CGFloat, strong: Bool = false) -> Font {
+        .custom(oxanium(strong: strong), size: size)
+    }
+
+    /// Readouts, rows' details and notes. As wide as `mono` at the same size, and a quarter
+    /// bigger to look at.
+    static func small(_ size: CGFloat, strong: Bool = false) -> Font {
+        .custom(oxanium(strong: strong), fixedSize: size * 1.1)
+    }
+
+    /// Lettering, on the wheel and over the cards (was SF Mono).
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         FontRegistry.ensure()
         return .custom(face, fixedSize: size * 0.86)
@@ -98,7 +119,7 @@ enum FontRegistry {
     private static let registered: Bool = {
         // Orbitron-VF holds every weight of Orbitron. (Orbitron-Medium.ttf, the older Medium-only
         // file, is no longer loaded.)
-        for name in ["Orbitron-VF", "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold"] {
+        for name in ["Orbitron-VF", "Oxanium-VF", "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "Inter-Bold"] {
             let url = Bundle.main.url(forResource: name, withExtension: "ttf")
                 ?? Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "Fonts")
             if let url {
@@ -122,14 +143,47 @@ enum LaunchOptions {
         }
     }
 
+    /// `-ZSetup product|use|ways|switches|power|speakers|buttons|pins` opens the setup guide there,
+    /// for the use in `-ZSetupUse amplifier|usb|battery|stereoBattery` and, with `-ZSetupTwoWay YES`, two ways.
+    static var setup: SetupStep? {
+        UserDefaults.standard.string(forKey: "ZSetup").flatMap(SetupStep.init(rawValue:))
+    }
+    /// `-ZSetupPlay YES` goes through the setup guide by itself, printing its frames.
+    static var setupPlay: Bool { UserDefaults.standard.bool(forKey: "ZSetupPlay") }
+    static var setupPlan: SetupPlan {
+        SetupPlan(use: UserDefaults.standard.string(forKey: "ZSetupUse").flatMap(SetupUse.init(rawValue:)) ?? .amplifier,
+                  twoWay: UserDefaults.standard.bool(forKey: "ZSetupTwoWay"))
+    }
+
     static var showDevices: Bool { UserDefaults.standard.bool(forKey: "ZShowDevices") }
+    /// Stages a firmware update: ready, music, buttons, installing, restarting, installed, failed.
+    static var update: String? { UserDefaults.standard.string(forKey: "ZUpdate") }
     /// Opens the room correction sheet, and starts measuring in it, for screenshots.
     static var showRoom: Bool { UserDefaults.standard.bool(forKey: "ZShowRoom") }
+    /// `-ZFolded 0…1` stops an iPhone Duo's layout part way between open and part folded.
+    static var folded: CGFloat? {
+        UserDefaults.standard.object(forKey: "ZFolded") == nil ? nil : CGFloat(UserDefaults.standard.double(forKey: "ZFolded"))
+    }
+    /// `-ZPullTest YES` times the frames of a pull (see `PullTest`).
+    static var pullTest: Bool { UserDefaults.standard.bool(forKey: "ZPullTest") }
+    /// `-ZLight YES` shows light mode, whatever the phone is set to.
+    static var light: Bool { UserDefaults.standard.bool(forKey: "ZLight") }
     static var roomAutoStart: Bool { UserDefaults.standard.bool(forKey: "ZRoomStart") }
     /// Starts with karaoke mode on, for screenshots.
     static var karaoke: Bool { UserDefaults.standard.bool(forKey: "ZKaraoke") }
-    /// Starts in the expanded card mode.
-    static var expanded: Bool { UserDefaults.standard.bool(forKey: "ZExpanded") }
+    /// Starts in this output mode (stereo, mono or twoWay), for screenshots.
+    static var output: ChannelMode? {
+        UserDefaults.standard.string(forKey: "ZOutput").flatMap(ChannelMode.init(rawValue:))
+    }
+    /// `-ZExpanded YES` starts pulled down and `-ZExpanded NO` with the wheel, as does staging something
+    /// of the wheel's, or the pull itself. Nil if nothing's staged: the app opens as it was last used.
+    static var expanded: Bool? {
+        if UserDefaults.standard.object(forKey: "ZExpanded") != nil { return UserDefaults.standard.bool(forKey: "ZExpanded") }
+        if pull != nil || scrub || cursorProgress != nil || pullTest { return false }
+        return demoTrack ? true : nil
+    }
+    /// Shows the words about the click wheel, for screenshots.
+    static var wheelHint: Bool { UserDefaults.standard.bool(forKey: "ZWheelHint") }
     /// Keeps the card's pull bar showing.
     static var showGrabber: Bool { UserDefaults.standard.bool(forKey: "ZGrabber") }
     /// Starts with the wheel scrubbing the track, for screenshots.

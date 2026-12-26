@@ -11,13 +11,21 @@
 // goes edge to edge. Foldables use the iPhone Duo's (FoldGeometry.kt), edge to edge in both.
 package triangulate.zui.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,7 +39,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -39,20 +46,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -64,16 +76,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import triangulate.zui.design.FILLED_CORNER
 import triangulate.zui.design.PressButton
 import triangulate.zui.design.GlyphIcon
 import triangulate.zui.design.Glyph
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -88,6 +104,12 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import triangulate.zui.design.LocalBackdrop
 import triangulate.zui.design.PillGlass
+import triangulate.zui.design.Pull
+import triangulate.zui.design.padding
+import triangulate.zui.design.placed
+import triangulate.zui.design.placedWhile
+import triangulate.zui.design.tall
+import triangulate.zui.design.wide
 import triangulate.zui.design.slotShape
 import triangulate.zui.design.Axis
 import triangulate.zui.design.BarShape
@@ -115,42 +137,36 @@ import triangulate.zui.design.slotHighlight
 import triangulate.zui.design.zspring
 import triangulate.zui.model.AppView
 import triangulate.zui.model.BoardStore
+import triangulate.zui.model.ChannelMode
+import triangulate.zui.model.Crossover
 import triangulate.zui.model.CustomControl
 import triangulate.zui.model.EQBands
+import triangulate.zui.model.FirmwareUpdates
 import triangulate.zui.model.InputSource
 import triangulate.zui.model.LinkStatus
+import triangulate.zui.model.ModeRow
 import triangulate.zui.model.PhoneMusic
 import triangulate.zui.model.WheelResult
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
-/** A foldable card's shape, and the room its content keeps (see `Duo.Layout`). */
-private data class CardStyle(val radii: CornerRadii, val content: Insets, val aside: Insets) {
+/** A card's shape, and the room its content keeps: a phone's, or a foldable's, which can change with a pull or a fold (see `Duo.Layout`). */
+@Immutable
+private data class CardStyle(
+    val radii: CornerRadii = Z.cardRadius.value.let { CornerRadii(it, it, it, it) },
+    val content: Insets = cardInsets,
+    val aside: Insets = Insets(),
+) {
     val shape: Shape
         get() = RoundedCornerShape(
             topStart = radii.topLeading.dp, topEnd = radii.topTrailing.dp,
             bottomEnd = radii.bottomTrailing.dp, bottomStart = radii.bottomLeading.dp,
         )
 }
-
-/** A foldable's wheels: what they set that a phone's take from their size. */
-private data class WheelTune(
-    val expansion: Float,
-    val detail: Float,
-    val arcSpan: Double = 100.0,
-    val glyphTurn: Double = 0.0,
-    val labelsInward: Boolean,
-    val keySpots: KeySpots? = null,
-    val band: triangulate.zui.design.WheelBand? = null,
-    val restDiameter: Float = Duo.diameter,
-)
 
 /** The wheel in the expanded mode: grown just enough that the view bar fits inside it, and sunk until three fifths of it is below the screen. */
 private data class Sunk(val scale: Float, val drop: Float, val growth: Float, val spread: Double)
@@ -167,7 +183,7 @@ private class RootState(
     var inputCursor by mutableIntStateOf(0)
     var eqBand by mutableIntStateOf(1)
     var modeCursor by mutableIntStateOf(LaunchOptions.modeCursor ?: 0)
-    /** The wheel sets the slider under the Mode card's cursor (the LEDs, or a custom slider). */
+    /** The wheel sets the slider under the Mode card's cursor (the crossover, the LEDs, the chimes, or a custom slider). */
     var editing by mutableStateOf(false)
     /** A custom button just pressed, for its row's "Sent". */
     var pressedControl by mutableStateOf<String?>(null)
@@ -189,14 +205,35 @@ private class RootState(
     /** The wheel's part-turn toward its next click, for the cards' row cursors. */
     val motion = WheelMotion()
 
-    // The expanded mode: pull the bar at the card's foot down and the card grows down over the
-    // wheel, which sinks. `expansion` runs 0…1, following the finger (a little past either end,
-    // held back, while pulled).
-    val expansion = Animatable(LaunchOptions.pull ?: if (LaunchOptions.expanded) 1f else 0f)
-    var expanded by mutableStateOf(LaunchOptions.expanded)
+    // The expanded mode, which the app first opens in, and after that in whichever was last used
+    // (`PULLED_DOWN_KEY`): pull the bar at the card's foot down and the card
+    // grows down over the wheel, which sinks. `pull` runs 0…1, after the finger (a little past either end, held back,
+    // while pulled), and has a foldable's fold too.
+    var expanded by mutableStateOf(LaunchOptions.expanded ?: prefs.getBoolean(PULLED_DOWN_KEY, true))
+    val pull = Pull(LaunchOptions.pull ?: if (expanded) 1f else 0f, scope)
+    /**
+     * The same, for the cards out of sight, which are laid out for one or the other. They change
+     * once the card has landed, so there's less to do at the moment of letting go, or sooner if
+     * they're about to be seen (`readyOthers`).
+     */
+    var othersExpanded by mutableStateOf(expanded)
+        private set
     var pullFrom by mutableStateOf<Float?>(null)
+    /** The card's size, as last laid out, for telling where on it a touch is. */
+    var card = Size.Zero
     var grabberShown by mutableStateOf(LaunchOptions.showGrabber)
     private var grabberHide: Job? = null
+    /** While the layout has no expanded mode: whether the card was in it. */
+    private var wasPulled: Boolean? = null
+    /** The words about the click wheel are up. They come once, after the setup guide. */
+    var hinting by mutableStateOf(false)
+        private set
+    private var wheelHinted by mutableStateOf(
+        !LaunchOptions.wheelHint && (LaunchOptions.demoTrack || prefs.getBoolean(WHEEL_HINTED_KEY, false)),
+    )
+    /** The fold has been set for the inner display showing now. */
+    var foldKnown by mutableStateOf(false)
+        private set
     /** A card's own control (an EQ column, a slider row) has the finger: the cards stay put. */
     var holding by mutableStateOf(false)
     /** The finger along the view bar, for its pick. */
@@ -238,7 +275,7 @@ private class RootState(
     /** Where the sound comes from, for the Now Playing card: "Demo · BT · Stereo". */
     val statusText: String
         get() {
-            val base = "${store.state.input.short} · ${store.state.channel.title}"
+            val base = "${store.state.input.short} · ${store.state.channel.short}"
             return when (store.status) {
                 LinkStatus.Demo -> "Demo · $base"
                 LinkStatus.Connecting -> "Connecting…"
@@ -267,6 +304,55 @@ private class RootState(
             LinkStatus.Offline -> "Not connected"
         }
 
+    /** What's happening with the board's firmware, in a few words; null when there's nothing to say. */
+    val updateTitle: String? get() = store.updates.words?.title
+    /** The update banner was put away, until there's something else to say. */
+    var bannerAway by mutableStateOf(false)
+    val bannerShown: Boolean get() = updateTitle != null && !bannerAway && !showDevices && view == AppView.Play
+
+    /**
+     * The setup guide is done: on to finding its board, unless one is connected already. The words
+     * about the wheel come once that's put away.
+     */
+    fun findBoard() {
+        if (store.status == LinkStatus.Connected) return
+        scope.launch {
+            // The guide has mostly faded, and the words haven't come yet.
+            delay(450)
+            showDevices = true
+            store.scan()
+        }
+    }
+
+    /**
+     * The app first opens with the wheel out of the way. Once the setup guide is done, and the board
+     * sheet it leads to is put away, a few words say that it's there, and how to bring it out.
+     */
+    val wheelHintDue: Boolean
+        get() = !wheelHinted && !store.guiding && expanded && view == AppView.Play && !showDevices && !showRoom && updateTitle == null
+
+    fun showWheelHint(on: Boolean) {
+        if (hinting == on) return
+        hinting = on
+        // The pull bar stays up while there's something said about it.
+        if (on) touchCard() else releaseCard()
+    }
+
+    fun wheelHintSeen() {
+        showWheelHint(false)
+        if (wheelHinted) return
+        wheelHinted = true
+        if (!LaunchOptions.wheelHint) prefs.edit().putBoolean(WHEEL_HINTED_KEY, true).apply()
+    }
+
+    /** There has been a banner, so the cards are recorded for its glass from then on. */
+    var bannerSeen by mutableStateOf(false)
+
+    fun putBannerAway() {
+        bannerAway = true
+        store.updates.dismiss()
+    }
+
     /** One word under the centre's icons: what tapping it does here. */
     val centerAction: String
         get() = when (view) {
@@ -286,18 +372,22 @@ private class RootState(
                     CustomControl.Kind.Toggle -> if (c.isOn) "TURN OFF" else "TURN ON"
                     CustomControl.Kind.Slider -> if (editing) "DONE" else "EDIT"
                 }
-            } ?: when (modeCursor) {
-                0 -> "SWAP"
-                1 -> if (store.state.karaoke) "TURN OFF" else "TURN ON"
-                2 -> if (editing) "DONE" else "EDIT"
-                else -> "BOARDS"
+            } ?: when (modeRow(modeCursor)) {
+                ModeRow.Output -> "SWAP"
+                ModeRow.Karaoke -> if (store.state.karaoke) "TURN OFF" else "TURN ON"
+                ModeRow.Crossover, ModeRow.Leds, ModeRow.Chimes -> if (editing) "DONE" else "EDIT"
+                ModeRow.Guide -> "REPLAY"
+                ModeRow.Board, null -> "BOARDS"
             }
         }
 
     /** The Mode card's last row: Board, or the last custom control. */
-    val modeLastRow: Int get() = ModeLayout.FIRST_CUSTOM - 1 + store.state.custom.size
+    val modeLastRow: Int get() = store.state.modeRows.size - 1 + store.state.custom.size
 
-    fun control(row: Int): CustomControl? = store.state.custom.getOrNull(row - ModeLayout.FIRST_CUSTOM)
+    /** The app's own row at `row`, or null for a custom control's. */
+    private fun modeRow(row: Int): ModeRow? = store.state.modeRows.getOrNull(row)
+
+    fun control(row: Int): CustomControl? = store.state.custom.getOrNull(row - store.state.modeRows.size)
 
     val cursorControl: CustomControl? get() = control(modeCursor)
 
@@ -323,11 +413,14 @@ private class RootState(
                     CustomControl.Kind.Toggle -> "${c.name} ${if (c.isOn) "on" else "off"}"
                     CustomControl.Kind.Slider -> "${c.name} ${c.level} percent"
                 }
-            } ?: when (modeCursor) {
-                0 -> "Output ${store.state.channel.title}"
-                1 -> "Karaoke ${if (store.state.karaoke) "on" else "off"}"
-                2 -> "LEDs ${store.state.led} percent"
-                else -> "Board, $linkText"
+            } ?: when (modeRow(modeCursor)) {
+                ModeRow.Output -> "Output ${store.state.channel.title}"
+                ModeRow.Crossover -> "Crossover ${store.state.crossover ?: 0} hertz"
+                ModeRow.Karaoke -> "Karaoke ${if (store.state.karaoke) "on" else "off"}"
+                ModeRow.Leds -> "LEDs ${store.state.led} percent"
+                ModeRow.Chimes -> "Chimes ${store.state.chime ?: 0} percent"
+                ModeRow.Guide -> "Setup guide"
+                ModeRow.Board, null -> "Board, ${updateTitle ?: linkText}"
             }
         }
 
@@ -362,6 +455,12 @@ private class RootState(
             if (c != null) {
                 if (c.kind != CustomControl.Kind.Slider) WheelResult.Ignored
                 else store.nudgeControl(c.id, gridStep(c.level, LED_STEP, step) - c.level)
+            } else if (modeRow(modeCursor) == ModeRow.Crossover) {
+                val hz = store.state.crossover ?: 0
+                store.nudgeCrossover(gridStep(hz, Crossover.STEP, step) - hz)
+            } else if (modeRow(modeCursor) == ModeRow.Chimes) {
+                val l = store.state.chime ?: 0
+                store.nudgeChime(gridStep(l, LED_STEP, step) - l)
             } else {
                 val l = store.state.led
                 store.nudgeLED(gridStep(l, LED_STEP, step) - l)
@@ -408,13 +507,31 @@ private class RootState(
                     if (c.kind == CustomControl.Kind.Slider) editing = !editing else act(c)
                     return
                 }
-                when (modeCursor) {
-                    0 -> { play(Haptics.Kind.Thunk); store.toggleChannel() }
-                    1 -> { play(Haptics.Kind.Thunk); store.toggleKaraoke() }
-                    2 -> editing = !editing
-                    else -> showDevices = true
+                when (modeRow(modeCursor)) {
+                    ModeRow.Output -> nextOutput()
+                    ModeRow.Karaoke -> { play(Haptics.Kind.Thunk); store.toggleKaraoke() }
+                    ModeRow.Crossover, ModeRow.Leds, ModeRow.Chimes -> editing = !editing
+                    ModeRow.Guide -> store.openGuide()
+                    ModeRow.Board, null -> showDevices = true
                 }
             }
+        }
+    }
+
+    /** Leaving two-way, which asks first: a tweeter may still be on speaker B. */
+    var askLeaveTwoWay by mutableStateOf(false)
+
+    /**
+     * The next output mode. Stereo and plain mono play bass on speaker B, which can burn out a
+     * tweeter, so two-way is only left after asking.
+     */
+    private fun nextOutput() {
+        if (store.state.channel == ChannelMode.TwoWay) {
+            play(Haptics.Kind.Selection)
+            askLeaveTwoWay = true
+        } else {
+            play(Haptics.Kind.Thunk)
+            store.select(store.nextChannel)
         }
     }
 
@@ -433,18 +550,19 @@ private class RootState(
 
     fun tapMode(row: Int) {
         if (expanded) {
-            // Touched directly, a row acts at once. The LED row's brightness is dragged.
+            // Touched directly, a row acts at once. The sliders are dragged.
             if (row != modeCursor) modeCursor = row
             val c = control(row)
             if (c != null) {
                 if (c.kind == CustomControl.Kind.Slider) play(Haptics.Kind.Selection) else act(c)
                 return
             }
-            when (row) {
-                0 -> { play(Haptics.Kind.Thunk); store.toggleChannel() }
-                1 -> { play(Haptics.Kind.Thunk); store.toggleKaraoke() }
-                2 -> play(Haptics.Kind.Selection)
-                else -> showDevices = true
+            when (modeRow(row)) {
+                ModeRow.Output -> nextOutput()
+                ModeRow.Karaoke -> { play(Haptics.Kind.Thunk); store.toggleKaraoke() }
+                ModeRow.Crossover, ModeRow.Leds, ModeRow.Chimes -> play(Haptics.Kind.Selection)
+                ModeRow.Guide -> store.openGuide()
+                ModeRow.Board, null -> showDevices = true
             }
             return
         }
@@ -482,6 +600,14 @@ private class RootState(
         if (c != null) {
             if (c.kind != CustomControl.Kind.Slider || level == c.level) return
             store.nudgeControl(c.id, level - c.level)
+        } else if (modeRow(row) == ModeRow.Crossover) {
+            val hz = store.state.crossover ?: 0
+            if (level == hz) return
+            store.nudgeCrossover(level - hz)
+        } else if (modeRow(row) == ModeRow.Chimes) {
+            val l = store.state.chime ?: 0
+            if (level == l) return
+            store.nudgeChime(level - l)
         } else {
             val l = store.state.led
             if (level == l) return
@@ -510,9 +636,32 @@ private class RootState(
             modeCursor = modeLastRow
             editing = false
         }
-        if (editing && modeCursor >= ModeLayout.FIRST_CUSTOM && cursorControl?.kind != CustomControl.Kind.Slider) {
+        if (editing && modeRow(modeCursor) == null && cursorControl?.kind != CustomControl.Kind.Slider) {
             editing = false
         }
+    }
+
+    /**
+     * The app's own rows changed (the crossover's or the chimes' came or went): the cursor stays
+     * on its own row, or goes to the one above if that's gone.
+     */
+    fun modeRowsChanged(old: List<ModeRow>, new: List<ModeRow>) {
+        val kind = old.getOrNull(modeCursor)
+        if (kind == null) {
+            modeCursor += new.size - old.size
+        } else if (kind in new) {
+            modeCursor = new.indexOf(kind)
+        } else {
+            modeCursor = max(0, modeCursor - 1)
+            editing = false
+        }
+        keepModeCursor()
+    }
+
+    /** The volume line, a slider under a pulled card, moved to `v`. */
+    fun slideVolume(v: Int) {
+        store.nudgeVolume(v - store.state.volume)
+        flashVolume()
     }
 
     private fun flashVolume() {
@@ -536,6 +685,7 @@ private class RootState(
     fun jump(next: AppView) {
         if (next == view) return
         val from = if (next.ordinal > view.ordinal) 1f else -1f
+        readyOthers()
         showView(next)
         scope.launch {
             pageDrag.snapTo(0f)
@@ -553,6 +703,9 @@ private class RootState(
     }
 
     // MARK: Paging
+
+    /** From one card to the next, sideways. */
+    val stride: Float get() = card.width + CARD_GAP
 
     /** The cards follow the finger exactly, and resist past the first and last card. */
     fun dragPage(x: Float, stride: Float) {
@@ -595,17 +748,26 @@ private class RootState(
 
     fun releaseCard() {
         grabberHide?.cancel()
-        if (LaunchOptions.showGrabber) return
+        if (LaunchOptions.showGrabber || hinting) return
         grabberHide = scope.launch {
             delay(1500)
             grabberShown = false
         }
     }
 
-    fun pull(along: Float, travel: Float) {
+    /** The cards out of sight are about to be seen. */
+    fun readyOthers() {
+        othersExpanded = expanded
+    }
+
+    fun startPull() {
+        pullFrom = pull.at
+    }
+
+    fun movePull(along: Float, travel: Float) {
         val from = pullFrom ?: return
         if (travel <= 0) return
-        scope.launch { expansion.snapTo(heldBack(from + along / travel)) }
+        pull.follow(heldBack(from + along / travel))
     }
 
     fun endPull(projected: Float, travel: Float) {
@@ -615,24 +777,58 @@ private class RootState(
     }
 
     fun expandCards(on: Boolean) {
+        // Not where there's no such mode, which TalkBack could still ask for.
+        if (wasPulled != null) return
         val changed = on != expanded
         expanded = on
+        if (changed && LaunchOptions.expanded == null) prefs.edit().putBoolean(PULLED_DOWN_KEY, on).apply()
         if (changed) editing = false
         if (on) switchScrub(false)          // the centre's gone
-        scope.launch { expansion.animateTo(if (on) 1f else 0f, zspring(0.46, 0.84)) }
+        else if (changed) wheelHintSeen()
+        pull.settle(if (on) 1f else 0f)
+        scope.launch {
+            pull.still()
+            readyOthers()
+        }
         if (changed) play(Haptics.Kind.Pull)
     }
 
-    /** Part folded there's no pulling the card bigger: back to the wheel. */
-    fun foldFlat() {
-        if (!expanded && expansion.value == 0f) return
-        expanded = false
+    /** Where the layout goes with the inner display part folded, or not. A launch option can stop it on the way. */
+    fun foldTarget(half: Boolean): Float = LaunchOptions.folded ?: if (half) 1f else 0f
+
+    /**
+     * The hinge moved between open and part open: the layout goes from one to the other. The
+     * system changes it at once, without an animation of its own. `inner`: the inner display is
+     * showing. On coming to it, the layout is simply there.
+     */
+    fun setFolded(half: Boolean, inner: Boolean) {
+        val moves = foldKnown && inner
+        foldKnown = inner
+        pull.fold(foldTarget(half), animated = moves)
+        setPulls(!half, animated = moves)
+    }
+
+    /**
+     * On a part folded foldable, and on a phone on its side, there's no pulling the card bigger:
+     * it's back to the wheel for as long as that lasts, and then to how the card was.
+     */
+    fun setPulls(can: Boolean, animated: Boolean) {
+        val on = if (can) wasPulled ?: return else false
+        if (!can && wasPulled != null) return
+        wasPulled = if (can) null else expanded
+        pullFrom = null
+        if (on == expanded) return
         editing = false
-        scope.launch { expansion.animateTo(0f, zspring(0.46, 0.84)) }
+        if (on) switchScrub(false)
+        expanded = on
+        if (animated) pull.settle(if (on) 1f else 0f) else pull.jump(if (on) 1f else 0f)
+        readyOthers()
     }
 
     companion object {
         const val WHEEL_SIDE_KEY = "wheelSide"
+        const val WHEEL_HINTED_KEY = "wheelHinted"
+        const val PULLED_DOWN_KEY = "pulledDown"
         /** One click's step on each slider: one tick of its scale. */
         const val VOLUME_STEP = 5
         const val EQ_STEP = 2
@@ -746,6 +942,7 @@ fun RootView(store: BoardStore, fold: FoldInfo, foldable: Boolean, emulation: Du
             r.barTrack = SlideTrack(r.view.ordinal.toDouble()).move(r.view.ordinal + off)
         }
         if (LaunchOptions.karaoke) store.state = store.state.copy(karaoke = true)
+        LaunchOptions.output?.let { store.state = store.state.copy(channel = it) }
         if (LaunchOptions.showDevices || LaunchOptions.showRoom) {
             delay(600)
             if (LaunchOptions.showDevices) r.showDevices = true
@@ -753,16 +950,35 @@ fun RootView(store: BoardStore, fold: FoldInfo, foldable: Boolean, emulation: Du
         }
     }
     LaunchedEffect(store.state.custom) { r.keepModeCursor() }
+    val modeRows = store.state.modeRows
+    var lastModeRows by remember { mutableStateOf(modeRows) }
+    LaunchedEffect(modeRows) {
+        if (modeRows != lastModeRows) r.modeRowsChanged(lastModeRows, modeRows)
+        lastModeRows = modeRows
+    }
 
+    UpdateNews(r)
+
+    CompositionLocalProvider(LocalCards provides rememberLayerBackdrop()) {
     BoxWithConstraints(Modifier.fillMaxSize().background(z.background)) {
         // The window runs edge to edge: these are the whole screen's points.
         val screen = emulation?.size ?: Size(maxWidth.value, maxHeight.value)
         val duo = emulation?.posture ?: androidPosture(fold, foldable, screen)
-        LaunchedEffect(duo?.half == true) { if (duo?.half == true) r.foldFlat() }
+        val inner = duo?.screen == Duo.Screen.Inner
+        LaunchedEffect(inner, duo?.half) { r.setFolded(duo?.half == true, inner) }
+        if (duo == null) LaunchedEffect(screen.height < 480) { r.setPulls(screen.height >= 480, animated = false) }
+        LaunchedEffect(r.wheelHintDue) {
+            if (!r.wheelHintDue) return@LaunchedEffect r.showWheelHint(false)
+            delay(1000)
+            r.showWheelHint(true)
+            // Long enough to read twice, and to try.
+            delay(12_000)
+            r.wheelHintSeen()
+        }
         if (duo != null) {
             val corners = emulation?.corners ?: info.corners ?: DisplayCorners()
             val obstacles = emulation?.obstacles ?: info.obstacles(screen.width)
-            val spec = if (emulation != null) Duo.duo else {
+            val spec = if (emulation != null) Duo.duo else remember(screen, duo.screen, corners) {
                 val short = min(screen.width, screen.height)
                 val long = max(screen.width, screen.height)
                 Duo.Spec(
@@ -779,14 +995,19 @@ fun RootView(store: BoardStore, fold: FoldInfo, foldable: Boolean, emulation: Du
             CompositionLocalProvider(LocalBackdrop provides if (compact) null else scene) {
             if (z.light) InsetLayout(r, screen, info, bar, compact, scene) else EdgeLayout(r, screen, info, bar, compact, scene)
             if (!compact) {
-                val e = r.expansion.value
-                val shown = ((e - 0.3f) / 0.7f).coerceIn(0f, 1f)
+                // On its side, the card has the banner (`SideCards`).
+                Banner(
+                    r, { min(screen.width, 440f) - 2 * Z.cardInset.value },
+                    Modifier.align(Alignment.TopCenter).padding(top = (info.safe.top + 12).dp), push = Axis.Vertical,
+                )
                 ViewBar(
                     r, BarShape(0f, bar.height, bar.left, bar.right), screen.width - 2 * bar.inset, vertical = false,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = bar.inset.dp)
+                        .placedWhile { r.pull.at > 0 }
                         .graphicsLayer {
+                            val shown = ((r.pull.at - 0.3f) / 0.7f).coerceIn(0f, 1f)
                             alpha = shown
                             val k = 0.92f + 0.08f * shown
                             scaleX = k
@@ -798,10 +1019,28 @@ fun RootView(store: BoardStore, fold: FoldInfo, foldable: Boolean, emulation: Du
             }
             }
         }
+        // Over everything: the first time the app opens, and when it's asked for again.
+        androidx.compose.animation.AnimatedVisibility(
+            store.guiding, enter = androidx.compose.animation.fadeIn(tween(500)), exit = androidx.compose.animation.fadeOut(tween(500)),
+        ) {
+            SetupGuide(
+                store,
+                SetupPlaces(
+                    screen, if (duo == null) info.safe else Insets(), emulation?.corners ?: info.corners ?: DisplayCorners(), duo,
+                    emulation?.obstacles ?: info.obstacles(screen.width),
+                ),
+            ) { finished ->
+                store.closeGuide()
+                if (finished) r.findBoard()
+            }
+        }
+    }
+
     }
 
     if (r.showDevices) DeviceSheet(store) { r.showDevices = false }
     if (r.showRoom) RoomSheet(store) { r.showRoom = false }
+    if (r.askLeaveTwoWay) LeaveTwoWayDialog(store) { r.askLeaveTwoWay = false }
 }
 
 // MARK: - Phone layouts
@@ -819,7 +1058,7 @@ private fun EdgeLayout(r: RootState, screen: Size, info: DisplayInfo, bar: BarSh
             Modifier.fillMaxSize().padding(start = info.safe.leading.dp, end = info.safe.trailing.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cards(r, margin = null, travel = 0f, style = null, axis = Axis.Vertical, modifier = Modifier.weight(1f).fillMaxHeight())
+            SideCards(r, Modifier.weight(1f).fillMaxHeight())
             Spacer(Modifier.width(10.dp))
             Wheel(r, WheelMetrics.diameter(screen.height), edgeToEdge = true, spread = 30.0, compact = true)
         }
@@ -831,26 +1070,28 @@ private fun EdgeLayout(r: RootState, screen: Size, info: DisplayInfo, bar: BarSh
     val d = min(column, WheelMetrics.diameter(screen.height - top - gap - MIN_CARD_HEIGHT))
     val card = screen.height - top - gap - WheelMetrics.height(d)
     val x = remember(d, screen, bar) { RootState.sunk(d, 0f, screen, bar) }
-    val e = r.expansion.value
+    val length = { e: Float -> max(120f, card + x.growth * e) }
     Box(Modifier.fillMaxSize()) {
         Scene(scene) {
             Wheel(
                 r, d, edgeToEdge = true, spread = x.spread, labelRoom = (screen.width / 2 - 10) / x.scale,
                 modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                    val k = 1 + (x.scale - 1) * r.expansion.value
+                    val k = 1 + (x.scale - 1) * r.pull.at
                     scaleX = k
                     scaleY = k
                     transformOrigin = TransformOrigin(0.5f, WheelMetrics.centreFraction(d))
-                    translationY = x.drop * r.expansion.value * density
+                    translationY = x.drop * r.pull.at * density
                 },
             )
         }
         Cards(
-            r, margin = (screen.width - column) / 2, travel = x.growth, style = null, axis = Axis.Vertical,
+            r, margin = (screen.width - column) / 2, travel = x.growth, axis = Axis.Vertical,
+            length = length(if (r.othersExpanded) 1f else 0f),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = top.dp)
-                .size(column.dp, max(120f, card + x.growth * e).dp),
+                .width(column.dp)
+                .tall { length(r.pull.at) },
         )
     }
 }
@@ -873,10 +1114,7 @@ private fun InsetLayout(r: RootState, screen: Size, info: DisplayInfo, bar: BarS
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         ) {
-            Cards(
-                r, margin = null, travel = 0f, style = null, axis = Axis.Vertical,
-                modifier = Modifier.weight(1f, fill = false).widthIn(max = 420.dp).fillMaxHeight(),
-            )
+            SideCards(r, Modifier.weight(1f, fill = false).widthIn(max = 420.dp).fillMaxHeight())
             Spacer(Modifier.width(28.dp))
             Wheel(r, min(340f, WheelMetrics.diameter(height - 12)), edgeToEdge = false, spread = 30.0, compact = true)
         }
@@ -890,7 +1128,7 @@ private fun InsetLayout(r: RootState, screen: Size, info: DisplayInfo, bar: BarS
     val bottom = max((column - d) / 2, inset.bottom)
     val card = max(200f, height - top - gap - bottom - WheelMetrics.height(d))
     val x = remember(d, bottom, screen, bar) { RootState.sunk(d, bottom, screen, bar) }
-    val e = r.expansion.value
+    val length = { e: Float -> max(120f, card + x.growth * e) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = 440.dp).fillMaxHeight().padding(horizontal = 20.dp)) {
             Scene(scene) {
@@ -900,23 +1138,34 @@ private fun InsetLayout(r: RootState, screen: Size, info: DisplayInfo, bar: BarS
                         .align(Alignment.BottomCenter)
                         .padding(bottom = bottom.dp)
                         .graphicsLayer {
-                            val k = 1 + (x.scale - 1) * r.expansion.value
+                            val k = 1 + (x.scale - 1) * r.pull.at
                             scaleX = k
                             scaleY = k
                             transformOrigin = TransformOrigin(0.5f, WheelMetrics.centreFraction(d))
-                            translationY = x.drop * r.expansion.value * density
+                            translationY = x.drop * r.pull.at * density
                         },
                 )
             }
             Cards(
-                r, margin = (screen.width - column) / 2 + 20, travel = x.growth, style = null, axis = Axis.Vertical,
+                r, margin = (screen.width - column) / 2 + 20, travel = x.growth, axis = Axis.Vertical,
+                length = length(if (r.othersExpanded) 1f else 0f),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = (inset.top + top).dp)
                     .fillMaxWidth()
-                    .height(max(120f, card + x.growth * e).dp),
+                    .tall { length(r.pull.at) },
             )
         }
+    }
+}
+
+/** The cards of a phone on its side, with the update banner across the top of them. */
+@Composable
+private fun SideCards(r: RootState, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        val w = maxWidth.value
+        Cards(r, margin = null, travel = 0f, axis = Axis.Vertical, length = null, modifier = Modifier.fillMaxSize())
+        Banner(r, { w - 2 * Z.cardInset.value }, Modifier.align(Alignment.TopCenter).padding(top = Z.cardInset))
     }
 }
 
@@ -929,33 +1178,66 @@ private const val BAR_PICK_INSET = 6f
 
 /**
  * The iPhone Duo's layouts (see `Duo`). The card runs to the screen's edges in light mode as in
- * dark, and pulled, the wheel sinks much further than a phone's, or flattens into a band. Laid
- * out afresh every frame of a pull, since the wheel grows, turns and moves at once.
+ * dark, and pulled, the wheel sinks much further than a phone's, or flattens into a band. It's
+ * worked out afresh every frame of a pull or a fold, since the wheel grows, turns and moves at
+ * once, but only what lays out or draws by it runs again: nothing here reads `now` while composing.
  */
 @Composable
 private fun DuoLayout(
     r: RootState, p: Duo.Posture, screen: Size, c: DisplayCorners,
     obstacles: List<androidx.compose.ui.geometry.Rect>, spec: Duo.Spec,
 ) {
-    val e = r.expansion.value
-    val l = Duo.layout(p, screen, c, e, obstacles, spec, slide = r.wheelSlide.value)
+    val target = if (p.screen == Duo.Screen.Inner) r.foldTarget(p.half) else 0f
+    val now by remember(r, p, screen, c, obstacles, spec) {
+        derivedStateOf {
+            val folded = if (r.foldKnown) r.pull.folded else target
+            Duo.layout(p, screen, c, r.pull.at, folded, obstacles, spec, slide = r.wheelSlide.value)
+        }
+    }
+    // On its own, since a pull seldom changes it.
+    val style by remember(r, p, screen, c, obstacles, spec) { derivedStateOf { now.style } }
+    // Where it settles: at rest, and pulled if the cards out of sight are. And open, which has
+    // what comes and goes.
+    val side = r.wheelSide.toFloat()
+    val rest = remember(p, screen, c, obstacles, spec, side) { Duo.layout(p, screen, c, 0f, target, obstacles, spec, side) }
+    val end = remember(p, screen, c, obstacles, spec, side, r.othersExpanded) {
+        if (r.othersExpanded) Duo.layout(p, screen, c, 1f, target, obstacles, spec, side) else rest
+    }
+    val open = remember(p, screen, c, obstacles, spec) { Duo.layout(p, screen, c, 0f, 0f, obstacles, spec) }
     val scene = rememberLayerBackdrop()
     Box(Modifier.requiredSize(screen.width.dp, screen.height.dp)) {
         Scene(scene) {
-            DuoWheel(r, l.wheel, e)
-            l.band?.let { DuoBand(r, it) }
+            Wheel(r, rest.wheel.diameter, edgeToEdge = true, spread = 30.0, stage = { now.wheel }, rest = rest.wheel)
         }
         CompositionLocalProvider(LocalBackdrop provides scene) {
-            l.slides?.let { SlideButtons(r, it) }
+            if (open.slides != null) SlideButtons(r) { now.slides }
             Cards(
-                r, margin = if (l.bleeds) 0f else null, travel = l.travel,
-                style = CardStyle(l.radii, l.content, l.aside), axis = l.pull ?: Axis.Vertical,
-                modifier = Modifier.absoluteOffset(l.card.left.dp, l.card.top.dp).size(l.card.width.dp, l.card.height.dp),
+                r, margin = if (end.bleeds) 0f else null, travel = end.travel,
+                axis = end.pull ?: if (p.landscape) Axis.Horizontal else Axis.Vertical,
+                length = if (p.landscape) end.card.width else end.card.height, style = { style }, settled = end.style,
+                modifier = Modifier.placed { now.card },
             )
-            l.bar?.let { DuoBar(r, it, e, l.band) }
+            // As wide as the card's own text, so none of it shows beside the banner, and a little
+            // further from what the system shows beside it than that has to be.
+            Banner(
+                r, {
+                    val clear = style.content + style.aside
+                    now.card.width - clear.leading - clear.trailing - if (style.aside.trailing > 0) 8 else 0
+                },
+                Modifier.absoluteOffset {
+                    val clear = style.content + style.aside
+                    IntOffset((now.card.left + clear.leading).dp.roundToPx(), (now.card.top + clear.top).dp.roundToPx())
+                },
+                push = end.pull,
+            )
+            open.bar?.let { bar ->
+                DuoBar(r, bar) { if (now.bar == null) 0f else ((r.pull.at - open.barFrom) / (1 - open.barFrom)).coerceIn(0f, 1f) }
+            }
         }
     }
 }
+
+private val Duo.Layout.style: CardStyle get() = CardStyle(radii, content, aside)
 
 /**
  * The page and what sits on it under the glass (the wheel), recorded as `scene` for the cards,
@@ -968,61 +1250,32 @@ private fun BoxScope.Scene(scene: LayerBackdrop, content: @Composable BoxScope.(
     }
 }
 
-/** The round wheel, at rest or on its way to sinking: placed by its circle's centre, its keys where the layout puts them on the screen. */
-@Composable
-private fun DuoWheel(r: RootState, w: Duo.Wheel, e: Float) {
-    val s = w.detail
-    val d = w.diameter
-    // The wheel turns its points by `turn`; the keys are given on the screen.
-    val a = -w.turn * PI / 180
-    fun local(p: Offset): Offset {
-        val x = (p.x - w.centre.x).toDouble()
-        val y = (p.y - w.centre.y).toDouble()
-        return Offset(d / 2 + (x * cos(a) - y * sin(a)).toFloat(), d / 2 + (x * sin(a) + y * cos(a)).toFloat())
-    }
-    val spots = KeySpots(local(w.keys[0]), local(w.keys[1]), local(w.keys[2]))
-    val frameW = d + 8 * s
-    val frameH = d + 22 * s
-    Wheel(
-        r, d, edgeToEdge = true, spread = 30.0,
-        tune = WheelTune(
-            expansion = e, detail = s, arcSpan = w.span, glyphTurn = -w.turn,
-            labelsInward = w.labelsInward || e >= 0.5f, keySpots = spots, restDiameter = w.rest,
-        ),
-        interactive = w.live,
-        modifier = Modifier
-            .absoluteOffset((w.centre.x - frameW / 2).dp, (w.centre.y - 11 * s - frameH / 2).dp)
-            // Sinking, the wheel outgrows the screen: measured as it is, from its top left,
-            // rather than centred on a screen-sized slot, so its layers pivot on its own frame.
-            .wrapContentSize(Alignment.TopStart, unbounded = true)
-            .graphicsLayer {
-                rotationZ = w.turn.toFloat()
-                scaleX = w.scale
-                scaleY = w.scale
-                transformOrigin = TransformOrigin(0.5f, (22 * s + d / 2) / frameH)
-                alpha = w.opacity
-            },
-    )
-}
-
 /**
  * Either side of the resting wheel, open: a small glass button that slides it toward that bottom
  * corner, or back to the middle. One click each, and a button goes once the wheel is as far its
  * way as it goes.
  */
 @Composable
-private fun SlideButtons(r: RootState, sl: Duo.Slides) {
+private fun SlideButtons(r: RootState, slides: () -> Duo.Slides?) {
     val z = Z.colors
     val size = Duo.SLIDE_BUTTON
-    for ((by, x, opacity) in listOf(Triple(-1, sl.left, sl.leftOpacity), Triple(1, sl.right, sl.rightOpacity))) {
-        if (opacity <= 0.01f) continue
-        val live = opacity > 0.5f && !r.expanded
+    val slidesNow by rememberUpdatedState(slides)
+    for (by in listOf(-1, 1)) {
+        fun opacity() = slidesNow()?.let { if (by < 0) it.leftOpacity else it.rightOpacity } ?: 0f
+        val live by remember { derivedStateOf { opacity() > 0.5f && !r.expanded } }
         PressButton(
             { r.slideWheel(by) },
             Modifier
-                .absoluteOffset((x - size / 2).dp, (sl.y - size / 2).dp)
-                .size(size.dp)
-                .graphicsLayer { alpha = opacity }
+                .placed {
+                    val sl = slidesNow()
+                    if (sl == null) Rect(0f, 0f, size, size) else Rect(Offset(if (by < 0) sl.left else sl.right, sl.y), size / 2)
+                }
+                .placedWhile { opacity() > 0.01f }
+                .graphicsLayer {
+                    alpha = opacity()
+                    // Without a layer of its own, which would cut its shadow off square as it fades.
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
                 .glass(CircleShape, z)
                 .semantics {
                     contentDescription = when {
@@ -1038,63 +1291,135 @@ private fun SlideButtons(r: RootState, sl: Duo.Slides) {
     }
 }
 
-/** The wheel flattened into a band down the right edge (the inner display in landscape, pulled). */
+/** The view bar, along the bottom or down the right edge, coming in over the last of the pull. */
 @Composable
-private fun DuoBand(r: RootState, b: Duo.Band) {
-    // Along the bottom it is the band down the right edge turned a quarter clockwise about its
-    // middle, which goes on the middle of its frame; its keys turn back to stand upright.
-    val size = b.shape.size
-    val x = if (b.bottom) b.frame.center.x - size.width / 2 else b.frame.left + b.offset
-    val y = if (b.bottom) b.frame.center.y - size.height / 2 + b.offset else b.frame.top
-    Wheel(
-        r, Duo.diameter, edgeToEdge = true, spread = 30.0,
-        tune = WheelTune(
-            expansion = 1f, detail = Duo.SUNK_DETAIL, labelsInward = true, band = b.shape,
-            glyphTurn = if (b.bottom) -90.0 else 0.0,
-        ),
-        interactive = b.live,
+private fun DuoBar(r: RootState, b: Duo.Bar, shown: () -> Float) {
+    ViewBar(
+        r, BarShape(0f, b.thickness, b.first, b.last), b.length, vertical = b.vertical, fills = b.fills,
         modifier = Modifier
-            .absoluteOffset(x.dp, y.dp)
-            .wrapContentSize(Alignment.TopStart, unbounded = true)
+            .absoluteOffset(b.frame.left.dp, b.frame.top.dp)
+            // Ready from the pull's first frame, though it starts to show further in.
+            .placedWhile { r.pull.at > 0 }
             .graphicsLayer {
-                rotationZ = if (b.bottom) 90f else 0f
-                alpha = b.opacity
+                val shown = shown()
+                alpha = shown
+                scaleX = 0.92f + 0.08f * shown
+                scaleY = scaleX
+                transformOrigin = if (b.vertical) TransformOrigin(1f, 0.5f) else TransformOrigin(0.5f, 1f)
+                val slide = (1 - shown) * 24 * density
+                translationX = if (b.vertical) slide else 0f
+                translationY = if (b.vertical) 0f else slide
             },
     )
 }
 
-/** The view bar, along the bottom or down the right edge. On the band it comes in with it. */
+// MARK: - The update banner
+
+/** The card strip, recorded for the glass of the banner over it. */
+private val LocalCards = staticCompositionLocalOf<LayerBackdrop> { error("No cards") }
+
+/** What goes with the board's firmware updates, whatever is on the screen: the haptic, the good news putting itself away, and the screen staying on while one runs. */
 @Composable
-private fun DuoBar(r: RootState, b: Duo.Bar, e: Float, band: Duo.Band?) {
-    val shown = band?.opacity ?: ((e - 0.3f) / 0.7f).coerceIn(0f, 1f)
-    val grow = if (band == null) 0.92f + 0.08f * shown else 1f
-    val slide = band?.offset ?: ((1 - shown) * 24)
-    ViewBar(
-        r, BarShape(0f, b.thickness, b.first, b.last), b.length, vertical = b.vertical,
-        modifier = Modifier
-            .absoluteOffset(b.frame.left.dp, b.frame.top.dp)
-            .graphicsLayer {
-                alpha = shown
-                scaleX = grow
-                scaleY = grow
-                transformOrigin = if (b.vertical) TransformOrigin(1f, 0.5f) else TransformOrigin(0.5f, 1f)
-                translationX = if (b.vertical) slide * density else 0f
-                translationY = if (b.vertical) 0f else slide * density
-            },
-    )
+private fun UpdateNews(r: RootState) {
+    val updates = r.store.updates
+    val title = r.updateTitle
+    var last by remember { mutableStateOf(title) }
+    LaunchedEffect(title) {
+        if (title == last) return@LaunchedEffect
+        last = title
+        r.bannerAway = false
+        when (updates.phase) {
+            FirmwareUpdates.Phase.Installed -> r.haptics?.play(Haptics.Kind.Success)
+            is FirmwareUpdates.Phase.Failed -> r.haptics?.play(Haptics.Kind.Warning)
+            else -> Unit
+        }
+    }
+    val installed = updates.phase == FirmwareUpdates.Phase.Installed
+    LaunchedEffect(installed) {
+        if (!installed || LaunchOptions.update != null) return@LaunchedEffect
+        delay(8000)
+        updates.dismiss()
+    }
+    // Android stops a sleeping phone's app before long, and the transfer with it.
+    val view = LocalView.current
+    val busy = updates.phase.isBusy
+    DisposableEffect(view, busy) {
+        view.keepScreenOn = busy
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/**
+ * What's happening with the board's firmware, over the top of the Now Playing card: on the others
+ * it would hide rows in use, and the Mode card's Board row says it. Tap it for the board sheet, or
+ * flick it up to put it away. The words about the click wheel come here too, on a card that's
+ * pulled along `push`.
+ */
+@Composable
+private fun Banner(r: RootState, width: () -> Float, modifier: Modifier, push: Axis? = null) {
+    val z = Z.colors
+    val pull = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current.density
+    val shown = r.bannerShown
+    val hinting = r.hinting && !shown && push != null
+    LaunchedEffect(shown || hinting) { if (shown || hinting) r.bannerSeen = true }
+    AnimatedVisibility(
+        hinting, modifier,
+        enter = slideInVertically(zspring(0.46, 0.84)) { -it } + fadeIn(tween(200)),
+        exit = slideOutVertically(zspring(0.46, 0.84)) { -it } + fadeOut(tween(200)),
+    ) {
+        // It has nothing to touch: what's under it does.
+        WheelHint(
+            push ?: Axis.Vertical,
+            Modifier
+                .wide(width)
+                .glass(RoundedCornerShape(Z.rowHeight / 2), z, tint = z.page.copy(alpha = 0.75f), backdrop = LocalCards.current)
+                .padding(horizontal = Z.rowTextInset, vertical = 12.dp),
+        )
+    }
+    AnimatedVisibility(
+        shown, modifier,
+        enter = slideInVertically(zspring(0.46, 0.84)) { -it } + fadeIn(tween(200)),
+        exit = slideOutVertically(zspring(0.46, 0.84)) { -it } + fadeOut(tween(200)),
+    ) {
+        val shape = RoundedCornerShape(Z.rowHeight / 2)
+        UpdateStrip(
+            r.store.updates,
+            Modifier
+                .graphicsLayer { translationY = min(0f, pull.value) }
+                .wide(width)
+                // Tinted, so the artwork and the card's own words don't show through its text.
+                .glass(shape, z, tint = z.page.copy(alpha = 0.75f), backdrop = LocalCards.current)
+                .clip(shape)
+                .draggable(
+                    rememberDraggableState { by -> scope.launch { pull.snapTo(pull.value + by) } }, Orientation.Vertical,
+                    onDragStopped = { speed ->
+                        if (pull.value + speed * 0.2f < -40 * density) r.putBannerAway()
+                        pull.animateTo(0f, zspring(0.36, 0.8))
+                    },
+                )
+                .tap { r.showDevices = true }
+                .semantics { customActions = listOf(CustomAccessibilityAction("Dismiss") { r.putBannerAway(); true }) }
+                .padding(horizontal = Z.rowTextInset, vertical = 12.dp),
+        )
+    }
 }
 
 // MARK: - The view bar
 
 /**
  * The four views. Touch one, or slide along, and it shows, with one firm click. `vertical`: down
- * the screen, the first view at the top. Each end is concentric with the display's corner beside
- * it, and the pick inside is concentric with the bar.
+ * the screen, the first view at the foot. Each end is concentric with the display's corner beside
+ * it, and the pick inside is concentric with the bar. `fills`: the pick fills its part of the
+ * bar, but for a small gap all round. The order and the filling are the user's (2026-12-25).
  */
 @Composable
-private fun ViewBar(r: RootState, bar: BarShape, length: Float, vertical: Boolean, modifier: Modifier) {
+private fun ViewBar(r: RootState, bar: BarShape, length: Float, vertical: Boolean, modifier: Modifier, fills: Boolean = false) {
     val z = Z.colors
     val count = AppView.entries.size
+    val order = if (vertical) AppView.entries.reversed() else AppView.entries
+    fun place(position: Double) = if (vertical) count - 1 - position else position
     val thickness = bar.height
     val shape = if (vertical) {
         RoundedCornerShape(topStart = bar.left.dp, topEnd = bar.left.dp, bottomEnd = bar.right.dp, bottomStart = bar.right.dp)
@@ -1106,7 +1431,9 @@ private fun ViewBar(r: RootState, bar: BarShape, length: Float, vertical: Boolea
     // labels under it, and lands white on the next view halfway there.
     val target = RowCursor.of(r.view.ordinal, r.barTrack?.pull(r.view.ordinal) ?: 0.0, 0 until count)
     val pick = animatedCursor(target, r.view.ordinal)
-    val inset = BAR_PICK_INSET.dp
+    val inset = if (fills) 4.dp else BAR_PICK_INSET.dp
+    val firstEnd = max(4f, bar.left - inset.value).dp
+    val lastEnd = max(4f, bar.right - inset.value).dp
     val w = if (vertical) thickness else length
     val h = if (vertical) length else thickness
     val touch = if (!r.expanded) Modifier else Modifier.pointerInput(vertical, length) {
@@ -1114,10 +1441,10 @@ private fun ViewBar(r: RootState, bar: BarShape, length: Float, vertical: Boolea
             val down = awaitFirstDown()
             fun at(p: Offset) {
                 val along = (if (vertical) p.y else p.x) / density
-                val f = (along / (length / count)).toDouble() - 0.5
+                val f = place((along / (length / count)).toDouble() - 0.5)
                 r.barTrack = r.barTrack?.move(f) ?: SlideTrack(f)
                 val slot = floor(along / (length / count)).toInt().coerceIn(0, count - 1)
-                r.pickBar(AppView.of(slot) ?: r.view)
+                r.pickBar(order[slot])
             }
             at(down.position)
             down.consume()
@@ -1136,25 +1463,23 @@ private fun ViewBar(r: RootState, bar: BarShape, length: Float, vertical: Boolea
             .requiredSize(w.dp, h.dp)
             .glass(shape, z)
             .slotHighlight(
-                { pick }, count, inset, z,
-                firstEnd = max(4f, bar.left - BAR_PICK_INSET).dp, lastEnd = max(4f, bar.right - BAR_PICK_INSET).dp,
-                vertical = vertical,
+                { pick.copy(position = place(pick.position)) }, count, inset, z,
+                firstEnd = firstEnd, lastEnd = lastEnd, vertical = vertical, fills = fills,
             )
             .then(touch)
             .semantics {
                 customActions = AppView.entries.map { v -> CustomAccessibilityAction(v.kicker) { r.pickBar(v); true } }
             },
     ) {
-        val firstEnd = max(4f, bar.left - BAR_PICK_INSET).dp
-        val lastEnd = max(4f, bar.right - BAR_PICK_INSET).dp
         PillGlass(
             { pick.glass.toFloat() },
-            { slotShape(it, pick.position, count, inset.toPx(), firstEnd.toPx(), lastEnd.toPx(), vertical) },
-            z, Modifier.fillMaxSize(),
+            { slotShape(it, place(pick.position), count, inset.toPx(), firstEnd.toPx(), lastEnd.toPx(), vertical, fills, FILLED_CORNER.toPx()) },
+            // In a layer of its own: the bar's glass is drawn afresh as it comes in, and this isn't.
+            z, Modifier.fillMaxSize().graphicsLayer {},
         ) {
             if (vertical) {
                 Column(Modifier.fillMaxSize()) {
-                    for (v in AppView.entries) BarLabel(v, pick, Modifier.fillMaxWidth().weight(1f))
+                    for (v in order) BarLabel(v, pick, Modifier.fillMaxWidth().weight(1f))
                 }
             } else {
                 Row(Modifier.fillMaxSize()) {
@@ -1183,24 +1508,29 @@ private fun BarLabel(v: AppView, pick: RowCursor, modifier: Modifier) {
  * the finger exactly; let go and it springs on to the next card with the finger's speed, or
  * back. In portrait the cards run to the screen's edges (on a screen wider than the column they
  * fade out over the `margin` beside it); in landscape (no margin) the strip is clipped to the
- * card so cards don't slide over the wheel.
+ * card so cards don't slide over the wheel. `length`, along `axis`, and `settled` are the card's
+ * once any pull has settled; `style` is what it's like now, read while laying out and drawing.
+ *
+ * The cards beside the one in view can't be seen while it's pulled, so they're what they will be
+ * once it has settled, all the way there: unless the margin is wide enough to show them.
  */
 @Composable
-private fun Cards(r: RootState, margin: Float?, travel: Float, style: CardStyle?, axis: Axis, modifier: Modifier) {
-    BoxWithConstraints(
-        modifier.graphicsLayer {
+private fun Cards(
+    r: RootState, margin: Float?, travel: Float, axis: Axis, length: Float?, modifier: Modifier,
+    style: () -> CardStyle = { phoneCard }, settled: CardStyle = phoneCard,
+) {
+    val recorded = if (r.bannerSeen) Modifier.layerBackdrop(LocalCards.current) else Modifier
+    Box(
+        modifier.then(recorded).graphicsLayer {
             alpha = r.appeared.value
             translationY = (1 - r.appeared.value) * 18 * density
         },
     ) {
-        val w = maxWidth.value
-        val h = maxHeight.value
-        val stride = w + CARD_GAP
-        StripEdges(margin, style?.shape) {
+        StripEdges(margin, style) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .stripGestures(r, stride, travel, axis, Size(w, h))
+                    .stripGestures(r, travel, axis)
                     .semantics {
                         customActions = listOf(
                             CustomAccessibilityAction(if (r.expanded) "Shrink card" else "Expand card") {
@@ -1209,19 +1539,49 @@ private fun Cards(r: RootState, margin: Float?, travel: Float, style: CardStyle?
                         )
                     },
             ) {
-                for (v in AppView.entries) {
-                    Box(
-                        Modifier
-                            .requiredSize(w.dp, h.dp)
-                            .offset {
-                                val x = (v.ordinal - r.view.ordinal) * stride + r.pageDrag.value + r.bounce.value
-                                IntOffset((x * density).toInt(), 0)
-                            },
-                    ) {
-                        Card(r, v, style)
+                val hidden = margin == null || margin <= CARD_GAP
+                CardStrip(r, margin ?: 0f, axis, length.takeIf { hidden }) {
+                    for (v in AppView.entries) {
+                        val moves = v == r.view || !hidden
+                        Card(
+                            r, v, if (moves) style else ({ settled }),
+                            lift = if (moves) ({ r.pull.at.coerceIn(0f, 1f) }) else ({ if (r.othersExpanded) 1f else 0f }),
+                        )
                     }
                 }
                 Grabber(r, axis, Modifier.align(if (axis == Axis.Vertical) Alignment.BottomCenter else Alignment.CenterEnd))
+            }
+        }
+    }
+}
+
+private val phoneCard = CardStyle()
+
+/**
+ * The cards in a row, the one in view as big as the strip, and the others `length` long, if that's
+ * given. They aren't drawn (glass would be drawn afresh with every move of the wheel behind it)
+ * until they come into sight: in the strip, or the `margin` beside it.
+ */
+@Composable
+private fun CardStrip(r: RootState, margin: Float, axis: Axis, length: Float?, cards: @Composable () -> Unit) {
+    // A card's shadow is in sight before the card is.
+    val reach = if (margin > 0 && Z.colors.light) margin + 24 else margin
+    Layout(cards, Modifier.fillMaxSize()) { measurables, constraints ->
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        r.card = Size(w / density, h / density)
+        val long = length?.dp?.roundToPx()
+        val away = when {
+            long == null -> Constraints.fixed(w, h)
+            axis == Axis.Vertical -> Constraints.fixed(w, long)
+            else -> Constraints.fixed(long, h)
+        }
+        val showing = r.view.ordinal
+        val placeables = measurables.mapIndexed { i, card -> card.measure(if (i == showing) Constraints.fixed(w, h) else away) }
+        layout(w, h) {
+            placeables.forEachIndexed { i, card ->
+                val x = (((i - showing) * r.stride + r.pageDrag.value + r.bounce.value) * density).toInt()
+                if (x < w + reach * density && x + card.width > -reach * density) card.place(x, 0)
             }
         }
     }
@@ -1238,43 +1598,43 @@ private val blockTouches = Modifier.pointerInput(Unit) {
 }
 
 @Composable
-private fun Card(r: RootState, v: AppView, style: CardStyle?) {
+private fun Card(r: RootState, v: AppView, style: () -> CardStyle, lift: () -> Float) {
     val z = Z.colors
-    val shape = style?.shape ?: RoundedCornerShape(Z.cardRadius)
-    val pad = when {
-        v == AppView.Play -> Insets()
-        style != null -> style.content + style.aside
-        else -> Insets(Z.cardInset.value, Z.cardInset.value, Z.cardInset.value, Z.cardInset.value)
-    }
     Box(
         Modifier
             .fillMaxSize()
-            .glass(shape, z)
-            .clip(shape)
+            .glass({ style().shape }, z)
+            .graphicsLayer {
+                clip = true
+                shape = style().shape
+            }
             .then(if (v != r.view) blockTouches else Modifier)
-            .padding(pad),
+            // The artwork runs to the card's edges.
+            .padding { if (v == AppView.Play) Insets() else style().content },
     ) {
-        Screen(r, v, style)
+        Screen(r, v, style, lift)
     }
 }
 
 @Composable
-private fun Screen(r: RootState, v: AppView, style: CardStyle?) {
+private fun Screen(r: RootState, v: AppView, style: () -> CardStyle, lift: () -> Float) {
     val store = r.store
-    val lift = { r.expansion.value.coerceIn(0f, 1f) }
+    val aside = { style().aside }
+    val showing = v == r.view
+    val expanded = if (showing) r.expanded else r.othersExpanded
     when (v) {
         AppView.Play -> NowPlayingScreen(
             np = store.nowPlaying, artwork = store.artwork, hint = store.nothingPlayingHint,
             karaoke = store.state.karaoke, status = r.statusText, trackForward = r.trackForward,
-            insets = style?.content ?: cardInsets, headerInsets = style?.aside ?: Insets(),
-            onTap = if (r.expanded) ({ r.haptics?.play(Haptics.Kind.Selection); store.togglePlay() }) else null,
+            insets = { style().content }, headerInsets = aside,
+            onTap = if (expanded) ({ r.haptics?.play(Haptics.Kind.Selection); store.togglePlay() }) else null,
             onHint = if (!store.trackFromBoard && store.phone.access != PhoneMusic.Access.Authorized) {
                 { store.phone.openAccessSettings() }
             } else null,
         )
         AppView.Input -> InputScreen(
             active = store.state.input, available = store.state.available, cursor = r.inputCursor,
-            progress = { if (r.view == AppView.Input) r.motion.progress else 0.0 }, lift = lift,
+            progress = { if (showing) r.motion.progress else 0.0 }, lift = lift, aside = aside,
             onTap = { r.tapInput(it) },
         )
         AppView.Eq -> EQScreen(
@@ -1286,12 +1646,13 @@ private fun Screen(r: RootState, v: AppView, style: CardStyle?) {
             roomOn = store.state.calStored && store.state.calOn,
             onRoom = { r.showRoom = true },
             onHold = { r.holding = it },
+            aside = aside,
         )
         AppView.Mode -> ModeScreen(
-            state = store.state, live = store.live, link = r.linkText, cursor = r.modeCursor, editing = r.editing,
-            progress = { if (r.view == AppView.Mode) r.motion.progress else 0.0 },
-            direct = r.expanded, lift = lift, pressed = r.pressedControl,
-            scrollLocked = r.paging || r.pullFrom != null || r.holding,
+            state = store.state, live = store.live, link = r.updateTitle ?: r.linkText, cursor = r.modeCursor, editing = r.editing,
+            progress = { if (showing) r.motion.progress else 0.0 },
+            direct = expanded, lift = lift, aside = aside, pressed = r.pressedControl,
+            scrollLocked = r.paging || (showing && r.pullFrom != null) || r.holding,
             onTap = { r.tapMode(it) },
             onLevel = { row, level -> r.dragLevel(row, level) },
             onHold = { r.holding = it },
@@ -1307,25 +1668,29 @@ private fun Grabber(r: RootState, axis: Axis, modifier: Modifier) {
     val shown by animateFloatAsState(
         if (r.grabberShown || pulling) 1f else 0f, tween(if (pulling) 150 else 250, easing = FastOutSlowInEasing), label = "grab",
     )
-    val ink by animateFloatAsState(if (pulling) 0.7f else 0.4f, tween(150), label = "grabInk")
+    val ink by animateFloatAsState(if (r.hinting) 1f else if (pulling) 0.7f else 0.4f, tween(150), label = "grabInk")
     Box(
         modifier
             .padding(bottom = if (axis == Axis.Vertical) 6.dp else 0.dp, end = if (axis == Axis.Vertical) 0.dp else 6.dp)
             .size(if (axis == Axis.Vertical) 36.dp else 5.dp, if (axis == Axis.Vertical) 5.dp else 36.dp)
-            .alpha(shown)
-            .background(z.ink.copy(alpha = ink), CircleShape),
+            .graphicsLayer { alpha = shown * ink }
+            .background(z.ink, CircleShape),
     )
 }
 
 /**
  * Every touch on the card shows the pull bar. One that starts on the bar and goes along `axis`
- * (down, or on a foldable in landscape, right) pulls the card: it follows the finger, held back
- * past either end, and on letting go springs to whichever mode the finger was heading for. One
- * that goes sideways pages the cards. A card's own control (an EQ column, a slider) can take the
- * finger first.
+ * (down, or on a foldable in landscape, right) pulls the card: it comes after the finger with a
+ * little weight (`Pull`), held back past either end, and on letting go springs to whichever mode
+ * the finger was heading for. One that goes sideways pages the cards. A card's own control (an EQ
+ * column, a slider) can take the finger first.
  */
-private fun Modifier.stripGestures(r: RootState, stride: Float, travel: Float, axis: Axis, size: Size): Modifier =
-    pointerInput(stride, travel, axis, size) {
+@Composable
+private fun Modifier.stripGestures(r: RootState, travel: Float, axis: Axis): Modifier {
+    // Read as the finger moves, like the card's size, which changes under a pull: starting the
+    // gesture over each time it did would drop the finger.
+    val travelNow by rememberUpdatedState(travel)
+    return pointerInput(axis) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             r.touchCard()
@@ -1333,9 +1698,9 @@ private fun Modifier.stripGestures(r: RootState, stride: Float, travel: Float, a
             tracker.addPosition(down.uptimeMillis, down.position)
             val start = down.position / density
             val onBar = if (axis == Axis.Vertical) {
-                abs(start.x - size.width / 2) < 90 && start.y > size.height - 44
+                abs(start.x - r.card.width / 2) < 90 && start.y > r.card.height - 44
             } else {
-                abs(start.y - size.height / 2) < 90 && start.x > size.width - 44
+                abs(start.y - r.card.height / 2) < 90 && start.x > r.card.width - 44
             }
             // 0 undecided, 1 paging, 2 pulling, -1 left to the card's own control.
             var mode = 0
@@ -1349,14 +1714,18 @@ private fun Modifier.stripGestures(r: RootState, stride: Float, travel: Float, a
                 val along = if (axis == Axis.Vertical) t.y else t.x
                 val across = if (axis == Axis.Vertical) t.x else t.y
                 if (mode == 0) {
-                    if (travel > 0 && onBar && !r.holding && abs(along) > 6 && abs(along) > abs(across)) {
+                    if (travelNow > 0 && onBar && !r.holding && abs(along) > 6 && abs(along) > abs(across)) {
                         mode = 2
-                        r.pullFrom = r.expansion.value
+                        r.startPull()
                     } else if (ch.isConsumed || r.holding) {
                         mode = -1
                     } else if (hypot(t.x, t.y) >= 12 && abs(t.x) > abs(t.y)) {
                         mode = 1
+                        r.readyOthers()
                         r.paging = true
+                    } else if (hypot(t.x, t.y) >= 12) {
+                        // Not a tap any more, on what's under it.
+                        ch.consume()
                     }
                 }
                 when (mode) {
@@ -1365,25 +1734,26 @@ private fun Modifier.stripGestures(r: RootState, stride: Float, travel: Float, a
                         mode = -1
                     } else {
                         ch.consume()
-                        r.dragPage(t.x, stride)
+                        r.dragPage(t.x, r.stride)
                     }
                     2 -> {
                         ch.consume()
-                        r.pull(along, travel)
+                        r.movePull(along, travelNow)
                     }
                 }
             }
             r.releaseCard()
             val v = tracker.calculateVelocity()
             when (mode) {
-                1 -> r.endPage(t.x, v.x / density, stride)
+                1 -> r.endPage(t.x, v.x / density, r.stride)
                 2 -> {
                     val along = if (axis == Axis.Vertical) t.y + v.y / density * 0.2f else t.x + v.x / density * 0.2f
-                    r.endPull(along, travel)
+                    r.endPull(along, travelNow)
                 }
             }
         }
     }
+}
 
 /**
  * The card strip's outer edges. In portrait the cards run out to the screen's edges and fade
@@ -1391,11 +1761,16 @@ private fun Modifier.stripGestures(r: RootState, stride: Float, travel: Float, a
  * foldable's own card shape).
  */
 @Composable
-private fun StripEdges(margin: Float?, shape: Shape?, content: @Composable () -> Unit) {
+private fun StripEdges(margin: Float?, style: () -> CardStyle, content: @Composable () -> Unit) {
     when {
-        margin == null && shape != null -> Box(Modifier.fillMaxSize().clip(shape)) { content() }
+        margin == null -> Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                clip = true
+                shape = style().shape
+            },
+        ) { content() }
         margin == 0f -> Box(Modifier.fillMaxSize()) { content() }
-        margin != null -> {
+        else -> {
             val m = margin
             val v = 80f
             Box(
@@ -1417,7 +1792,6 @@ private fun StripEdges(margin: Float?, shape: Shape?, content: @Composable () ->
                     .padding(horizontal = m.dp, vertical = v.dp),
             ) { content() }
         }
-        else -> Box(Modifier.fillMaxSize().clip(RoundedCornerShape(Z.cardRadius))) { content() }
     }
 }
 
@@ -1438,13 +1812,13 @@ private fun Wheel(
     edgeToEdge: Boolean,
     spread: Double,
     labelRoom: Float = Float.POSITIVE_INFINITY,
-    tune: WheelTune? = null,
+    /** A foldable's wheel, drawn in its place on the whole screen; and as it is at rest. */
+    stage: (() -> Duo.Wheel)? = null,
+    rest: Duo.Wheel? = null,
     compact: Boolean = false,
-    interactive: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val store = r.store
-    val arcSpan = tune?.arcSpan ?: 100.0
     ClickWheel(
         view = r.view,
         onView = { r.jump(it) },
@@ -1454,6 +1828,7 @@ private fun Wheel(
         volume = store.state.volume,
         accessibilityValue = r.wheelValue,
         onRotate = { r.rotate(it) },
+        onVolume = { r.slideVolume(it) },
         onCenter = { r.center() },
         onPrevious = { r.side(-1) },
         onNext = { r.side(1) },
@@ -1463,9 +1838,10 @@ private fun Wheel(
             scaleX = k
             scaleY = k
             alpha = r.appeared.value
+            rest?.let { transformOrigin = TransformOrigin(it.centre.x / it.screen.width, it.centre.y / it.screen.height) }
         },
         // Expanded, beyond the arc's ends is under the view bar.
-        arcLabelsInward = tune?.labelsInward ?: (edgeToEdge || r.expanded),
+        arcLabelsInward = edgeToEdge || r.expanded,
         feel = r.wheelFeel,
         // Expanded, the EQ's bands are touched directly: the side keys stay skips.
         sideKeys = if (r.view == AppView.Eq && !r.expanded) SideKeys.Arrows("band") else SideKeys.Tracks,
@@ -1477,17 +1853,11 @@ private fun Wheel(
         linking = r.shownLink == LinkStatus.Connecting,
         linkStatus = r.linkStatus,
         motion = r.motion,
-        expansion = tune?.expansion ?: if (compact) 0f else r.expansion.value,
+        expansion = { if (compact) 0f else r.pull.at },
         keySpread = spread,
         arcLabelRoom = labelRoom,
-        detail = tune?.detail,
-        arcSpan = arcSpan,
-        turnGain = 100 / arcSpan,
-        glyphTurn = tune?.glyphTurn ?: 0.0,
-        restDiameter = tune?.restDiameter,
-        keySpots = tune?.keySpots,
-        band = tune?.band,
-        interactive = interactive,
+        stage = stage,
+        rest = rest,
         onMenu = { r.showDevices = true },
         // A scrub is sent as one seek, once the finger is off and the wheel still.
         onRest = { store.commitScrub() },

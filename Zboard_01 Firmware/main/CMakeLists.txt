@@ -1,12 +1,25 @@
-idf_component_register(SRCS "main.c" "audio.c" "classic.c" "usb.c" "ble.c" "ota.c" "dsp.c" "buttons.c" "separator.c"
+# Karaoke runs the centre network of Zieve_02, tuned for this chip. The opt-in models further down replace it.
+if(NOT ZBOARD_DELAYED_WEIGHTS AND NOT ZBOARD_GRU_WEIGHTS)
+    set(separator "zieve/separator.c" "zieve/zvec.S")
+else()
+    set(separator "separator.c")
+endif()
+idf_component_register(SRCS "main.c" "audio.c" "classic.c" "usb.c" "ble.c" "ota.c" "dsp.c" "chime.c" "gate.c" "lights.c" "buttons.c" ${separator}
     INCLUDE_DIRS "."
     PRIV_REQUIRES bt nvs_flash esp_driver_i2c esp_driver_gpio esp_driver_i2s
                   esp_psram esp_timer esp_app_format app_update mbedtls)
-set_source_files_properties(separator.c dsp.c PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(separator.c zieve/separator.c dsp.c chime.c gate.c PROPERTIES COMPILE_OPTIONS "-O3")
 
 # TinyUSB is built with the tusb_config.h in this folder.
 idf_component_get_property(tinyusb espressif__tinyusb COMPONENT_LIB)
 target_include_directories(${tinyusb} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+
+# The computer whose signed updates need no button press. tools/zboard.swift writes the header.
+if(ZBOARD_UPDATE_KEY)
+    configure_file("${ZBOARD_UPDATE_KEY}" "${CMAKE_CURRENT_BINARY_DIR}/update_key.h" COPYONLY)
+    target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE UPDATE_KEY)
+endif()
 
 # Opt in with a generated header. Use a separate build directory for trials.
 if(ZBOARD_DELAYED_WEIGHTS AND ZBOARD_GRU_WEIGHTS)
@@ -27,7 +40,9 @@ elseif(ZBOARD_DELAYED_WEIGHTS)
     if(refinement)
         target_compile_definitions(${COMPONENT_LIB} PUBLIC STEM_REFINED)
     endif()
-elseif(ZBOARD_GRU_WEIGHTS)
+elseif(NOT ZBOARD_GRU_WEIGHTS)
+    target_compile_definitions(${COMPONENT_LIB} PUBLIC ZIEVE STEM_DELAYED STEM_REFINED)
+else()
     configure_file("${ZBOARD_GRU_WEIGHTS}" "${CMAKE_CURRENT_BINARY_DIR}/gru_weights.h" COPYONLY)
     target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(${COMPONENT_LIB} PUBLIC STEM_GRU)

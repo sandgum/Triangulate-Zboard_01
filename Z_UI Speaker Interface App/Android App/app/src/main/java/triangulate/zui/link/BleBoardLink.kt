@@ -72,70 +72,123 @@ class BleBoardLink(private val context: Context) : BoardLink {
     private var connectAuto = false
     private var buffer = ByteArray(0)
     private var mtu = 23
-    var onUpdate: ((String, Boolean) -> Unit)? = null
+
+    /** An update's progress (BLE_PROTOCOL.md §10). */
+    sealed interface Update {
+        /** The share of the image sent, 0…1. */
+        data class Sent(val share: Double) : Update
+        data object Accepted : Update
+        data class Failed(val why: String) : Update
+    }
+
+    var onUpdate: ((Update) -> Unit)? = null
     private var image: ByteArray? = null
     private var offset = 0
     private var finishing = false
+    private var signed = false
+    /** Most of the image goes without an answer to each piece, which takes a quarter of the time. */
+    private var fast = false
     private val timeout = Runnable {
         if (image != null) {
-            endUpdate("Transfer timed out. Reconnect to retry.")
+            endUpdate(Update.Failed("The transfer stalled. It will start again next time."))
             gatt?.disconnect()
         }
     }
 
-    fun update(bytes: ByteArray) {
+    private val updateChar: BluetoothGattCharacteristic?
+        get() = gatt?.getService(ZboardGATT.service)?.getCharacteristic(ZboardGATT.update)
+
+    /** Sends an image. `signature`: its release's, for a board that takes those without its buttons held. */
+    fun update(bytes: ByteArray, signature: ByteArray?, fast: Boolean) {
         if (image != null) return
-        if (!linked || mtu < 40 || gatt?.getService(ZboardGATT.service)?.getCharacteristic(ZboardGATT.update) == null) {
-            endUpdate("Firmware update unavailable on this connection.")
+        val begin = ByteBuffer.allocate(37 + (signature?.size ?: 0)).order(ByteOrder.LITTLE_ENDIAN)
+            .put(if (signature == null) 1 else 6)
+            .putInt(bytes.size)
+            .put(MessageDigest.getInstance("SHA-256").digest(bytes))
+        if (signature != null) begin.put(signature)
+        // Each frame goes whole, in one packet.
+        if (!linked || mtu - 3 < begin.capacity() || updateChar == null) {
+            onUpdate?.invoke(Update.Failed("This connection can't carry an update. Reconnect and try again."))
             return
         }
         image = bytes
         offset = 0
         finishing = false
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        frame(ByteBuffer.allocate(37).order(ByteOrder.LITTLE_ENDIAN).put(1).putInt(bytes.size).put(digest).array())
+        signed = signature != null
+        this.fast = fast
+        gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        frame(begin.array())
     }
 
+    /** One frame the board answers. */
     private fun frame(data: ByteArray) {
-        val g = gatt ?: return endUpdate("Disconnected")
-        val c = g.getService(ZboardGATT.service)?.getCharacteristic(ZboardGATT.update)
-            ?: return endUpdate("Update service unavailable")
+        val c = updateChar ?: return endUpdate(Update.Failed("The board disconnected."))
         main.removeCallbacks(timeout)
         main.postDelayed(timeout, 35_000)
+        queueFrame(c, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+    }
+
+    private fun queueFrame(c: BluetoothGattCharacteristic, data: ByteArray, type: Int) {
+        val g = gatt ?: return
+        val of = image
         enqueue {
-            val ok = write(g, c, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
-            if (!ok) endUpdate("Unable to write. Reconnect to retry.")
+            // One of an update that has ended meanwhile: the rest of its run isn't sent.
+            if (of == null || image !== of) return@enqueue false
+            val ok = write(g, c, data, type)
+            if (!ok) endUpdate(Update.Failed("The transfer was interrupted."))
             ok
         }
     }
 
-    // Exactly one outstanding write. Offset advances only along this ACK chain.
-    private fun acknowledged(status: Int) {
+    /** The board answered a frame. The image only goes on along this chain of answers. */
+    private fun acknowledged(ok: Boolean) {
         val bytes = image ?: return
-        when {
-            status != BluetoothGatt.GATT_SUCCESS -> endUpdate("Update rejected. Check the file and hold both buttons again.")
-            finishing -> endUpdate("Image accepted. Reconnect after restart.")
-            offset == bytes.size -> {
-                finishing = true
-                onUpdate?.invoke("Verifying firmware…", true)
-                frame(byteArrayOf(3))
+        if (!ok) {
+            val why = when {
+                finishing -> "The board didn't accept this firmware."
+                offset > 0 -> "The transfer was interrupted."
+                signed -> "The board didn't accept this release's signature."
+                else -> "Hold both buttons on the board for 3 seconds, then try again."
             }
-            else -> {
-                val n = minOf(mtu - 8, 507, bytes.size - offset)
-                val packet = ByteBuffer.allocate(5 + n).order(ByteOrder.LITTLE_ENDIAN)
-                    .put(2).putInt(offset).put(bytes, offset, n)
-                onUpdate?.invoke("Updating · ${offset * 100 / bytes.size}%", true)
+            endUpdate(Update.Failed(why))
+            return
+        }
+        if (finishing) {
+            endUpdate(Update.Accepted)
+        } else if (offset == bytes.size) {
+            finishing = true
+            frame(byteArrayOf(3))
+        } else {
+            val piece = minOf(512, mtu - 3) - 5
+            fun next(): ByteArray {
+                val n = minOf(piece, bytes.size - offset)
+                val packet = ByteBuffer.allocate(5 + n).order(ByteOrder.LITTLE_ENDIAN).put(2).putInt(offset).put(bytes, offset, n)
                 offset += n
-                frame(packet.array())
+                return packet.array()
             }
+            onUpdate?.invoke(Update.Sent(offset.toDouble() / bytes.size))
+            // A few without an answer, then one with: it fails if any of them did. Android says
+            // when each has gone, and the queue sends the next one then.
+            val command = commandChar
+            if (fast && command != null) {
+                var left = RUN
+                while (left > 0 && offset + piece < bytes.size) {
+                    queueFrame(command, next(), BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)
+                    left -= 1
+                }
+            }
+            frame(next())
         }
     }
 
-    private fun endUpdate(message: String) {
+    private fun endUpdate(result: Update) {
         main.removeCallbacks(timeout)
+        if (image == null) return
         image = null
-        onUpdate?.invoke(message, false)
+        gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED)
+        onUpdate?.invoke(result)
     }
+
     /** Android runs one GATT operation at a time: each waits for the last one's callback. */
     private val ops = ArrayDeque<() -> Boolean>()
     private var busy = false
@@ -225,7 +278,8 @@ class BleBoardLink(private val context: Context) : BoardLink {
             return
         }
         wantsConnect = null
-        stopScan()
+        // Waiting for a board to come back doesn't end a look for others.
+        if (!connectAuto) stopScan()
         closeGatt()
         linked = false
         buffer = ByteArray(0)
@@ -242,7 +296,7 @@ class BleBoardLink(private val context: Context) : BoardLink {
     override fun stop() = disconnect()
 
     private fun closeGatt() {
-        if (image != null) endUpdate("Update interrupted. Reconnect to retry.")
+        if (image != null) endUpdate(Update.Failed("The board disconnected during the update."))
         gatt?.close()
         gatt = null
         commandChar = null
@@ -330,6 +384,7 @@ class BleBoardLink(private val context: Context) : BoardLink {
         }
         if (commandChar != null) {
             linked = true
+            if (scanning) stopScan()
             onEvent?.invoke(Event.Connected(g.device.address, g.device.name ?: "Zboard_01"))
             send(BoardCommand.Sync)
         }
@@ -365,6 +420,11 @@ class BleBoardLink(private val context: Context) : BoardLink {
         onEvent?.invoke(if (wasLinked) Event.Disconnected else Event.Failed)
     }
 
+    private companion object {
+        /** How many pieces of an image go without an answer before one that asks for it. */
+        const val RUN = 7
+    }
+
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val name = result.scanRecord?.deviceName ?: result.device.name ?: "Zboard_01"
@@ -386,8 +446,9 @@ class BleBoardLink(private val context: Context) : BoardLink {
                 if (g != gatt) return@post
                 when (newState) {
                     BluetoothProfile.STATE_CONNECTED -> {
-                        // A large MTU first (iOS asks for 185 or more), then the service.
-                        if (!g.requestMtu(247)) g.discoverServices()
+                        // The largest MTU first, for an update's sake, then the service. The
+                        // board answers with what it can take.
+                        if (!g.requestMtu(517)) g.discoverServices()
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> lost(g, linked)
                 }
@@ -413,7 +474,7 @@ class BleBoardLink(private val context: Context) : BoardLink {
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             main.post {
                 if (g != gatt) return@post
-                if (c.uuid == ZboardGATT.update) acknowledged(status)
+                if (c.uuid == ZboardGATT.update) acknowledged(status == BluetoothGatt.GATT_SUCCESS)
                 next()
             }
         }

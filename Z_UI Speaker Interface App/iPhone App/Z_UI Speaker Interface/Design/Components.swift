@@ -102,7 +102,7 @@ struct MenuRow<Trailing: View>: View {
                 .foregroundStyle((enabled ? Z.ink : Z.dim).mix(with: Z.page, by: lit))
             Spacer(minLength: 8)
             trailing
-                .font(ZFont.mono(11))
+                .font(ZFont.small(11))
                 .foregroundStyle(Z.muted.mix(with: Z.page.opacity(0.65), by: lit))
         }
         .padding(.horizontal, Z.rowTextInset)
@@ -295,8 +295,8 @@ extension View {
     /// Places this view as one part of a card being pulled down (`PullStack`). The titles fade
     /// with the pull: the foot is gone a fifth of the way down, and the head comes in over the
     /// last fifth, so neither is there as the rows pass.
-    func pulled(_ role: PullRole, lift: CGFloat) -> some View {
-        modifier(PullFade(lift: lift, role: role))
+    func pulled(_ role: PullRole) -> some View {
+        modifier(PullPart(role: role))
             .layoutValue(key: PullRoleKey.self, value: role)
     }
 }
@@ -305,7 +305,14 @@ extension View {
 /// the card's top and the title at its foot; pulled down (1), the rows sit at its bottom,
 /// nearer the thumb, and the title on top. In between, the rows are exactly as far down as
 /// the pull: they move with the finger, and with the card's spring when it lets go.
-struct PullStack: Layout {
+struct PullStack<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.cardPose) private var poses
+
+    var body: some View { PullLayout(lift: poses.now.lift) { content } }
+}
+
+private struct PullLayout: Layout {
     var lift: CGFloat
 
     var animatableData: CGFloat {
@@ -347,23 +354,26 @@ struct PullStack: Layout {
 }
 
 /// A pulled card's title fading out of one end, or into the other (`pulled`).
-private struct PullFade: ViewModifier, Animatable {
-    var lift: CGFloat
+private struct PullPart: ViewModifier {
     let role: PullRole
-
-    var animatableData: CGFloat {
-        get { lift }
-        set { lift = newValue }
-    }
+    @Environment(\.cardPose) private var poses
 
     func body(content: Content) -> some View {
-        let t = min(1, max(0, lift))
+        let pose = poses.now, t = pose.lift
         let shown: CGFloat = switch role {
         case .rows: 1
         case .foot: max(0, 1 - t / 0.2)
         case .head: max(0, (t - 0.8) / 0.2)
         }
+        // What the system shows over the card's side is by its top: the title there keeps clear of
+        // it, and the rows do until they leave.
+        let aside: EdgeInsets = switch role {
+        case .rows: pose.aside.lifted(t)
+        case .foot: EdgeInsets()
+        case .head: pose.aside
+        }
         content
+            .padding(aside)
             .opacity(shown)
             .accessibilityHidden(shown < 0.5)
     }
@@ -419,14 +429,18 @@ struct SlotHighlight: View, Animatable {
     /// its bar; nil for a capsule's.
     var firstEnd: CGFloat?
     var lastEnd: CGFloat?
+    /// The pick fills its part of the bar, `inset` in from it all round: a rounded rectangle, its
+    /// ends concentric with the bar's.
+    var fills: Bool
 
-    init(_ cursor: RowCursor, count: Int, inset: CGFloat, firstEnd: CGFloat? = nil, lastEnd: CGFloat? = nil) {
+    init(_ cursor: RowCursor, count: Int, inset: CGFloat, firstEnd: CGFloat? = nil, lastEnd: CGFloat? = nil, fills: Bool = false) {
         position = cursor.position
         glass = cursor.glass
         self.count = count
         self.inset = inset
         self.firstEnd = firstEnd
         self.lastEnd = lastEnd
+        self.fills = fills
     }
 
     var animatableData: AnimatablePair<Double, Double> {
@@ -440,9 +454,12 @@ struct SlotHighlight: View, Animatable {
     var body: some View {
         GeometryReader { geo in
             let slot = geo.size.width / CGFloat(count)
-            let size = CGSize(width: slot - 2 * inset, height: geo.size.height - 2 * inset)
-            let pill = min(size.width, size.height) / 2
             let p = CGFloat(position)
+            // Pulled past an end, one that fills its part is held inside the bar.
+            let from = max(slot * p, fills ? 0 : -.infinity) + inset
+            let to = min(slot * (p + 1), fills ? geo.size.width : .infinity) - inset
+            let size = CGSize(width: max(0, to - from), height: geo.size.height - 2 * inset)
+            let pill = min(fills ? 18 : .infinity, size.width / 2, size.height / 2)
             // Between the end options and their neighbours the corners turn from one to the other.
             let left = firstEnd.map { pill + ($0 - pill) * min(1, max(0, 1 - p)) } ?? pill
             let right = lastEnd.map { pill + ($0 - pill) * min(1, max(0, p - CGFloat(count - 2))) } ?? pill
@@ -457,7 +474,7 @@ struct SlotHighlight: View, Animatable {
                     .opacity(g)
             }
             .frame(width: size.width, height: size.height)
-            .position(x: slot * (p + 0.5), y: geo.size.height / 2)
+            .position(x: (from + to) / 2, y: geo.size.height / 2)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

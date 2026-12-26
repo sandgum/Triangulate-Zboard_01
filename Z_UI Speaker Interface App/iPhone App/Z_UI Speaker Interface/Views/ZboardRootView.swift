@@ -8,8 +8,10 @@
 //    Play   turn = volume, 5% a click                centre = play/pause
 //    Input  turn = move cursor                       centre = switch to that input
 //    EQ     turn = gain of the chosen band, 2 dB     centre = reset band (tap a band to choose)
-//    Mode   turn = move cursor, or LED level 5%      centre = toggle / edit / open the board sheet
+//    Mode   turn = move cursor, or LED level 5%      centre = toggle / edit / open the board sheet or the setup guide
 //  The Triangulate mark at the top of the wheel opens the board sheet.
+//  Under a pulled card the wheel doesn't turn. The cards are touched directly there, and the
+//  volume line is a slider.
 //
 
 import SwiftUI
@@ -17,12 +19,16 @@ import SwiftUI
 struct ZboardRootView: View {
     @Environment(BoardStore.self) private var store
     @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var view: AppView
     @State private var inputCursor = 0
     @State private var eqBand = 1
     @State private var modeCursor = LaunchOptions.modeCursor ?? 0
-    /// The wheel sets the slider under the Mode card's cursor (the LEDs, or a custom slider).
+    /// Leaving two-way, which asks first: a tweeter may still be on speaker B.
+    @State private var askLeaveTwoWay = false
+    /// The wheel sets the slider under the Mode card's cursor (the crossover, the LEDs, the chimes,
+    /// or a custom slider).
     @State private var editing = false
     /// A custom button just pressed, for its row's "Sent".
     @State private var pressedControl: String?
@@ -35,28 +41,42 @@ struct ZboardRootView: View {
     @State private var trackForward = true
     @State private var showDevices = false
     @State private var showRoom = false
+    /// The update banner was put away, until there's something else to say.
+    @State private var bannerAway = false
+    @State private var bannerPull: CGFloat = 0
     @State private var appeared = false
     /// The phone is in light mode: the layout keeps clear of the screen's edges.
     @State private var systemLight = false
     @State private var styleKnown = false
 
     // The card strip: four cards side by side, moved by the finger or by the wheel's menu.
-    @State private var pageDrag: CGFloat = 0       // the finger's sideways pull, 1:1
     @State private var paging = false
     @State private var bounceTick = 0              // each menu jump plays the same little bounce
     @State private var bounceFrom: CGFloat = 1     // the side the new card came from
     /// The wheel's part-turn toward its next click, for the cards' row cursors.
     @State private var motion = WheelMotion()
 
-    // The expanded mode: pull the bar at the card's foot down and the card grows down over the
-    // wheel, which sinks until three fifths of it is below the screen. `expansion` runs 0…1,
-    // following the finger (a little past either end, held back, while pulled).
-    @State private var expansion: CGFloat = LaunchOptions.pull ?? (LaunchOptions.expanded ? 1 : 0)
-    @State private var expanded = LaunchOptions.expanded
-    @State private var pullFrom: CGFloat?          // the expansion when this pull started
-    @State private var cardTouched = false
-    @State private var grabberShown = LaunchOptions.showGrabber
-    @State private var grabberHide: Task<Void, Never>?
+    // The expanded mode, which the app first opens in, and after that in whichever was last used
+    // (`pulledDownKey`): pull the bar at the card's foot down and the card
+    // grows down over the wheel, which sinks until three fifths of it is below the screen. `pull`
+    // says how far, 0…1, following the finger with some weight (a little past either end, held
+    // back, while pulled).
+    @State private var pull: Pull = {
+        let on = LaunchOptions.expanded ?? UserDefaults.standard.object(forKey: ZboardRootView.pulledDownKey).map { _ in
+            UserDefaults.standard.bool(forKey: ZboardRootView.pulledDownKey)
+        } ?? true
+        return Pull(at: LaunchOptions.pull ?? (on ? 1 : 0), expanded: on)
+    }()
+    private static let pulledDownKey = "pulledDown"
+    /// While the layout has no expanded mode: whether the card was in it.
+    @State private var wasPulled: Bool?
+    /// The setup guide is over everything.
+    @State private var covered = false
+    /// The words about the click wheel are up. They come once, after the setup guide.
+    @State private var hinting = false
+    @State private var wheelHinted = LaunchOptions.wheelHint ? false
+        : LaunchOptions.demoTrack || UserDefaults.standard.bool(forKey: ZboardRootView.wheelHintedKey)
+    private static let wheelHintedKey = "wheelHinted"
     /// A card's own control (an EQ column, the LED row) has the finger: the cards stay put.
     @State private var holding = false
     /// The finger along the view bar, for its pick.
@@ -65,9 +85,13 @@ struct ZboardRootView: View {
     @State private var corners: DisplayCorners?
     /// A folding iPhone's hinge is part open.
     @State private var hingeHalf = false
+    /// The layout the hinge asks for: 1 part folded, 0 open. `pull` has how far it's got.
+    @State private var folded: CGFloat = 0
+    /// Where the fold last was. The system stops saying once it's open, while the layout is still
+    /// on its way there.
+    @State private var lastFold: CGRect?
     /// Stands in for an iPhone Duo's display, for screenshots on another simulator.
     private let emulation: DuoEmulation?
-    private static let cardGap: CGFloat = 24
     /// The shortest a portrait card may be: the Input card's four rows and its title.
     private static let minCardHeight: CGFloat = 262
 
@@ -88,7 +112,6 @@ struct ZboardRootView: View {
     @State private var hThunk = 0
     @State private var hBump = 0
     @State private var hWarn = 0
-    @State private var hPull = 0
     @State private var hPick = 0
     @State private var hStep = 0
 
@@ -101,15 +124,15 @@ struct ZboardRootView: View {
         GeometryReader { geo in
             // The safe area's insets, read here where they still count; the layouts below
             // work in whole-screen points and place everything themselves.
-            let inset = emulation == nil ? geo.safeAreaInsets : EdgeInsets()
+            let inset = emulation?.inset ?? geo.safeAreaInsets
             let screen = emulation?.size ?? CGSize(width: geo.size.width + inset.leading + inset.trailing,
                                                    height: geo.size.height + inset.top + inset.bottom)
-            let duo = emulation?.posture ?? duoPosture(geo, screen: screen, inset: inset)
+            let duo = emulation == nil ? duoPosture(geo, screen: screen, inset: inset) : emulation?.posture
             Group {
                 if let duo {
                     duoLayout(duo, screen: screen, corners: emulation?.corners ?? Duo.corners(duo, read: corners))
                 } else {
-                    let bar = Self.barShape(corners: corners, screen: screen, inset: inset)
+                    let bar = Self.barShape(corners: emulation?.corners ?? corners, screen: screen, inset: inset)
                     Group {
                         if systemLight {
                             insetLayout(screen: screen, inset: inset, bar: bar)
@@ -118,6 +141,13 @@ struct ZboardRootView: View {
                         }
                     }
                     .frame(width: screen.width, height: screen.height)
+                    .overlay(alignment: .top) {
+                        // On its side, the card has it (`cardBanner`).
+                        if verticalSize != .compact {
+                            banner(width: min(screen.width, 440) - 2 * Z.cardInset, push: .vertical)
+                                .padding(.top, inset.top + 12)
+                        }
+                    }
                     .overlay(alignment: .bottom) {
                         if verticalSize != .compact {
                             viewBar(bar, width: screen.width - 2 * bar.inset)
@@ -127,11 +157,29 @@ struct ZboardRootView: View {
                     }
                 }
             }
+            // Not drawn while the guide covers it, which leaves the display more time for the guide.
+            .opacity(covered ? 0 : 1)
+            .overlay {
+                if store.guiding {
+                    let round = duo.map { Duo.corners($0, read: corners) } ?? corners ?? DisplayCorners()
+                    SetupGuide(places: SetupPlaces(size: screen, inset: inset, corners: emulation?.corners ?? round, duo: duo)) { finished in
+                        covered = false
+                        withAnimation(.smooth(duration: 0.5)) { store.closeGuide() }
+                        if finished { findBoard() }
+                    }
+                    .transition(.opacity)
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
-            .onChange(of: duo?.half ?? false, initial: true) { _, half in if half { foldFlat() } }
+            .onChange(of: duo?.half ?? false, initial: true) { was, half in setFolded(half, animated: was != half) }
+            .onChange(of: duo.map { !$0.half } ?? (verticalSize != .compact), initial: true) { was, can in
+                setPulls(can, animated: was != can && duo != nil)
+            }
+            .onChange(of: duo?.fold) { _, fold in if let fold { lastFold = fold } }
         }
-        .background { SystemStyleReader { light in setSystemLight(light) } }
+        .background { SystemStyleReader { light in setSystemLight(light || LaunchOptions.light) } }
+        .preferredColorScheme(LaunchOptions.light ? .light : nil)
         .background {
             DisplayCornerReader { read in
                 corners = read
@@ -150,23 +198,63 @@ struct ZboardRootView: View {
             RoomSheet()
                 .environment(store)
         }
+        // Each time the app opens it looks for newer firmware for the board.
+        .onChange(of: scenePhase, initial: true) { _, now in if now == .active { store.updates.appOpened() } }
+        .onChange(of: updateTitle) { _, title in
+            bannerAway = false
+            if title == nil { return }
+            if store.updates.phase == .installed { hSuccess += 1 }
+            if case .failed = store.updates.phase { hWarn += 1 }
+        }
+        .task(id: store.updates.phase == .installed) {
+            // The good news puts itself away.
+            guard store.updates.phase == .installed, LaunchOptions.update == nil else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { withAnimation(.smooth(duration: 0.35)) { store.updates.dismiss() } }
+        }
+        .task(id: store.guiding) {
+            guard store.guiding else { return }
+            try? await Task.sleep(for: .seconds(0.7))
+            if store.guiding { covered = true }
+        }
+        .task(id: wheelHintDue) {
+            guard wheelHintDue else { return showWheelHint(false) }
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return }
+            showWheelHint(true)
+            // Long enough to read twice, and to try.
+            try? await Task.sleep(for: .seconds(12))
+            if !Task.isCancelled { wheelHintSeen() }
+        }
         .onChange(of: view) { _, now in if now != .play { scrubbing = false } }
-        .onChange(of: expanded) { _, now in if now { scrubbing = false } }   // the centre's gone
         .onChange(of: scrubbing) { store.commitScrub() }
         .onChange(of: store.state.custom) { keepModeCursor() }
+        .onChange(of: store.state.modeRows) { old, new in modeRowsChanged(from: old, to: new) }
+        .alert("Is a tweeter on Speaker B?", isPresented: $askLeaveTwoWay) {
+            Button("Stay in 2-way", role: .cancel) {}
+            Button("Switch to Stereo", role: .destructive) {
+                withAnimation(Self.wheelEase) { store.select(.stereo) }
+            }
+        } message: {
+            Text("The other modes send it bass, which can burn it out. Disconnect the tweeter first.")
+        }
         .sensoryFeedback(.success, trigger: hSuccess)
         .sensoryFeedback(.selection, trigger: hTap)
         .sensoryFeedback(.impact(weight: .medium), trigger: hThunk)
         .sensoryFeedback(.impact(flexibility: .solid, intensity: 1), trigger: hBump)
         .sensoryFeedback(.warning, trigger: hWarn)
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.9), trigger: hPull)
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.85), trigger: hPick)
         .sensoryFeedback(.impact(flexibility: .solid, intensity: 0.55), trigger: hStep)
+        .task {
+            // The board sheet's 3D model, once the screen has settled: it's there when asked for.
+            try? await Task.sleep(for: .seconds(1.5))
+            BoardModel.ready()
+        }
         .onAppear {
             withAnimation(.spring(response: 0.8, dampingFraction: 0.72).delay(0.05)) { appeared = true }
             if !LaunchOptions.demoTrack { store.phone.start() }
             if let staged = LaunchOptions.cursorProgress { motion.progress = staged }
-            if let staged = LaunchOptions.pageDrag { pageDrag = staged }
+            if let staged = LaunchOptions.pageDrag { pull.page = staged }
             if let off = LaunchOptions.pickFinger {
                 var t = SlideTrack(at: Double(view.rawValue))
                 t.move(to: Double(view.rawValue) + off)
@@ -179,6 +267,13 @@ struct ZboardRootView: View {
                 }
             }
             if LaunchOptions.karaoke { store.state.karaoke = true }
+            if let output = LaunchOptions.output { store.state.channel = output }
+            if LaunchOptions.pullTest {
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    PullTest.run(pull) { setExpanded($0) }
+                }
+            }
             if LaunchOptions.showRoom {
                 Task {
                     try? await Task.sleep(for: .milliseconds(600))
@@ -199,6 +294,7 @@ struct ZboardRootView: View {
         if verticalSize == .compact {
             HStack(spacing: 10) {
                 cards(margin: nil, travel: 0)
+                    .overlay { cardBanner }
                 wheel(ClickWheel.diameter(fittingHeight: screen.height), edgeToEdge: true, spread: 30)
             }
             .padding(.leading, Self.clusterEdge(inset.leading))
@@ -210,14 +306,19 @@ struct ZboardRootView: View {
             let d = min(column, ClickWheel.diameter(fittingHeight: screen.height - top - gap - Self.minCardHeight))
             let card = screen.height - top - gap - ClickWheel.height(for: d)
             let x = Self.sunk(d, below: 0, screen: screen, bar: bar)
-            ZStack(alignment: .top) {
-                wheel(d, edgeToEdge: true, spread: x.spread, labelRoom: (screen.width / 2 - 10) / x.scale)
-                    .scaleEffect(1 + (x.scale - 1) * expansion, anchor: ClickWheel.centreAnchor(for: d))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: x.drop * expansion)
-                cards(margin: (screen.width - column) / 2, travel: x.growth)
-                    .frame(width: column, height: max(120, card + x.growth * expansion))
-                    .padding(.top, top)
+            let strip = cards(margin: (screen.width - column) / 2, travel: x.growth,
+                              settled: CGSize(width: column, height: card + (pull.rested ? x.growth : 0)))
+            Pulled(pull: pull) { e, _ in
+                ZStack(alignment: .top) {
+                    wheel(d, edgeToEdge: true, spread: x.spread, labelRoom: (screen.width / 2 - 10) / x.scale, pulled: e)
+                        .scaleEffect(1 + (x.scale - 1) * e, anchor: ClickWheel.centreAnchor(for: d))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .offset(y: x.drop * e)
+                    strip
+                        .environment(\.cardPose, CardPoses(moving: { [pull] in Self.pose(lift: pull.at) }))
+                        .frame(width: column, height: max(120, card + x.growth * e))
+                        .padding(.top, top)
+                }
             }
         }
     }
@@ -231,6 +332,7 @@ struct ZboardRootView: View {
             let height = screen.height - inset.top - inset.bottom
             HStack(spacing: 28) {
                 cards(margin: nil, travel: 0).frame(maxWidth: 420)
+                    .overlay { cardBanner }
                 wheel(min(340, ClickWheel.diameter(fittingHeight: height - 12)), edgeToEdge: false, spread: 30)
             }
             .padding(.horizontal, 20)
@@ -244,15 +346,20 @@ struct ZboardRootView: View {
             let bottom = (column - d) / 2
             let card = max(200, height - top - gap - bottom - ClickWheel.height(for: d))
             let x = Self.sunk(d, below: bottom, screen: screen, bar: bar)
-            ZStack(alignment: .top) {
-                wheel(d, edgeToEdge: false, spread: x.spread, labelRoom: (screen.width / 2 - 10) / x.scale)
-                    .scaleEffect(1 + (x.scale - 1) * expansion, anchor: ClickWheel.centreAnchor(for: d))
-                    .padding(.bottom, bottom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .offset(y: x.drop * expansion)
-                cards(margin: (screen.width - column) / 2 + 20, travel: x.growth)
-                    .frame(height: max(120, card + x.growth * expansion))
-                    .padding(.top, inset.top + top)
+            let strip = cards(margin: (screen.width - column) / 2 + 20, travel: x.growth,
+                              settled: CGSize(width: column - 40, height: card + (pull.rested ? x.growth : 0)))
+            Pulled(pull: pull) { e, _ in
+                ZStack(alignment: .top) {
+                    wheel(d, edgeToEdge: false, spread: x.spread, labelRoom: (screen.width / 2 - 10) / x.scale, pulled: e)
+                        .scaleEffect(1 + (x.scale - 1) * e, anchor: ClickWheel.centreAnchor(for: d))
+                        .padding(.bottom, bottom)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .offset(y: x.drop * e)
+                    strip
+                        .environment(\.cardPose, CardPoses(moving: { [pull] in Self.pose(lift: pull.at) }))
+                        .frame(height: max(120, card + x.growth * e))
+                        .padding(.top, inset.top + top)
+                }
             }
             .padding(.horizontal, 20)
             .frame(maxWidth: 440)
@@ -267,7 +374,11 @@ struct ZboardRootView: View {
         // The system's own fold, in the safe area's points.
         let fold = geo.reservedRegions(kind: .division).first(where: \.isActive)
             .map { $0.frame.offsetBy(dx: inset.leading, dy: inset.top) }
-        return Duo.posture(size: screen, partlyOpen: hingeHalf, fold: fold, corners: corners)
+        var p = Duo.posture(size: screen, partlyOpen: hingeHalf, fold: fold, corners: corners)
+        if p?.fold == nil, let last = lastFold, (last.height > last.width) == (screen.width > screen.height) {
+            p?.fold = last
+        }
+        return p
     }
 
     /// The iPhone Duo's layouts (see `Duo`). The card runs to the screen's edges in light mode
@@ -275,101 +386,84 @@ struct ZboardRootView: View {
     /// much further than an iPhone's, or flattens into a band. Laid out afresh every frame of
     /// a pull, since the wheel grows, turns and moves at once.
     private func duoLayout(_ p: Duo.Posture, screen: CGSize, corners c: DisplayCorners) -> some View {
-        Morph(progress: expansion) { e in
-            let l = Duo.layout(p, size: screen, corners: c, expansion: e)
+        // Where it will be once it has settled. Built here, not every frame.
+        let end = Duo.layout(p, size: screen, corners: c, expansion: pull.rested ? 1 : 0, folded: folded)
+        let strip = cards(margin: end.bleeds ? 0 : nil, travel: end.travel, settled: end.card.size,
+                          pose: Self.pose(lift: pull.rested ? 1 : 0, end),
+                          axis: end.pull ?? (p.landscape ? .horizontal : .vertical))
+        let bar = Duo.layout(p, size: screen, corners: c, expansion: 1).bar.map { b in
+            viewBarBody(BarShape(inset: 0, height: b.thickness, left: b.first, right: b.last),
+                        width: b.length, vertical: b.vertical, fills: b.fills)
+                .id(systemLight)            // new type face, so built again
+        }
+        let poses = CardPoses(moving: { [pull] in
+            Self.pose(lift: pull.at, Duo.layout(p, size: screen, corners: c, expansion: pull.at, folded: pull.folded))
+        })
+        return Pulled(pull: pull) { e, f in
+            let l = Duo.layout(p, size: screen, corners: c, expansion: e, folded: f)
             ZStack(alignment: .topLeading) {
-                duoWheel(l.wheel, e: e)
-                if let band = l.band { duoBand(band) }
-                cards(margin: l.bleeds ? 0 : nil, travel: l.travel,
-                      style: CardStyle(radii: l.radii, content: l.content, aside: l.aside),
-                      axis: l.pull ?? .vertical)
+                wheel(l.wheel.diameter, edgeToEdge: true, spread: 30, stage: l.wheel, pulled: e)
+                strip
+                    .environment(\.cardPose, poses)
                     .frame(width: l.card.width, height: l.card.height)
                     .position(x: l.card.midX, y: l.card.midY)
-                if let bar = l.bar { duoBar(bar, e: e, band: l.band) }
+                // As wide as the card's own text, so none of it shows beside the banner, and a little
+                // further from the status bar than that has to be.
+                let clear = l.content + l.aside + EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: l.aside.trailing > 0 ? 8 : 0)
+                banner(width: l.card.width - clear.leading - clear.trailing, push: end.pull)
+                    .padding(.top, clear.top)
+                    .frame(width: l.card.width - clear.leading - clear.trailing)
+                    .offset(x: clear.leading)
+                if let b = l.bar, let bar { place(bar, as: b, shown: Double(min(1, max(0, (e - l.barFrom) / (1 - l.barFrom))))) }
             }
             .frame(width: screen.width, height: screen.height, alignment: .topLeading)
         }
     }
 
-    /// The round wheel, at rest or on its way to sinking: placed by its circle's centre, its
-    /// keys where the layout puts them on the screen.
-    private func duoWheel(_ w: Duo.Wheel, e: CGFloat) -> some View {
-        let s = w.detail, d = w.diameter
-        // The view turns its points by `turn`; the keys are given on the screen.
-        let a = -w.turn * .pi / 180
-        func local(_ p: CGPoint) -> CGPoint {
-            let x = Double(p.x - w.centre.x), y = Double(p.y - w.centre.y)
-            return CGPoint(x: d / 2 + CGFloat(x * cos(a) - y * sin(a)), y: d / 2 + CGFloat(x * sin(a) + y * cos(a)))
-        }
-        let spots = ClickWheel.KeySpots(previous: local(w.keys[0]), next: local(w.keys[1]), play: local(w.keys[2]))
-        let centre = UnitPoint(x: 0.5, y: (22 * s + d / 2) / (d + 22 * s))
-        return wheel(d, edgeToEdge: true, spread: 30,
-                     tune: WheelTune(expansion: e, detail: s, arcSpan: w.span, glyphTurn: -w.turn,
-                                     labelsInward: w.labelsInward || e >= 0.5, keySpots: spots,
-                                     restDiameter: w.rest))
-            .rotationEffect(.degrees(w.turn), anchor: centre)
-            .scaleEffect(w.scale, anchor: centre)
-            .opacity(w.opacity)
-            .allowsHitTesting(w.live)
-            .accessibilityHidden(!w.live)
-            .position(x: w.centre.x, y: w.centre.y - 11 * s)
-    }
-
-    /// The wheel flattened into a band down the right edge (the inner display in landscape,
-    /// pulled).
-    private func duoBand(_ b: Duo.Band) -> some View {
-        wheel(Duo.diameter, edgeToEdge: true, spread: 30,
-              tune: WheelTune(expansion: 1, detail: Duo.sunkDetail, labelsInward: true, band: b.shape))
-            .opacity(b.opacity)
-            .offset(x: b.offset)
-            .allowsHitTesting(b.live)
-            .accessibilityHidden(!b.live)
-            .position(x: b.frame.midX, y: b.frame.midY)
-    }
-
-    /// The view bar, along the bottom or down the right edge. On the band it comes in with it.
-    private func duoBar(_ b: Duo.Bar, e: CGFloat, band: Duo.Band?) -> some View {
-        let shown = band?.opacity ?? Double(min(1, max(0, (e - 0.3) / 0.7)))
-        let grow = band == nil ? 0.92 + 0.08 * shown : 1
-        let slide = band?.offset ?? CGFloat(1 - shown) * 24
-        return viewBarBody(BarShape(inset: 0, height: b.thickness, left: b.first, right: b.last),
-                           width: b.length, vertical: b.vertical)
-            .id(systemLight)            // new type face, so built again
+    /// The view bar, along the bottom or down the right edge, coming in over the last of the pull.
+    private func place(_ bar: some View, as b: Duo.Bar, shown: Double) -> some View {
+        let grow = 0.92 + 0.08 * shown
+        let slide = CGFloat(1 - shown) * 24
+        return bar
             .opacity(shown)
             .scaleEffect(grow, anchor: b.vertical ? .trailing : .bottom)
             .offset(x: b.vertical ? slide : 0, y: b.vertical ? 0 : slide)
-            .allowsHitTesting(expanded)
-            .accessibilityHidden(!expanded)
+            .allowsHitTesting(pull.expanded)
+            .accessibilityHidden(!pull.expanded)
             .position(x: b.frame.midX, y: b.frame.midY)
     }
 
-    /// Part folded there's no pulling the card bigger: back to the wheel.
-    private func foldFlat() {
-        guard expanded || expansion != 0 else { return }
-        withAnimation(.spring(response: 0.46, dampingFraction: 0.84)) {
-            expansion = 0
-            expanded = false
+    /// The hinge moved between open and part open: the layout goes from one to the other. The
+    /// system changes it at once, without an animation of its own.
+    private func setFolded(_ half: Bool, animated: Bool) {
+        folded = LaunchOptions.folded ?? (half ? 1 : 0)
+        pull.fold(to: folded, animated: animated)
+    }
+
+    /// On a part folded Duo, and on an iPhone on its side, there's no pulling the card bigger: it's
+    /// back to the wheel for as long as that lasts, and then to how the card was.
+    private func setPulls(_ can: Bool, animated: Bool) {
+        if !can, wasPulled == nil {
+            wasPulled = pull.expanded
+            if pull.settle(expanded: false, felt: false, animated: animated) { editing = false }
+        } else if can, let was = wasPulled {
+            wasPulled = nil
+            guard was, pull.settle(expanded: true, felt: false, animated: animated) else { return }
             editing = false
+            scrubbing = false
         }
     }
 
-    /// A Duo card's shape, and the room its content keeps (see `Duo.Layout`).
-    private struct CardStyle {
-        var radii: RectangleCornerRadii
-        var content: EdgeInsets
-        var aside: EdgeInsets
-    }
-
-    /// The Duo's wheels: what they set that an iPhone's take from their size.
-    private struct WheelTune {
-        var expansion: CGFloat
-        var detail: CGFloat
-        var arcSpan: Double = 100
-        var glyphTurn: Double = 0
-        var labelsInward: Bool
-        var keySpots: ClickWheel.KeySpots? = nil
-        var band: ClickWheel.Band? = nil
-        var restDiameter = Duo.diameter
+    /// What the card shown is like, pulled `e` of the way. The Duo's also has a shape, and room
+    /// its content keeps, from its layout.
+    private static func pose(lift e: CGFloat, _ l: Duo.Layout? = nil) -> CardPose {
+        var pose = CardPose(lift: min(1, max(0, e)))
+        if let l {
+            pose.radii = l.radii
+            pose.content = l.content
+            pose.aside = l.aside
+        }
+        return pose
     }
 
     // MARK: Expanded mode
@@ -466,22 +560,29 @@ struct ZboardRootView: View {
 
     /// The four views. Touch one, or slide along, and it shows, with one firm click.
     private func viewBar(_ bar: BarShape, width: CGFloat) -> some View {
-        let shown = min(1, max(0, (expansion - 0.3) / 0.7))
-        return viewBarBody(bar, width: width)
-            .opacity(shown)
-            .scaleEffect(0.92 + 0.08 * shown, anchor: .bottom)
-            .offset(y: (1 - shown) * 24)
-            .allowsHitTesting(expanded)
-            .accessibilityHidden(!expanded)
+        let whole = viewBarBody(bar, width: width)
+        return Pulled(pull: pull) { e, _ in
+            let shown = min(1, max(0, (e - 0.3) / 0.7))
+            whole
+                .opacity(shown)
+                .scaleEffect(0.92 + 0.08 * shown, anchor: .bottom)
+                .offset(y: (1 - shown) * 24)
+                .allowsHitTesting(pull.expanded)
+                .accessibilityHidden(!pull.expanded)
+        }
     }
 
-    /// The view bar itself, `width` long. `vertical`: turned to run down the screen, the first
-    /// view at the top, its labels upright.
+    /// The view bar itself, `width` long. `vertical`: turned to run up the screen, the first
+    /// view at the foot, its labels upright. `fills`: the pick fills its part of the bar, but for a
+    /// small gap all round. Both are the user's (2026-12-25).
     @ViewBuilder
-    private func viewBarBody(_ bar: BarShape, width: CGFloat, vertical: Bool = false) -> some View {
+    private func viewBarBody(_ bar: BarShape, width: CGFloat, vertical: Bool = false, fills: Bool = false) -> some View {
         let height = bar.height
-        let shape = UnevenRoundedRectangle(topLeadingRadius: bar.left, bottomLeadingRadius: bar.left,
-                                           bottomTrailingRadius: bar.right, topTrailingRadius: bar.right)
+        // The ends beside the first view and the last.
+        let first = vertical ? bar.right : bar.left, last = vertical ? bar.left : bar.right
+        let pickInset = fills ? 4 : Self.barPickInset
+        let shape = UnevenRoundedRectangle(topLeadingRadius: first, bottomLeadingRadius: first,
+                                           bottomTrailingRadius: last, topTrailingRadius: last)
         let count = AppView.allCases.count
         // The pick is the cards' row cursor laid on its side, as on the wheel's menu: it waits
         // on its view as the finger slides off, follows slowly, then faster, turning to glass
@@ -505,16 +606,15 @@ struct ZboardRootView: View {
                     .accessibilityAction { pickBar(v) }
             }
         }
-        .modifier(SlotLens(pick, count: count, inset: Self.barPickInset))
+        .modifier(SlotLens(pick, count: count, inset: pickInset))
         .background {
-            SlotHighlight(pick, count: count, inset: Self.barPickInset,
-                          firstEnd: max(4, bar.left - Self.barPickInset),
-                          lastEnd: max(4, bar.right - Self.barPickInset))
+            SlotHighlight(pick, count: count, inset: pickInset, firstEnd: max(4, first - pickInset),
+                          lastEnd: max(4, last - pickInset), fills: fills)
         }
         .frame(width: width, height: height)
         .animation(ClickWheel.landing, value: view)
         .contentShape(shape)
-        .glassEffect(.regular, in: shape)
+        .modifier(BarGlass(shape: vertical ? nil : shape))
         .gesture(DragGesture(minimumDistance: 0)
             .onChanged { g in
                 let f = Double(g.location.x / (width / CGFloat(count))) - 0.5
@@ -530,12 +630,16 @@ struct ZboardRootView: View {
                 withAnimation(ClickWheel.landing) { barTrack = nil }
             })
         if vertical {
+            // Only what's on the glass turns. The glass itself stands upright: turned, it's drawn
+            // as big as a square on the bar's length, and takes the phone twice as long to draw.
             strip
-                .rotationEffect(.degrees(90))
+                .rotationEffect(.degrees(-90))
                 .frame(width: height, height: width)
+                .modifier(BarGlass(shape: UnevenRoundedRectangle(topLeadingRadius: bar.left, bottomLeadingRadius: bar.right,
+                                                                 bottomTrailingRadius: bar.right, topTrailingRadius: bar.left)))
                 .overlay {
                     VStack(spacing: 0) {
-                        ForEach(AppView.allCases) { v in
+                        ForEach(AppView.allCases.reversed()) { v in
                             Text(v.label.uppercased())
                                 .font(ZFont.mono(12))
                                 .tracking(1)
@@ -561,100 +665,44 @@ struct ZboardRootView: View {
         jump(to: v)
     }
 
-    /// The pull bar: like a sheet's grabber, at the card's foot. It shows while the card is
-    /// touched, and for a moment after.
-    private var grabber: some View {
-        Capsule()
-            .fill(Z.ink.opacity(pullFrom == nil ? 0.4 : 0.7))
-            .frame(width: 36, height: 5)
-            .padding(.bottom, 6)
-            .opacity(grabberShown || pullFrom != nil ? 1 : 0)
-            .animation(.easeOut(duration: 0.25), value: grabberShown)
-            .animation(.easeOut(duration: 0.15), value: pullFrom == nil)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    /// The pull bar on a card pulled sideways (the Duo in landscape): at its trailing edge.
-    private var sideGrabber: some View {
-        Capsule()
-            .fill(Z.ink.opacity(pullFrom == nil ? 0.4 : 0.7))
-            .frame(width: 5, height: 36)
-            .padding(.trailing, 6)
-            .opacity(grabberShown || pullFrom != nil ? 1 : 0)
-            .animation(.easeOut(duration: 0.25), value: grabberShown)
-            .animation(.easeOut(duration: 0.15), value: pullFrom == nil)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
     /// Every touch on the card shows the pull bar. One that starts on the bar and goes along
-    /// `axis` (down, or on the Duo in landscape, right) pulls the card: it follows the finger,
-    /// held back past either end, and on letting go springs to whichever mode the finger was
-    /// heading for.
-    private func cardTouch(size: CGSize, travel: CGFloat, axis: Axis = .vertical) -> some Gesture {
+    /// `axis` (down, or on the Duo in landscape, right) pulls the card: it follows the finger with
+    /// some weight (`Pull`), held back past either end, and on letting go springs to whichever
+    /// mode the finger was heading for.
+    private func cardTouch(travel: CGFloat, axis: Axis = .vertical) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { g in
-                if !cardTouched {
-                    cardTouched = true
-                    grabberHide?.cancel()
-                    grabberShown = true
-                }
+                pull.touch()
                 let along = axis == .vertical ? g.translation.height : g.translation.width
-                if pullFrom == nil {
-                    let start = g.startLocation
+                if !pull.held {
+                    let start = g.startLocation, size = pull.card
                     let onBar = axis == .vertical
                         ? abs(start.x - size.width / 2) < 90 && start.y > size.height - 44
                         : abs(start.y - size.height / 2) < 90 && start.x > size.width - 44
                     let across = axis == .vertical ? g.translation.width : g.translation.height
                     guard onBar, !paging, !holding, abs(along) > 6, abs(along) > abs(across) else { return }
-                    pullFrom = expansion
+                    pull.take()
                 }
-                guard let from = pullFrom, travel > 0 else { return }
-                var still = Transaction()
-                still.disablesAnimations = true
-                withTransaction(still) {
-                    expansion = Self.heldBack(from + along / travel)
-                }
+                guard travel > 0 else { return }
+                pull.follow(along / travel)
             }
             .onEnded { g in
-                cardTouched = false
-                hideGrabber()
-                guard let from = pullFrom else { return }
-                pullFrom = nil
+                pull.untouch()
+                guard pull.held else { return }
                 let along = axis == .vertical ? g.translation.height + g.velocity.height * 0.2
                                               : g.translation.width + g.velocity.width * 0.2
-                let projected = from + along / max(1, travel)
+                let projected = pull.from + along / max(1, travel)
                 setExpanded(projected > 0.5)
             }
     }
 
-    /// Past either end the pull gives less and less.
-    private static func heldBack(_ p: CGFloat) -> CGFloat {
-        let give: CGFloat = 0.1
-        if p > 1 { let over = p - 1; return 1 + give * over / (over + give) }
-        if p < 0 { let over = -p; return -give * over / (over + give) }
-        return p
-    }
-
     private func setExpanded(_ on: Bool) {
-        let changed = on != expanded
-        withAnimation(.spring(response: 0.46, dampingFraction: 0.84)) {
-            expansion = on ? 1 : 0
-            expanded = on
-            if changed { editing = false }
-        }
-        if changed { hPull += 1 }
-    }
-
-    private func hideGrabber() {
-        grabberHide?.cancel()
-        guard !LaunchOptions.showGrabber else { return }
-        grabberHide = Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled else { return }
-            grabberShown = false
-        }
+        // Not where there's no such mode, which VoiceOver could still ask for.
+        guard wasPulled == nil, pull.settle(expanded: on) else { return }
+        if LaunchOptions.expanded == nil { UserDefaults.standard.set(on, forKey: Self.pulledDownKey) }
+        if !on { wheelHintSeen() }
+        if editing { editing = false }
+        if on, scrubbing { scrubbing = false }      // the centre's gone
     }
 
     /// The phone's light or dark setting moved: change layout, smoothly once the app is up.
@@ -672,22 +720,112 @@ struct ZboardRootView: View {
 
     // MARK: Pieces
 
+    private var updateTitle: String? { store.updates.words?.title }
+
+    /// What's happening with the board's firmware, over the top of the Now Playing card: on the
+    /// others it would hide rows in use, and the Mode card's Board row says it. Tap it for the
+    /// board sheet, or flick it up to put it away.
+    /// The words about the click wheel come here too, on a card that's pulled along `push`.
+    @ViewBuilder private func banner(width: CGFloat, push: Axis? = nil) -> some View {
+        let shown = updateTitle != nil && !bannerAway && !showDevices && view == .play
+        ZStack {
+            if shown {
+                UpdateStrip(updates: store.updates)
+                    .padding(.horizontal, Z.rowTextInset)
+                    .padding(.vertical, 12)
+                    .frame(width: width)
+                    .contentShape(.rect(cornerRadius: Z.rowHeight / 2))
+                    // Tinted, so the artwork and the card's own words don't show through its text.
+                    .glassEffect(.regular.tint(Z.page.opacity(0.75)), in: .rect(cornerRadius: Z.rowHeight / 2))
+                    .offset(y: min(0, bannerPull))
+                    .onTapGesture { showDevices = true }
+                    .gesture(DragGesture(minimumDistance: 8)
+                        .onChanged { bannerPull = $0.translation.height }
+                        .onEnded { g in
+                            withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) {
+                                if g.predictedEndTranslation.height < -40 { putBannerAway() }
+                                bannerPull = 0
+                            }
+                        })
+                    .accessibilityAction(named: "Dismiss") { putBannerAway() }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            } else if hinting, let push {
+                WheelHint(push: push)
+                    .padding(.horizontal, Z.rowTextInset)
+                    .padding(.vertical, 12)
+                    .frame(width: width)
+                    .glassEffect(.regular.tint(Z.page.opacity(0.75)), in: .rect(cornerRadius: Z.rowHeight / 2))
+                    // It has nothing to touch: what's under it does.
+                    .allowsHitTesting(false)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.46, dampingFraction: 0.84), value: shown)
+        .animation(.spring(response: 0.46, dampingFraction: 0.84), value: hinting)
+    }
+
+    /// The app first opens with the wheel out of the way. Once the setup guide is done, and the board
+    /// sheet it leads to is put away, a few words say that it's there, and how to bring it out.
+    private var wheelHintDue: Bool {
+        !wheelHinted && !store.guiding && pull.expanded && view == .play && !showDevices && !showRoom && updateTitle == nil
+    }
+
+    /// The setup guide is done: on to finding its board, unless one is connected already. The words
+    /// about the wheel come once that's put away.
+    private func findBoard() {
+        guard store.status != .connected else { return }
+        Task {
+            // The guide has mostly faded, and the words haven't come yet.
+            try? await Task.sleep(for: .seconds(0.45))
+            showDevices = true
+            store.scan()
+        }
+    }
+
+    private func showWheelHint(_ on: Bool) {
+        guard hinting != on else { return }
+        hinting = on
+        pull.pointedAt = on
+    }
+
+    private func wheelHintSeen() {
+        showWheelHint(false)
+        guard !wheelHinted else { return }
+        wheelHinted = true
+        if !LaunchOptions.wheelHint { UserDefaults.standard.set(true, forKey: Self.wheelHintedKey) }
+    }
+
+    /// The banner across the top of the card it's laid over.
+    private var cardBanner: some View {
+        GeometryReader { card in
+            banner(width: card.size.width - 2 * Z.cardInset)
+                .padding(.top, Z.cardInset)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func putBannerAway() {
+        bannerAway = true
+        store.updates.dismiss()
+    }
+
     /// The four cards, each its own glass card, side by side. Drag sideways and the strip
     /// follows the finger exactly; let go and it springs on to the next card with the finger's
     /// speed, or back. In portrait the cards run to the screen's edges (on a screen wider than
     /// the column they fade to black over the `margin` beside it); in landscape (no margin) the
     /// strip is clipped to the card so cards don't slide over the wheel.
-    private func cards(margin: CGFloat?, travel: CGFloat, style: CardStyle? = nil, axis: Axis = .vertical) -> some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let stride = w + Self.cardGap
-            HStack(spacing: Self.cardGap) {
-                ForEach(AppView.allCases) { v in
-                    card(v, style: style)
-                        .frame(width: w, height: geo.size.height)
-                }
+    /// `settled` and `pose`: the card's size and pose once the pull has settled, which the cards
+    /// out of sight keep to.
+    private func cards(margin: CGFloat?, travel: CGFloat, settled: CGSize? = nil, pose: CardPose? = nil,
+                       axis: Axis = .vertical) -> some View {
+        let pose = pose ?? Self.pose(lift: pull.rested ? 1 : 0)
+        return CardStrip(pull: pull, showing: view, settled: settled) {
+            ForEach(AppView.allCases) { v in
+                Apart { screen(v) }
+                    .modifier(CardFace(bare: v == .play))
+                    .modifier(StripCard(away: v != view, settled: pose))
             }
-            .offset(x: -CGFloat(view.rawValue) * stride + pageDrag)
+        }
             .keyframeAnimator(initialValue: CGFloat(0), trigger: bounceTick) { strip, x in
                 strip.offset(x: x)
             } keyframes: { _ in
@@ -698,59 +836,36 @@ struct ZboardRootView: View {
                     SpringKeyframe(0, spring: Spring(response: 0.34, dampingRatio: 0.52))
                 }
             }
-            .frame(width: w, height: geo.size.height, alignment: .leading)
             .contentShape(.rect)
-            .simultaneousGesture(pageSwipe(stride: stride))
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { pull.card = $0 }
+            .simultaneousGesture(pageSwipe)
             .overlay(alignment: axis == .vertical ? .bottom : .trailing) {
-                if axis == .vertical { grabber } else { sideGrabber }
+                PullBar(pull: pull, axis: axis)
             }
-            .simultaneousGesture(cardTouch(size: geo.size, travel: travel, axis: axis),
+            .simultaneousGesture(cardTouch(travel: travel, axis: axis),
                                  including: travel > 0 ? .all : .subviews)
-            .accessibilityAction(named: expanded ? "Shrink card" : "Expand card") { setExpanded(!expanded) }
-        }
-        .modifier(StripEdges(margin: margin, shape: style.map { UnevenRoundedRectangle(cornerRadii: $0.radii) }))
+            .modifier(PullActions(pull: pull, set: setExpanded))
+            .modifier(StripEdges(margin: margin))
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 18)
     }
 
-    @ViewBuilder
-    private func card(_ v: AppView, style: CardStyle? = nil) -> some View {
-        if let style {
-            // The Duo's: its corners follow the display's where it meets them.
-            let shape = UnevenRoundedRectangle(cornerRadii: style.radii)
-            screen(v, style: style)
-                .padding(v == .play ? EdgeInsets() : style.content + style.aside)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .clipShape(shape)
-                .glassEffect(.regular, in: shape)
-                .allowsHitTesting(v == view)
-                .accessibilityHidden(v != view)
-        } else {
-            screen(v)
-                .padding(v == .play ? 0 : Z.cardInset)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .clipShape(.rect(cornerRadius: Z.cardRadius))
-                .glassEffect(.regular, in: .rect(cornerRadius: Z.cardRadius))
-                .allowsHitTesting(v == view)
-                .accessibilityHidden(v != view)
-        }
-    }
+    /// Whether card `v` is pulled. One out of sight hears of it once the pull has settled.
+    private func isExpanded(_ v: AppView) -> Bool { v == view ? pull.expanded : pull.rested }
 
-    @ViewBuilder private func screen(_ v: AppView, style: CardStyle? = nil) -> some View {
+    @ViewBuilder private func screen(_ v: AppView) -> some View {
         switch v {
         case .play:
             NowPlayingScreen(np: store.nowPlaying, artwork: store.artwork, hint: store.nothingPlayingHint,
                              karaoke: store.state.karaoke, status: statusText, trackForward: trackForward,
-                             insets: style?.content ?? NowPlayingScreen.cardInsets,
-                             headerInsets: style?.aside ?? EdgeInsets(),
-                             onTap: expanded ? {
+                             isMoving: { pull.moving },
+                             onTap: isExpanded(.play) ? {
                                  hTap += 1
                                  withAnimation(Self.wheelEase) { store.togglePlay() }
                              } : nil)
         case .input:
             InputScreen(active: store.state.input, available: store.state.available,
-                        cursor: inputCursor, motion: view == .input ? motion : nil,
-                        lift: min(1, max(0, expansion))) { index in tapInput(index) }
+                        cursor: inputCursor, motion: view == .input ? motion : nil) { index in tapInput(index) }
         case .eq:
             EQScreen(gains: store.state.eq, band: eqBand,
                      onBand: { band in
@@ -775,11 +890,10 @@ struct ZboardRootView: View {
                      onRoom: { showRoom = true },
                      onHold: { holding = $0 })
         case .mode:
-            ModeScreen(state: store.state, live: store.live, link: linkText, cursor: modeCursor, editing: editing,
-                       motion: view == .mode ? motion : nil, direct: expanded,
-                       lift: min(1, max(0, expansion)),
+            ModeScreen(state: store.state, live: store.live, link: updateTitle ?? linkText, cursor: modeCursor, editing: editing,
+                       motion: view == .mode ? motion : nil, direct: isExpanded(.mode),
                        pressed: pressedControl,
-                       scrollLocked: paging || pullFrom != nil || holding,
+                       scrollLocked: view == .mode && (paging || pull.held || holding),
                        onTap: { row in tapMode(row) },
                        onLevel: { row, level in dragLevel(row: row, to: level) },
                        onHold: { holding = $0 })
@@ -787,16 +901,15 @@ struct ZboardRootView: View {
     }
 
     private func wheel(_ d: CGFloat, edgeToEdge: Bool, spread: Double, labelRoom: CGFloat = .infinity,
-                       tune: WheelTune? = nil) -> some View {
+                       stage: Duo.Wheel? = nil, pulled: CGFloat = 0) -> some View {
         ClickWheel(view: Binding(get: { view }, set: { jump(to: $0) }),
                    diameter: d,
-                   // Expanded, beyond the arc's ends is under the view bar.
-                   arcLabelsInward: tune?.labelsInward ?? (edgeToEdge || expanded),
+                   arcLabelsInward: edgeToEdge,
                    centerAction: centerAction,
                    isPlaying: store.nowPlaying.isPlaying,
                    feel: wheelFeel,
                    // Expanded, the EQ's bands are touched directly: the side keys stay skips.
-                   sideKeys: view == .eq && !expanded ? .arrows("band") : .tracks,
+                   sideKeys: view == .eq && !pull.expanded ? .arrows("band") : .tracks,
                    volume: store.state.volume,
                    // Greyed while the wheel scrubs, as on the other cards.
                    volumeLive: view == .play && !scrubbing,
@@ -809,17 +922,16 @@ struct ZboardRootView: View {
                    accessibilityValue: wheelValue,
                    motion: motion,
                    debugPress: LaunchOptions.debugPress,
-                   expansion: tune?.expansion ?? (verticalSize == .compact ? 0 : expansion),
+                   expansion: pulled,
+                   moving: pull.moving,
                    keySpread: spread,
                    arcLabelRoom: labelRoom,
-                   detail: tune?.detail,
-                   arcSpan: tune?.arcSpan ?? 100,
-                   turnGain: 100 / (tune?.arcSpan ?? 100),
-                   glyphTurn: tune?.glyphTurn ?? 0,
-                   restDiameter: tune?.restDiameter,
-                   keySpots: tune?.keySpots,
-                   band: tune?.band,
+                   stage: stage,
                    onRotate: rotate,
+                   onVolume: { v in
+                       _ = store.nudgeVolume(v - store.state.volume)
+                       flashVolume()
+                   },
                    onCenter: center,
                    onPrevious: { side(-1) },
                    onNext: { side(1) },
@@ -829,7 +941,9 @@ struct ZboardRootView: View {
                    onMenu: { showDevices = true },
                    // A scrub is sent as one seek, once the finger is off and the wheel still.
                    onRest: { store.commitScrub() })
-            .scaleEffect(appeared ? 1 : 0.86)
+            .scaleEffect(appeared ? 1 : 0.86, anchor: stage.map {
+                UnitPoint(x: $0.centre.x / $0.screen.width, y: $0.centre.y / $0.screen.height)
+            } ?? .center)
             .opacity(appeared ? 1 : 0)
     }
 
@@ -837,7 +951,7 @@ struct ZboardRootView: View {
 
     /// Where the sound comes from, for the Now Playing card: "Demo · BT · Stereo".
     private var statusText: String {
-        let base = "\(store.state.input.short) · \(store.state.channel.name)"
+        let base = "\(store.state.input.short) · \(store.state.channel.short)"
         switch store.status {
         case .demo: return "Demo · " + base
         case .connecting: return "Connecting…"
@@ -888,21 +1002,27 @@ struct ZboardRootView: View {
                 case .slider: return editing ? "DONE" : "EDIT"
                 }
             }
-            switch modeCursor {
-            case 0: return "SWAP"
-            case 1: return store.state.karaoke ? "TURN OFF" : "TURN ON"
-            case 2: return editing ? "DONE" : "EDIT"
-            default: return "BOARDS"
+            switch modeRow(modeCursor) {
+            case .output: return "SWAP"
+            case .karaoke: return store.state.karaoke ? "TURN OFF" : "TURN ON"
+            case .crossover, .leds, .chimes: return editing ? "DONE" : "EDIT"
+            case .guide: return "REPLAY"
+            case .board, nil: return "BOARDS"
             }
         }
     }
 
-    /// The Mode card's last row: Board, or the last custom control.
-    private var modeLastRow: Int { ModeScreen.firstCustom - 1 + store.state.custom.count }
+    /// The Mode card's last row: the setup guide, or the last custom control.
+    private var modeLastRow: Int { store.state.modeRows.count - 1 + store.state.custom.count }
+
+    /// The app's own row at `row`, or nil for a custom control's.
+    private func modeRow(_ row: Int) -> ModeRow? {
+        store.state.modeRows.indices.contains(row) ? store.state.modeRows[row] : nil
+    }
 
     /// The custom control in Mode row `row`, if it's one.
     private func control(at row: Int) -> CustomControl? {
-        let k = row - ModeScreen.firstCustom
+        let k = row - store.state.modeRows.count
         return store.state.custom.indices.contains(k) ? store.state.custom[k] : nil
     }
 
@@ -934,11 +1054,14 @@ struct ZboardRootView: View {
                 case .slider: "\(c.name) \(c.level) percent"
                 }
             } else {
-                switch modeCursor {
-                case 0: "Output \(store.state.channel.name)"
-                case 1: "Karaoke \(store.state.karaoke ? "on" : "off")"
-                case 2: "LEDs \(store.state.led) percent"
-                default: "Board, \(linkText)"
+                switch modeRow(modeCursor) {
+                case .output: "Output \(store.state.channel.name)"
+                case .crossover: "Crossover \(store.state.crossover ?? 0) hertz"
+                case .karaoke: "Karaoke \(store.state.karaoke ? "on" : "off")"
+                case .leds: "LEDs \(store.state.led) percent"
+                case .chimes: "Chimes \(store.state.chime ?? 0) percent"
+                case .guide: "Setup guide"
+                case .board, nil: "Board, \(updateTitle ?? linkText)"
                 }
             }
         }
@@ -996,6 +1119,14 @@ struct ZboardRootView: View {
                     withAnimation(Self.turnEase) {
                         result = store.nudgeControl(c.id, by: Self.gridStep(l, Self.ledStep, step) - l)
                     }
+                } else if modeRow(modeCursor) == .crossover {
+                    let hz = store.state.crossover ?? 0
+                    withAnimation(Self.turnEase) {
+                        result = store.nudgeCrossover(Self.gridStep(hz, Crossover.step, step) - hz)
+                    }
+                } else if modeRow(modeCursor) == .chimes {
+                    let l = store.state.chime ?? 0
+                    withAnimation(Self.turnEase) { result = store.nudgeChime(Self.gridStep(l, Self.ledStep, step) - l) }
                 } else {
                     let l = store.state.led
                     withAnimation(Self.turnEase) { result = store.nudgeLED(Self.gridStep(l, Self.ledStep, step) - l) }
@@ -1013,7 +1144,7 @@ struct ZboardRootView: View {
     /// either end); everywhere else they skip tracks.
     private func side(_ step: Int) {
         switch view {
-        case .eq where !expanded:
+        case .eq where !pull.expanded:
             let next = eqBand + step
             guard EQBands.labels.indices.contains(next) else { hBump += 1; return }
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { eqBand = next }
@@ -1050,18 +1181,31 @@ struct ZboardRootView: View {
                 }
                 return
             }
-            switch modeCursor {
-            case 0:
-                hThunk += 1
-                withAnimation(Self.wheelEase) { store.toggleChannel() }
-            case 1:
+            switch modeRow(modeCursor) {
+            case .output:
+                nextOutput()
+            case .karaoke:
                 hThunk += 1
                 withAnimation(Self.wheelEase) { store.toggleKaraoke() }
-            case 2:
+            case .crossover, .leds, .chimes:
                 withAnimation(Self.wheelEase) { editing.toggle() }
-            default:
+            case .guide:
+                withAnimation(.smooth(duration: 0.5)) { store.openGuide() }
+            case .board, nil:
                 showDevices = true
             }
+        }
+    }
+
+    /// The next output mode. Stereo and plain mono play bass on speaker B, which can burn out a
+    /// tweeter, so two-way is only left after asking.
+    private func nextOutput() {
+        if store.state.channel == .twoWay {
+            hTap += 1
+            askLeaveTwoWay = true
+        } else {
+            hThunk += 1
+            withAnimation(Self.wheelEase) { store.select(store.nextChannel) }
         }
     }
 
@@ -1081,8 +1225,8 @@ struct ZboardRootView: View {
     }
 
     private func tapMode(_ row: Int) {
-        if expanded {
-            // Touched directly, a row acts at once. The LED row's brightness is dragged.
+        if pull.expanded {
+            // Touched directly, a row acts at once. The crossover and the LEDs are dragged.
             if row != modeCursor {
                 withAnimation(Self.wheelEase) { modeCursor = row }
             }
@@ -1091,16 +1235,17 @@ struct ZboardRootView: View {
                 if c.kind == .slider { hTap += 1 } else { act(on: c) }
                 return
             }
-            switch row {
-            case 0:
-                hThunk += 1
-                withAnimation(Self.wheelEase) { store.toggleChannel() }
-            case 1:
+            switch modeRow(row) {
+            case .output:
+                nextOutput()
+            case .karaoke:
                 hThunk += 1
                 withAnimation(Self.wheelEase) { store.toggleKaraoke() }
-            case 2:
+            case .crossover, .leds, .chimes:
                 hTap += 1
-            default:
+            case .guide:
+                withAnimation(.smooth(duration: 0.5)) { store.openGuide() }
+            case .board, nil:
                 showDevices = true
             }
             return
@@ -1143,6 +1288,14 @@ struct ZboardRootView: View {
         if let c = control(at: row) {
             guard c.kind == .slider, level != c.level else { return }
             withAnimation(Self.turnEase) { _ = store.nudgeControl(c.id, by: level - c.level) }
+        } else if modeRow(row) == .crossover {
+            let hz = store.state.crossover ?? 0
+            guard level != hz else { return }
+            withAnimation(Self.turnEase) { _ = store.nudgeCrossover(level - hz) }
+        } else if modeRow(row) == .chimes {
+            let l = store.state.chime ?? 0
+            guard level != l else { return }
+            withAnimation(Self.turnEase) { _ = store.nudgeChime(level - l) }
         } else {
             let l = store.state.led
             guard level != l else { return }
@@ -1158,9 +1311,25 @@ struct ZboardRootView: View {
             modeCursor = modeLastRow
             editing = false
         }
-        if editing, modeCursor >= ModeScreen.firstCustom, cursorControl?.kind != .slider {
+        if editing, modeRow(modeCursor) == nil, cursorControl?.kind != .slider {
             editing = false
         }
+    }
+
+    /// The app's own rows changed (the crossover's or the chimes' came or went): the cursor stays
+    /// on its own row, or goes to the one above if that's gone.
+    private func modeRowsChanged(from old: [ModeRow], to new: [ModeRow]) {
+        if old.indices.contains(modeCursor) {
+            if let row = new.firstIndex(of: old[modeCursor]) {
+                modeCursor = row
+            } else {
+                modeCursor = max(0, modeCursor - 1)
+                editing = false
+            }
+        } else {
+            modeCursor += new.count - old.count
+        }
+        keepModeCursor()
     }
 
     private func flashVolume() {
@@ -1187,35 +1356,37 @@ struct ZboardRootView: View {
     private func jump(to next: AppView) {
         guard next != view else { return }
         bounceFrom = next.rawValue > view.rawValue ? 1 : -1
+        pull.readyAway()
         withTransaction(Transaction()) {
             setView(next)
-            pageDrag = 0
+            pull.page = 0
         }
         bounceTick += 1
     }
 
     /// Drag the cards sideways. They follow the finger exactly, and resist past the first and
     /// last card. Let go and they carry the finger's speed on to the next card, or back.
-    private func pageSwipe(stride: CGFloat) -> some Gesture {
+    private var pageSwipe: some Gesture {
         DragGesture(minimumDistance: 12)
             .onChanged { g in
-                if pullFrom != nil || holding {
+                if pull.held || holding {
                     if paging {
                         paging = false
-                        withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { pageDrag = 0 }
+                        withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) { pull.page = 0 }
                     }
                     return
                 }
                 if !paging {
                     guard abs(g.translation.width) > abs(g.translation.height) else { return }
                     paging = true
+                    pull.readyAway()
                 }
                 let x = g.translation.width
                 let pastEnd = (x > 0 && view == AppView.allCases.first) || (x < 0 && view == AppView.allCases.last)
                 var still = Transaction()
                 still.disablesAnimations = true
                 withTransaction(still) {
-                    pageDrag = pastEnd ? x / (1 + abs(x) / stride) * 0.55 : x
+                    pull.page = pastEnd ? x / (1 + abs(x) / pull.stride) * 0.55 : x
                 }
             }
             .onEnded { g in
@@ -1223,7 +1394,7 @@ struct ZboardRootView: View {
                 paging = false
                 let x = g.translation.width
                 let v = g.velocity.width
-                let projected = x + v * 0.18
+                let projected = x + v * 0.18, stride = pull.stride
                 var target = view.rawValue
                 if projected < -stride * 0.4 { target += 1 } else if projected > stride * 0.4 { target -= 1 }
                 let next = AppView(rawValue: target) ?? view
@@ -1231,7 +1402,7 @@ struct ZboardRootView: View {
                 let changed = next != view
                 withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) {
                     if changed { setView(next) }
-                    pageDrag = 0
+                    pull.page = 0
                 }
                 if changed { hTap += 1 }
             }
@@ -1254,17 +1425,23 @@ struct ZboardRootView: View {
     ZboardRootView(startView: .mode).environment(BoardStore()).preferredColorScheme(.dark)
 }
 
+/// The view bar's glass, in `shape`, or none.
+private struct BarGlass: ViewModifier {
+    let shape: UnevenRoundedRectangle?
+
+    func body(content: Content) -> some View {
+        if let shape { content.glassEffect(.regular, in: shape) } else { content }
+    }
+}
+
 /// The card strip's outer edges. In portrait the cards run out to the screen's edges and fade
 /// to black across the margin there; in landscape they're clipped to the card's own frame.
 private struct StripEdges: ViewModifier {
     let margin: CGFloat?
-    /// The card's own shape, to clip to where it isn't the usual round rectangle (the Duo's).
-    var shape: UnevenRoundedRectangle? = nil
+    @Environment(\.cardPose) private var poses
 
     func body(content: Content) -> some View {
-        if margin == nil, let shape {
-            content.clipShape(shape)
-        } else if margin == 0 {
+        if margin == 0 {
             content
         } else if let margin {
             content.mask {
@@ -1279,7 +1456,7 @@ private struct StripEdges: ViewModifier {
                 .padding(.vertical, -80)
             }
         } else {
-            content.clipShape(.rect(cornerRadius: Z.cardRadius))
+            content.clipShape(UnevenRoundedRectangle(cornerRadii: poses.now.radii))
         }
     }
 }

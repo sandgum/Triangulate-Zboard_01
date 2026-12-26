@@ -37,6 +37,13 @@ data class DisplayCorners(
 @Immutable
 data class Insets(val top: Float = 0f, val leading: Float = 0f, val bottom: Float = 0f, val trailing: Float = 0f) {
     operator fun plus(o: Insets) = Insets(top + o.top, leading + o.leading, bottom + o.bottom, trailing + o.trailing)
+
+    /** These insets for a card's rows, which leave the card's top as it's pulled (`PullStack`). */
+    fun lifted(lift: () -> Float): Insets {
+        if (this == Insets()) return this
+        val t = 1 - lift().coerceIn(0f, 1f)
+        return Insets(top * t, leading * t, bottom * t, trailing * t)
+    }
 }
 
 /** What the system shows over the app, and the display's shape. All in dp, window coordinates. */

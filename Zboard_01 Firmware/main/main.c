@@ -1,5 +1,6 @@
 #include "board.h"
 #include "buttons.h"
+#include "chime.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,6 +8,7 @@
 #include "driver/gpio.h"
 #include "esp_app_desc.h"
 #include "esp_avrc_api.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_psram.h"
@@ -24,14 +26,22 @@ typedef struct {
 static nvs_handle_t nvs;
 static settings_t settings;
 static correction_t staged;
-static bool has_stage, on, mono, dirty = true;
+static bool has_stage, on, dirty = true;
+// With a tweeter on speaker B, stereo or plain mono could burn it out. So two-way is
+// saved, and SW5 does nothing until the app picks another mode.
+static struct { uint8_t two_way; uint16_t crossover; } wiring = {.crossover=3000};
+static output_t output;
+static int64_t save_at, chime_at;
 static input_t input;
 static int volume = 25, led = 30, eq[5], measuring, mic;
+static uint8_t chimes = 50; // their own volume, on the same scale
+static struct { uint8_t on, input, volume; } resume; // what an update interrupted
+static int work[4]; // what "load" reports: mean and peak percent, gaps, free memory in KB
 static int64_t confirm_at;
 static track_t track = {.rate=48000};
 static float volts, amps;
 static const char *const names[INPUTS] = {"bt","line","usb"}; // as in BLE_PROTOCOL.md
-static bool meter;
+static bool meter, asked, watched; // asked: a computer wants to sign an update. watched: or see the load
 static int rate(void) { return input == BLUETOOTH ? track.rate : 48000; }
 
 static bool available(input_t i)
@@ -39,22 +49,36 @@ static bool available(input_t i)
     return i == LINE ? audio_line_present() : i == USB ? usb_ready() : true;
 }
 
+static void glow(void)
+{
+    audio_lights(&(scene_t){.on=on,.armed=update_armed() || update_active(),.linked=track.linked,
+                            .playing=input == BLUETOOTH && track.playing,.input=input,
+                            .level=led,.volume=volume});
+}
+
 static void apply(void)
 {
-    mix_t mix = {.active=on,.rate=rate(),.input=input,.mono=mono,.stem=settings.stem,
+    static bool was_on;
+    static input_t was_input;
+    mix_t mix = {.active=on,.rate=rate(),.input=input,.output=output,
+                 .crossover=wiring.crossover,.stem=settings.stem,
                  .mic=on && input != LINE && !measuring ? mic : 0,
                  .measure=measuring};
     memcpy(mix.eq,eq,sizeof eq);
     if (measuring == 2) mix.correction = has_stage ? staged : settings.room;
     else if (!measuring && settings.enabled) mix.correction = settings.room;
-    if (!audio_apply(&mix,volume)) {
+    if (!audio_apply(&mix,volume,chimes)) {
         on = false;
         mic = 0;
         measuring = 0;
     }
     classic_volume(volume);
     usb_volume(volume);
-    audio_lights(on ? led : 0,input,update_armed() || update_active());
+    if (on && !was_on) audio_chime(CHIME_POWER);
+    else if (on && input != was_input) audio_chime(input);
+    was_on = on;
+    was_input = input;
+    glow();
     dirty = true;
 }
 
@@ -67,6 +91,44 @@ void standby(void)
     apply();
 }
 
+static void wake(void)
+{
+    resume.on = false;
+    if (on) return;
+    on = gpio_get_level(FUSE_FAULT_N);
+    apply();
+}
+
+void update_begins(void)
+{
+    resume.on |= on; // it may not have come back from the last one yet
+    resume.input = input;
+    resume.volume = volume;
+    standby();
+}
+
+void update_ends(bool restarting)
+{
+    if (!resume.on) return;
+    if (!restarting) wake();
+    else if (nvs_set_blob(nvs,"resume1",&resume,sizeof resume) != ESP_OK || nvs_commit(nvs) != ESP_OK)
+        ESP_LOGE("settings","NVS write failed");
+}
+
+// Read once and forgotten at once, so that firmware which cannot start does not try again.
+static void remember_resume(void)
+{
+    size_t size = sizeof resume;
+    bool found = nvs_get_blob(nvs,"resume1",&resume,&size) == ESP_OK && size == sizeof resume;
+    if (size) nvs_erase_key(nvs,"resume1");
+    if (nvs_commit(nvs) != ESP_OK || !found || resume.input >= INPUTS || resume.volume > 100) {
+        resume.on = false;
+        return;
+    }
+    input = resume.input;
+    volume = resume.volume;
+}
+
 static void publish(bool telemetry_only)
 {
     bool phone = input == BLUETOOTH; // only Bluetooth says what is playing
@@ -76,11 +138,14 @@ static void publish(bool telemetry_only)
     cJSON_AddBoolToObject(s,"on",on);
     cJSON_AddNumberToObject(s,"vol",volume);
     cJSON_AddNumberToObject(s,"led",led);
+    cJSON_AddNumberToObject(s,"chime",chimes);
     cJSON_AddStringToObject(s,"in",names[input]);
     cJSON *avail = cJSON_AddArrayToObject(s,"avail");
     for (input_t i=0; i<INPUTS; i++)
         if (available(i)) cJSON_AddItemToArray(avail,cJSON_CreateString(names[i]));
-    cJSON_AddStringToObject(s,"ch",mono ? "mono":"stereo");
+    cJSON_AddStringToObject(s,"ch",output == STEREO ? "stereo":"mono");
+    cJSON_AddNumberToObject(s,"ways",output == TWO_WAY ? 2:1);
+    cJSON_AddNumberToObject(s,"xo",wiring.crossover);
     cJSON_AddStringToObject(s,"src",gpio_get_level(BAT_MODE_N) ? "pd":"bat");
     if (meter) {
         cJSON_AddNumberToObject(s,"v",round(volts*1000)/1000);
@@ -90,8 +155,8 @@ static void publish(bool telemetry_only)
     cJSON_AddStringToObject(s,"title",phone ? track.title:"");
     cJSON_AddStringToObject(s,"artist",phone ? track.artist:"");
     cJSON_AddStringToObject(s,"album",phone ? track.album:"");
-    cJSON_AddNumberToObject(s,"pos",phone ? track.pos/1000.:0);
-    cJSON_AddNumberToObject(s,"dur",phone ? track.dur/1000.:0);
+    cJSON_AddNumberToObject(s,"pos",phone ? round(track.pos/100.)/10:0);
+    cJSON_AddNumberToObject(s,"dur",phone ? round(track.dur/100.)/10:0);
     cJSON_AddItemToObject(s,"eq",cJSON_CreateIntArray(eq,5));
     cJSON_AddBoolToObject(s,"karaoke",settings.stem==BACKING);
     cJSON *controls=cJSON_AddArrayToObject(s,"ctl");
@@ -116,6 +181,10 @@ static void publish(bool telemetry_only)
     cJSON_AddBoolToObject(s,"cal",settings.saved);
     cJSON_AddBoolToObject(s,"calon",settings.enabled);
     cJSON_AddNumberToObject(s,"meas",measuring);
+    cJSON_AddBoolToObject(s,"rel",update_trusts());
+    char nonce[33];
+    if (asked && update_nonce(nonce)) cJSON_AddStringToObject(s,"nonce",nonce);
+    if (watched) cJSON_AddItemToObject(s,"load",cJSON_CreateIntArray(work,4));
     char json[1024], patch[128], full[1024];
     bool complete = cJSON_PrintPreallocated(s,full,sizeof full,false);
     // Leave room for the newline in a 512-byte ATT long read. Drop metadata
@@ -126,6 +195,8 @@ static void publish(bool telemetry_only)
         cJSON *field = cJSON_GetObjectItemCaseSensitive(s,fields[i]);
         if (cJSON_IsString(field)) cJSON_SetValuestring(field,"");
     }
+    // Only a computer that asked for its nonce or the load gets this far, and it has no use for these.
+    if (cJSON_PrintPreallocated(s,json,sizeof json,false) && strlen(json)>511) cJSON_DeleteItemFromObject(s,"ctl");
     if (cJSON_PrintPreallocated(s,json,sizeof json,false)) {
         if (telemetry_only && meter) {
             snprintf(patch,sizeof patch,"{\"v\":%.3f,\"i\":%.3f,\"pos\":%.3f}",
@@ -167,6 +238,22 @@ static void save(settings_t next)
     else ESP_LOGE("settings","NVS write failed");
 }
 
+static void save_wiring(void)
+{
+    save_at = 0;
+    if (nvs_set_blob(nvs,"wiring1",&wiring,sizeof wiring) != ESP_OK || nvs_commit(nvs) != ESP_OK)
+        ESP_LOGE("settings","NVS write failed");
+}
+
+// Keeps the setting once the finger is still, and plays it once.
+static void settle_chimes(void)
+{
+    chime_at = 0;
+    if (nvs_set_u8(nvs,"chime1",chimes) != ESP_OK || nvs_commit(nvs) != ESP_OK)
+        ESP_LOGE("settings","NVS write failed");
+    if (on && !measuring) audio_chime(input);
+}
+
 static void select_input(input_t next)
 {
     if (!available(next)) return;
@@ -187,7 +274,22 @@ static void dispatch(cJSON *root)
     // Both clients suppress local echoes for 500 ms. Reconcile mutually
     // exclusive switches after that interval, including rapid changes.
     if (!strcmp(cmd,"ctl") || !strcmp(cmd,"karaoke")) confirm_at=esp_timer_get_time()+600000;
-    if (!on || !strcmp(cmd,"sync")) return;
+    if (!strcmp(cmd,"nonce")) asked = true;
+    if (!strcmp(cmd,"load")) {
+        load_t l = audio_load();
+        work[0] = l.hops ? l.sum/l.hops : 0;
+        work[1] = l.peak;
+        work[2] = l.gaps;
+        work[3] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)/1024;
+        watched = true;
+    }
+    if (!strcmp(cmd,"chime") && number(v)) { // in standby too: it sets how loud switching on will be
+        chimes = clamp(v,0,100);
+        chime_at = esp_timer_get_time()+500000;
+        apply();
+        return;
+    }
+    if (!on || !strcmp(cmd,"sync") || !strcmp(cmd,"nonce") || !strcmp(cmd,"load")) return;
     settings_t next = settings;
     if (!strcmp(cmd,"vol") && number(v)) volume = clamp(v,0,100);
     else if (!strcmp(cmd,"led") && number(v)) led = clamp(v,0,100);
@@ -195,8 +297,19 @@ static void dispatch(cJSON *root)
         for (input_t i=0; i<INPUTS; i++)
             if (!strcmp(v->valuestring,names[i])) select_input(i);
     } else if (!strcmp(cmd,"ch") && cJSON_IsString(v)) {
-        if (!strcmp(v->valuestring,"mono")) mono = true;
-        if (!strcmp(v->valuestring,"stereo")) mono = false;
+        cJSON *ways = cJSON_GetObjectItemCaseSensitive(root,"ways");
+        // An app from before two-way does not send this, so it cannot leave it by accident.
+        if (output == TWO_WAY && !number(ways)) return;
+        bool two = number(ways) && ways->valueint == 2, mono = !strcmp(v->valuestring,"mono");
+        if (!mono && strcmp(v->valuestring,"stereo")) return;
+        output = !mono ? STEREO : two ? TWO_WAY : MONO;
+        if (wiring.two_way != (output == TWO_WAY)) {
+            wiring.two_way = output == TWO_WAY;
+            save_wiring();
+        }
+    } else if (!strcmp(cmd,"xo") && number(v)) {
+        wiring.crossover = clamp(v,CROSSOVER_MIN,CROSSOVER_MAX);
+        save_at = esp_timer_get_time()+1000000; // once the wheel is still
     } else if (!strcmp(cmd,"eq") && cJSON_IsArray(v) && cJSON_GetArraySize(v)==5) {
         int values[5];
         for (int i=0; i<5; i++) {
@@ -269,6 +382,7 @@ static void button(action_t a)
     if (!a || update_active()) return;
     if (a == ARM_UPDATE) update_arm();
     else if (a == POWER) {
+        resume.on = false;
         if (on) { standby(); return; }
         on = gpio_get_level(FUSE_FAULT_N);
     } else if (!on) return;
@@ -291,13 +405,22 @@ void app_main(void)
     if (nvs_get_blob(nvs,"settings1",&settings,&size) != ESP_OK || size != sizeof settings ||
         settings.room.n < 0 || settings.room.n > 8 || settings.stem>VOCALS)
         settings = (settings_t){0};
+    size = sizeof wiring;
+    if (nvs_get_blob(nvs,"wiring1",&wiring,&size) != ESP_OK || size != sizeof wiring ||
+        wiring.crossover < CROSSOVER_MIN || wiring.crossover > CROSSOVER_MAX) {
+        // A damaged setting keeps the tweeter safe. A board that never had one starts as before.
+        wiring.two_way = size == sizeof wiring && wiring.two_way;
+        wiring.crossover = 3000;
+    }
+    if (nvs_get_u8(nvs,"chime1",&chimes) != ESP_OK || chimes > 100) chimes = 50;
+    remember_resume();
     ESP_LOGI("boot","PSRAM %u bytes",(unsigned)esp_psram_get_size());
     gpio_config_t keys = {.mode=GPIO_MODE_INPUT,.pin_bit_mask=
         (1ULL<<KEY_POWER)|(1ULL<<KEY_INPUT)|(1ULL<<BAT_MODE_N)|(1ULL<<STEREO_SEL)|(1ULL<<FUSE_FAULT_N)|
         (1ULL<<USB_PRESENT)};
     ESP_ERROR_CHECK(gpio_config(&keys));
     bool stereo = gpio_get_level(STEREO_SEL);
-    mono = !stereo;
+    output = wiring.two_way ? TWO_WAY : stereo ? STEREO : MONO;
     audio_init();
     classic_init();
     usb_init();
@@ -322,21 +445,22 @@ void app_main(void)
         ble_poll();
         update_poll();
         if (linked && !ble_connected()) {
-            has_stage = false;
+            has_stage = asked = watched = false;
             measuring = 0;
             apply();
         }
         linked = ble_connected();
-        if (on && !gpio_get_level(FUSE_FAULT_N)) standby();
+        if (on && (!gpio_get_level(FUSE_FAULT_N) || audio_failed())) standby();
+        if (resume.on && !trial && !update_active()) wake(); // the new firmware has proved itself
         button(buttons_sample(&buttons,now,!gpio_get_level(KEY_POWER),!gpio_get_level(KEY_INPUT)));
         if (armed != (update_armed() || update_active())) {
             armed = update_armed() || update_active();
-            audio_lights(on ? led:0,input,armed);
+            glow();
         }
         if (!update_active()) {
             if (stereo != gpio_get_level(STEREO_SEL)) {
                 stereo = !stereo;
-                mono = !stereo;
+                if (output != TWO_WAY) output = stereo ? STEREO : MONO;
                 apply();
             }
             if (measuring && audio_sweep_done()) { measuring = 0; apply(); }
@@ -351,15 +475,20 @@ void app_main(void)
             track_t next = classic_poll(tick,&remote);
             bool changed_rate = next.rate != track.rate;
             if (memcmp(&track,&next,sizeof track)) dirty = true;
+            bool joined = next.linked && !track.linked, left = track.linked && !next.linked;
             track = next;
             int wanted = usb_poll();
             if (remote >= 0 && on && input == BLUETOOTH) volume = remote;
             if (wanted >= 0 && on && input == USB) volume = wanted;
             if (changed_rate || remote >= 0 || wanted >= 0) apply();
+            else glow();
+            if (on && (joined || left)) audio_chime(joined ? CHIME_LINKED : CHIME_UNLINKED);
             if (computer != usb_ready()) {
                 computer = !computer;
                 dirty = true;
             }
+            if (save_at && esp_timer_get_time() >= save_at) save_wiring();
+            if (chime_at && esp_timer_get_time() >= chime_at) settle_chimes();
             if (confirm_at && esp_timer_get_time() >= confirm_at) {
                 dirty=true;
                 confirm_at=0;

@@ -97,6 +97,8 @@ struct ArcLabel: View {
 
     /// Advance of one character of the system monospaced font, which `ZFont.mono` uses.
     static func advance(size: CGFloat, weight: Font.Weight) -> CGFloat {
+        let known = Known(size: size, weight: weight)
+        if let width = advances[known] { return width }
         let w: UIFont.Weight = switch weight {
         case .medium: .medium
         case .semibold: .semibold
@@ -104,8 +106,17 @@ struct ArcLabel: View {
         default: .regular
         }
         let font = UIFont.monospacedSystemFont(ofSize: size, weight: w)
-        return ("0" as NSString).size(withAttributes: [.font: font]).width
+        let width = ("0" as NSString).size(withAttributes: [.font: font]).width
+        advances[known] = width
+        return width
     }
+
+    private struct Known: Hashable {
+        var size: CGFloat
+        var weight: Font.Weight
+    }
+    /// Measured once: the wheel asks every frame of a pull.
+    private static var advances: [Known: CGFloat] = [:]
 
     /// How many degrees a label of `count` characters spans.
     static func span(count: Int, size: CGFloat, weight: Font.Weight = .regular, tracking: CGFloat = 1,

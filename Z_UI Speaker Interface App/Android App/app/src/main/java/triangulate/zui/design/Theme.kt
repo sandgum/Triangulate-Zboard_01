@@ -99,13 +99,22 @@ object Springs {
 }
 
 /**
- * Type: Orbitron, the wide face from the wheel, for everything, in one weight per mode:
+ * Type: Orbitron, the wide face from the wheel, for titles and lettering, and Oxanium for small
+ * type that has to be read right (`plain`, `small`). Orbitron comes in one weight per mode:
  * Medium on black, a step heavier (SemiBold) on white, where thin strokes look thinner. The
  * font is variable; each weight is its own family here.
  */
 object ZFont {
-    private val medium = FontFamily(Font(R.font.orbitron_vf, FontWeight.Medium))
-    private val semiBold = FontFamily(Font(R.font.orbitron_vf, FontWeight.SemiBold))
+    /** A variable font drawn in `weight`, not in the lightest one it starts from. */
+    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+    private fun family(font: Int, weight: FontWeight) =
+        FontFamily(Font(font, weight, variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(weight.weight))))
+
+    private val medium = family(R.font.orbitron_vf, FontWeight.Medium)
+    private val semiBold = family(R.font.orbitron_vf, FontWeight.SemiBold)
+    private val plainMedium = family(R.font.oxanium_vf, FontWeight.Medium)
+    private val plainSemiBold = family(R.font.oxanium_vf, FontWeight.SemiBold)
+    private val plainBold = family(R.font.oxanium_vf, FontWeight.Bold)
 
     val LocalHeavy = staticCompositionLocalOf { false }
 
@@ -139,7 +148,31 @@ object ZFont {
         )
     }
 
-    /** Labels and readouts (was SF Mono). */
+    /** Oxanium: squared like Orbitron but with plainer letters and figures. A step heavier on white. */
+    @Composable
+    @ReadOnlyComposable
+    private fun oxanium(strong: Boolean): FontFamily =
+        if (strong) (if (LocalHeavy.current) plainBold else plainSemiBold) else if (LocalHeavy.current) plainSemiBold else plainMedium
+
+    /**
+     * Sentences and names: the setup guide, a track's artist, room correction's steps. Follows the
+     * phone's text size, up to a point.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun plain(size: Float, strong: Boolean = false): TextStyle =
+        plain.copy(fontFamily = oxanium(strong), fontSize = fixed(size * LocalDensity.current.fontScale.coerceAtMost(1.3f)))
+
+    /**
+     * Readouts, rows' details and notes. As wide as `mono` at the same size, and a quarter bigger
+     * to look at.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun small(size: Float, strong: Boolean = false, tracking: Float = 0f): TextStyle =
+        plain.copy(fontFamily = oxanium(strong), fontSize = fixed(size * 1.1f), letterSpacing = fixed(tracking))
+
+    /** Lettering, on the wheel and over the cards (was SF Mono). */
     @Composable
     @ReadOnlyComposable
     fun mono(size: Float, tracking: Float = 0f): TextStyle =
@@ -175,13 +208,45 @@ object LaunchOptions {
         }
 
     val showDevices get() = bool("ZShowDevices")
+    /**
+     * `ZSetup product|use|ways|switches|power|speakers|buttons|pins` opens the setup guide there, for
+     * the use in `ZSetupUse amplifier|usb|battery|stereoBattery` and, with `ZSetupTwoWay YES`, two ways.
+     */
+    val setup: triangulate.zui.model.SetupStep?
+        get() = triangulate.zui.model.SetupStep.entries.firstOrNull { it.name.equals(string("ZSetup"), ignoreCase = true) }
+    val setupPlan: triangulate.zui.model.SetupPlan
+        get() = triangulate.zui.model.SetupPlan(
+            triangulate.zui.model.SetupUse.entries.firstOrNull { it.name.equals(string("ZSetupUse"), ignoreCase = true) }
+                ?: triangulate.zui.model.SetupUse.Amplifier,
+            bool("ZSetupTwoWay"),
+        )
+    /** Opens the board sheet with its "More" menu showing, for screenshots. */
+    val moreMenu get() = bool("ZMore")
+    /** Stages a firmware update: ready, music, buttons, installing, restarting, installed, failed. */
+    val update: String? get() = string("ZUpdate")
     /** Opens the room correction sheet, and starts measuring in it, for screenshots. */
     val showRoom get() = bool("ZShowRoom")
     val roomAutoStart get() = bool("ZRoomStart")
     /** Starts with karaoke mode on, for screenshots. */
     val karaoke get() = bool("ZKaraoke")
-    /** Starts in the expanded card mode. */
-    val expanded get() = bool("ZExpanded")
+    /** Starts in this output mode (stereo, mono or twoWay), for screenshots. */
+    val output: triangulate.zui.model.ChannelMode?
+        get() = triangulate.zui.model.ChannelMode.entries.firstOrNull { it.name.equals(string("ZOutput"), ignoreCase = true) }
+    /** 0…1: stops a foldable's layout part way between open and part folded. */
+    val folded: Float? get() = double("ZFolded")?.toFloat()?.coerceIn(0f, 1f)
+    /**
+     * `ZExpanded YES` starts pulled down and `ZExpanded NO` with the wheel, as does staging something
+     * of the wheel's, or the pull itself. Null if nothing's staged: the app opens as it was last used.
+     */
+    val expanded: Boolean?
+        get() = when {
+            string("ZExpanded") != null -> bool("ZExpanded")
+            pull != null || scrub || cursorProgress != null -> false
+            demoTrack -> true
+            else -> null
+        }
+    /** Shows the words about the click wheel, for screenshots. */
+    val wheelHint get() = bool("ZWheelHint")
     /** Keeps the card's pull bar showing. */
     val showGrabber get() = bool("ZGrabber")
     /** Starts with the wheel scrubbing the track, for screenshots. */
