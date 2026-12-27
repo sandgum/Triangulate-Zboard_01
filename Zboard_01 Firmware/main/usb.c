@@ -21,7 +21,7 @@ enum { DATA_EP = 0x01, FEEDBACK_EP = 0x81 };
 enum { RATE = 48000, FRAME = 4, TARGET = CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ/2 };
 
 extern usb_otghs_dev_t USB_OTGHS; // placed by IDF's linker script, but not declared
-static level_t level = {.value=25};
+static level_t level = {.db=LEVEL_LEAST};
 static portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
 static atomic_bool listening;
 
@@ -98,7 +98,7 @@ bool tud_audio_get_req_entity_cb(uint8_t port, const tusb_control_request_t *r)
     int16_t db;
     switch (r->bRequest) {
     case AUDIO10_CS_REQ_GET_CUR: db = level_db(&now); break;
-    case AUDIO10_CS_REQ_GET_MIN: db = -50*256; break;
+    case AUDIO10_CS_REQ_GET_MIN: db = LEVEL_LEAST; break;
     case AUDIO10_CS_REQ_GET_MAX: db = 0; break;
     case AUDIO10_CS_REQ_GET_RES: db = 128; break;
     default: return false;

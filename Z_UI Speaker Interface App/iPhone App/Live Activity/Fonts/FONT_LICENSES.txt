@@ -1,0 +1,8 @@
+Bundled fonts, under the SIL Open Font License 1.1 (https://openfontlicense.org):
+
+Orbitron Medium, version 1.001, unmodified (Orbitron-Medium.ttf)
+Copyright (c) 2009, Matt McInerney <matt@pixelspread.com>, with Reserved Font Name Orbitron.
+
+Oxanium Medium and SemiBold: single weights made with fontTools from the variable font in the app's
+Fonts folder, since a Live Activity takes fonts one weight to a file.
+Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)

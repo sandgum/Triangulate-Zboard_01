@@ -1,10 +1,15 @@
 #include "dsp.h"
+#include "drivers.h"
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
 
 #define TAU 6.28318530718f
 enum { BLOCK = 128, FADE = 480 };
+#define BASS_HZ 150.f // the middle of the bass boost's slope, which fits ISO 226 to within .4 dB
+#define RELEASE 25.f  // dB a second that the limiter lets go by, slow enough for the deepest bass
+
+static float bass_hz(float db) { return BASS_HZ*powf(10,-db/40); }
 
 static void add_peak(dsp_t *d, peak_t p)
 {
@@ -29,10 +34,47 @@ static void split(dsp_t *d)
     d->split_a = 1 / (1 + d->split_g*(d->split_g + 1.41421356f));
 }
 
+static float share(const mix_t *mix, int side)
+{
+    if (mix->output == MONO) return side == (mix->speaker == 1);
+    int under = mix->driver[side]-driver_top(mix->driver,mix->output,mix->speaker);
+    return under ? powf(10,under/20.f) : 1;
+}
+
 void dsp_setup(dsp_t *d, const mix_t *mix)
 {
     memset(d,0,offsetof(dsp_t,separator)); // separator_init clears the rest
     dsp_update(d,mix);
+    for (int side = 0; side < 2; side++) d->open[side] = share(mix,side);
+    d->fade[0] = d->fade[1] = d->squeeze = 1;
+}
+
+// A peaking filter's gain in power, from the analogue filter it is made from.
+static float peak_power(peak_t p, float x, int rate)
+{
+    if (!p.db || p.hz >= rate*.5f) return 1;
+    x /= tanf(.5f*TAU*p.hz/rate);
+    float a = powf(10,p.db/40), flat = (1-x*x)*(1-x*x), up = a*x/p.q, down = x/(a*p.q);
+    return (flat+up*up)/(flat+down*down);
+}
+
+static const float eq_hz[5] = {60,250,1000,4000,12000};
+
+float dsp_boost(const mix_t *mix)
+{
+    enum { GRID = 40 };
+    float most = 0, g = powf(10,mix->bass/20), turn = bass_hz(mix->bass);
+    for (int i = 0; i < GRID+5+mix->correction.n; i++) {
+        float hz = i < GRID ? 20*powf(1000,i/(GRID-1.f)) :
+                   i < GRID+5 ? eq_hz[i-GRID] : mix->correction.peak[i-GRID-5].hz;
+        if (hz >= mix->rate*.5f) continue;
+        float x = tanf(.5f*TAU*hz/mix->rate), y = hz/turn, power = (g*g+y*y)/(1+y*y);
+        for (int b = 0; b < 5; b++) power *= peak_power((peak_t){eq_hz[b],1,mix->eq[b]},x,mix->rate);
+        for (int b = 0; b < mix->correction.n; b++) power *= peak_power(mix->correction.peak[b],x,mix->rate);
+        float db = 10*log10f(power)+mix->correction.pre;
+        if (db > most) most = db;
+    }
+    return most;
 }
 
 // ADC gain in 0.5 dB steps. 70% is unity, above that use the input PGA.
@@ -70,8 +112,7 @@ void dsp_update(dsp_t *d, const mix_t *mix)
         d->delta = TAU * 30 / mix->rate;
         d->ratio = pow(fmin(20000, .45 * mix->rate)/30, 1.0/(SWEEP_SECONDS * mix->rate));
     } else {
-        const float hz[] = {60,250,1000,4000,12000};
-        for (int i = 0; i < 5; i++) add_peak(d, (peak_t){hz[i], 1, mix->eq[i]});
+        for (int i = 0; i < 5; i++) add_peak(d, (peak_t){eq_hz[i], 1, mix->eq[i]});
     }
     // The same filters at new settings carry on from where they were, without a click.
     if (d->count != before || mix->measure != prev.measure)
@@ -95,6 +136,48 @@ static void filter(biquad_t *b, float *data, int frames)
         data[2*i+1] = z;
     }
     b->z1[0] = a; b->z2[0] = c; b->z1[1] = e; b->z2[1] = f;
+}
+
+// Bass on top of the music: y = x + shelf * lowpass(x). Its share moves smoothly from block to
+// block, so that the volume can turn under it without a click.
+static void deepen(dsp_t *d, float *data, int frames)
+{
+    float want = powf(10,d->mix.bass/20)-1, k = 1-expf(-TAU*bass_hz(d->mix.bass)/d->mix.rate);
+    if (!d->shelf) {
+        d->low[0] = d->low[1] = 0;
+        d->shelf_k = k;
+        if (want <= 0) return;
+    }
+    float share = d->shelf, next = share+.3f*(want-share);
+    if (fabsf(want-next) < .001f) next = want;
+    d->shelf_k += .3f*(k-d->shelf_k);
+    for (int side = 0; side < 2; side++) {
+        float low = d->low[side], gain = share, step = (next-share)/frames;
+        for (int i = 0; i < frames; i++) {
+            low += d->shelf_k*(data[2*i+side]-low);
+            data[2*i+side] += (gain += step)*low;
+        }
+        d->low[side] = low;
+    }
+    d->shelf = next;
+}
+
+// The music's own volume, and under it the limiter. It comes down with the peak that needs it
+// and lets go slowly, on both sides alike so that nothing moves between the speakers.
+static void level(dsp_t *d, float *data, int frames)
+{
+    float gain = d->fade[0], step = (d->fade[1]-gain)/frames, squeeze = d->squeeze;
+    const float release = powf(10,RELEASE/20/d->mix.rate);
+    for (int i = 0; i < frames; i++) {
+        gain += step;
+        float l = data[2*i]*gain, r = data[2*i+1]*gain, peak = fmaxf(fabsf(l),fabsf(r));
+        if (peak*squeeze > 32768) squeeze = 32768/peak;
+        else if (squeeze < 1) squeeze = fminf(1,squeeze*release);
+        data[2*i] = l*squeeze;
+        data[2*i+1] = r*squeeze;
+    }
+    d->fade[0] = d->fade[1];
+    d->squeeze = squeeze;
 }
 
 static void block(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
@@ -146,6 +229,8 @@ static void block(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
     }
     for (int i = 0; i < 2*frames; i++) data[i] *= d->gain;
     for (int i = 0; i < d->count; i++) filter(&d->sections[i],data,frames);
+    if (!d->mix.measure) deepen(d,data,frames);
+    level(d,data,frames);
     for (int i = 0; i < 2*frames; i++) stereo[i] = clip(data[i]);
 }
 
@@ -160,6 +245,15 @@ void dsp_process(dsp_t *d, int16_t *stereo, const int32_t *mic, int frames)
 
 void dsp_output(dsp_t *d, int16_t *stereo, int frames)
 {
+    for (int side = 0; side < 2; side++) {
+        float target = share(&d->mix,side), gain = d->open[side], step = 100.f/d->mix.rate;
+        if (gain == 1 && target == 1) continue;
+        for (int i = 0; i < frames; i++) {
+            gain = target > gain ? fminf(1,gain+step) : fmaxf(target,gain-step);
+            stereo[2*i+side] = (int16_t)lroundf(gain*stereo[2*i+side]);
+        }
+        d->open[side] = gain;
+    }
     if (d->mix.output != TWO_WAY) return;
     const float g = d->split_g, damp = g + 1.41421356f;
     for (int side = 0; side < 2; side++) for (int i = 0; i < frames; i++) {

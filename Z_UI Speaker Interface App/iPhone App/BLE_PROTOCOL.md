@@ -9,7 +9,7 @@ The app side lives in `Z_UI Speaker Interface/Link/BLEBoardLink.swift` and
 | Item | Value |
 |---|---|
 | Service UUID in the advertisement | `5A0B0001-7A1D-4C3B-9E21-0B0A2D5E0001` (required: the app scans only for this UUID) |
-| Local name | `Zboard_01` (or a per-board name; the app lists whatever name is advertised) |
+| Local name | `Zboard_01 App-Control`, so that it can't be mistaken for `Zboard_01`, the classic Bluetooth speaker that the music goes to. The app lists whatever name is advertised, and once connected shows the `name` from the state. |
 
 A 128-bit UUID takes 18 of the 31 advertising bytes, so put the local name in the scan response if both don't fit.
 
@@ -47,22 +47,33 @@ Every key is optional: send a **patch** holding only what changed. Unknown keys 
 |---|---|---|
 | `name` | string | Board name shown in the device sheet |
 | `fw` | string | Firmware version |
-| `on` | bool | Amplifier enabled. In standby the board still accepts `sync`, `chime` and updates. |
-| `vol` | int 0–100 | Master volume, % (TAS5825M digital volume) |
-| `chime` | int 0–100 | Volume of the board's own sounds, on the same scale as `vol` but independent of it: at 50 they are as loud as with `vol` at 50. `0` turns them off. Default 50. **Sending it at all tells the app the firmware has it.** |
+| `on` | bool | Amplifier enabled. In standby the board still accepts `sync`, `chime`, `on`, `phone`, `link` and updates. |
+| `sw` | bool | `true` if the `on` command works. The app then shows a power switch while `src` is `"pd"`. On a battery the board's own switch turns it off. |
+| `vol` | int 0–100 | Master volume, % of the loudness: at 50 it sounds half as loud as at 100, which is 10 dB less. Before firmware 0.8 each percent was half a decibel. |
+| `chime` | int 0–100 | Volume of the board's own sounds, half a decibel for each percent and independent of `vol`. `0` turns them off. Default 50. **Sending it at all tells the app the firmware has it.** |
 | `in` | `"bt"` \| `"wifi"` \| `"line"` \| `"usb"` | Active input (Bluetooth, Wi-Fi, PCM1862 line-in, USB-C audio) |
 | `avail` | array of the input values above | Inputs usable right now. Missing ones are greyed out as "Not connected" (for example `line` with no jack inserted). |
 | `ch` | `"stereo"` \| `"mono"` | Output mode, L / R or L + R. Two-way is `"mono"` with `ways` at 2. |
 | `ways` | 1 \| 2 | 2 when mono is split: bass on speaker A, treble on speaker B. 1 otherwise. Send it with `ch`. |
+| `spk` | `"a"` \| `"b"` | The one speaker that plays in one-way mono. The other is silent. **Sending it at all tells the app that it can be chosen.** |
 | `xo` | int, Hz, 1000–8000 | The two-way crossover. **Sending it at all tells the app the firmware has two-way**; leave it out if it doesn't. |
 | `src` | `"pd"` \| `"bat"` | Power source from the Battery/USB switch (read-only in the app) |
 | `v` | number, volts | INA226 bus voltage |
-| `i` | number, amps | INA226 current. The app shows `v × i` as watts against a 100 W scale. |
+| `i` | number, amps | INA226 current, the mean over the last 5 seconds. The app shows `v × i` as watts. Firmware before 0.7 sent single readings. |
+| `ipk` | number, amps | The highest current in the last 10 seconds |
+| `imax` | number, amps | The most the board lets itself draw: above it, the board turns the sound down. The app's meter ends here. |
+| `aud` | `"pair"` \| `"off"` \| `"joining"` \| `"this"` \| `"other"` | Whose music is connected over classic Bluetooth, a second connection beside this one. `this`: the phone this app runs on. `other`: another device. With none connected, `joining` while the board calls this phone, `off` if it could, and `pair` if they have never been connected. **Sending it at all makes the app introduce itself with `phone`.** |
+| `who` | string, up to 24 bytes | The other device's name while `aud` is `other`, otherwise empty |
 | `play` | bool | Playing or paused |
 | `title`, `artist`, `album` | string | Track metadata (from AVRCP or the stream) |
 | `pos` | number, seconds | Playback position |
 | `dur` | number, seconds | Track length; `0` hides the clock |
-| `eq` | array of 5 ints, dB, −12…12 | Gains for 60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz |
+| `eq` | array of 5 ints, dB, −`eqmax`…`eqmax` | Gains for 60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz |
+| `eqmax` | int, dB, even | The most a band goes up or down: 24 since firmware 0.8. The app draws a tick for every 2 dB. Left out, it's 12. |
+| `lbass` | int 0–100 | How much the bass comes up as the volume goes down. 50 gives back what the ear loses (ISO 226), 100 twice that, 0 nothing. Default 50. **Sending it at all gives the app its Low-volume bass row.** |
+| `drv` | array of 2 ints, dB, −30…0 | Speaker A's and speaker B's own levels, under full output, whatever `vol` is. They belong to the current limit in use, so they can change with the power supply. **Sending it at all gives the app a level row for each speaker that plays.** Since firmware 0.9. |
+| `drvauto` | bool | The board lowered `drv` last, because the music went over `imax`. The app writes "Clamped" beside the levels. |
+| `clamps` | int 0–255 | How often the board has lowered them, ever. It wraps around. When it changes, the app says "Driver levels automatically clamped". If that happens again within 10 minutes, one note takes its place: "Further volume increase will continue to clamp the levels". |
 | `led` | int 0–100 | WS2812B brightness, % |
 | `karaoke` | bool | Karaoke mode is on (see §5). While it's on, the Now Playing card's header reads "KARAOKE MODE". |
 | `sweep` | number, seconds | Length of the room-measurement sweep (§8). **Sending it at all tells the app the firmware can do room correction**; leave it out until it can. |
@@ -76,13 +87,13 @@ Every key is optional: send a **patch** holding only what changed. Unknown keys 
 | `load` | array of 4 ints | Only after a `load` command: mean and peak audio processing time in percent of the time there is, how often the amplifier ran out of sound, and free internal memory in KB. For testing; the app ignores it. |
 | `ctldel` | array of `id` strings | Custom controls to take away (§9). `["*"]` takes them all. |
 
-The app clamps `vol`, `led` and `eq` to these ranges, and ignores an `eq` array that is not 5 long.
+The app clamps `vol`, `led`, `lbass`, `drv` and `eq` to these ranges, and ignores an `eq` array that is not 5 long.
 
 **When to send:**
 - In reply to `sync`: the full state, as one object.
 - On any change, whether it came from the app, a hardware button or the Bluetooth source: a patch.
 - While playing: `pos` about once a second. The app does not advance the clock on its own.
-- `v` and `i`: 2–4 times a second.
+- `v`, `i` and `ipk`: about twice a second.
 
 Example lines:
 
@@ -101,14 +112,20 @@ One object per line, always with a `cmd` key. Keys are sorted, so `value` comes 
 | Sync | `{"cmd":"sync"}` | Reply with the full state |
 | Volume | `{"cmd":"vol","value":66}` | Set volume 0–100, reply `{"vol":66}` |
 | Input | `{"cmd":"in","value":"line"}` | Switch source, reply `{"in":"line"}` plus new track info |
-| Output mode | `{"cmd":"ch","value":"mono","ways":2}` | Set L/R (`"stereo"`), L+R (`"mono"`) or two-way (`"mono"` with `ways` 2), reply with `ch` and `ways`. Older apps leave `ways` out. While in two-way, ignore a `ch` without it: that app doesn't know a tweeter may be connected. Remember two-way when the power goes. |
+| Output mode | `{"cmd":"ch","value":"mono","ways":2}` | Set L/R (`"stereo"`), L+R (`"mono"`) or two-way (`"mono"` with `ways` 2), reply with `ch` and `ways`. Older apps leave `ways` out. While in two-way, ignore a `ch` without it: that app doesn't know a tweeter may be connected. Remember all three when the power goes. |
+| Power | `{"cmd":"on","value":false}` | Go into standby, or come out of it, as the board's own button does. Reply with `on`. BLE stays on, so that the app can turn the board on again. Works in standby. |
+| This phone | `{"cmd":"phone","id":"7f3a09c1","value":"ac:bf:71:00:11:22"}` | Learn whose app this is. Works in standby. See below. |
+| Connect the music | `{"cmd":"link"}` | Call this app's phone over classic Bluetooth. Works in standby. See below. |
+| Mono speaker | `{"cmd":"spk","value":"b"}` | Choose the speaker for one-way mono, reply with `spk`. Remember it. |
 | Crossover | `{"cmd":"xo","value":3000}` | Set the two-way crossover, 1000–8000 Hz, reply with `xo`. Remember it. |
 | Play | `{"cmd":"play"}` | Resume, reply `{"play":true}` |
 | Pause | `{"cmd":"pause"}` | Pause, reply `{"play":false}` |
 | Next | `{"cmd":"next"}` | Skip forward, reply with the new `title`/`artist`/`album`/`pos`/`dur` |
 | Previous | `{"cmd":"prev"}` | iPod rule: past 3 s, restart the track (`{"pos":0}`); otherwise go to the previous track |
 | Seek | `{"cmd":"seek","value":95}` | Jump to that second of the track, reply `{"pos":95}`. AVRCP has no seek, so for a Bluetooth track just reply with the real `pos`: the app snaps back. (The app seeks Music app tracks on the phone itself.) |
-| EQ | `{"cmd":"eq","value":[6,4,0,-1,0]}` | Set all 5 band gains in dB, reply with `eq` |
+| EQ | `{"cmd":"eq","value":[6,4,0,-1,0]}` | Set all 5 band gains in dB, reply with `eq`. Remember them. |
+| Low-volume bass | `{"cmd":"lbass","value":50}` | Set it, 0–100, reply with `lbass`. Remember it. |
+| Speaker levels | `{"cmd":"drv","value":[-3,0]}` | Set both speakers' levels for the current limit in use, −30–0 dB, reply with `drv` and `drvauto` false. Remember them. |
 | LEDs | `{"cmd":"led","value":45}` | Set brightness 0–100, reply with `led` |
 | Chime volume | `{"cmd":"chime","value":50}` | Set the volume of the board's sounds, 0–100, reply with `chime`. Works in standby too. Remember it when the power goes. About 0.5 s after the last one, if the board is on, play the current input's sound once, so the user can hear the setting. |
 | Karaoke | `{"cmd":"karaoke","value":true}` | Turn karaoke mode on or off, reply `{"karaoke":true}`. What karaoke mode does is the firmware's: the app only switches it and shows it. Remember it across reconnects and report it in the full state. |
@@ -124,12 +141,21 @@ One object per line, always with a `cmd` key. Keys are sorted, so `value` comes 
 
 Ignore commands you don't recognise, and selecting an input that isn't in `avail`.
 
+### The music's own connection
+
+Bluetooth carries the music over a second, classic connection, which any phone or computer can hold. A phone hides its real address over BLE, so the board can't see on its own that the phone running the app is also the one that plays.
+
+- `id` in `phone` is eight hexadecimal digits that the app made up when it was first used. `value` is the address of the Bluetooth speaker the phone plays through at that moment, or `""`. The app sends it once after `aud` first arrives, and again when the phone plays through something else.
+- If `value` is the board's own classic address, the phone that is connected for music is the one the app runs on. The board remembers that pair, for its last 8 phones.
+- When a known app connects, the board is on and plays Bluetooth, and no device is connected for music, the board calls that phone. It does the same as it is switched on or switched to Bluetooth. It tries 3 times, 7 seconds apart, and never cuts another device off. If the user disconnects the music, it stays disconnected until the next of these, or a `link`.
+- The first time, the user pairs `Zboard_01` in the phone's Bluetooth settings. No app can do that for them.
+
 ## 6. How the app behaves (so the firmware doesn't fight it)
 
 - **Optimistic UI.** The app shows a change as soon as the user makes it, then sends the command. The board's reply is the truth. If it clamps or refuses a value, send back what it actually applied and the app snaps to it.
-- **Throttle while turning.** For `vol`, `eq`, `led`, `chime`, `xo` and custom sliders, the app sends at once and then at most every 60 ms with the latest value while the wheel turns. The firmware will see bursts of up to about 16 commands a second.
+- **Throttle while turning.** For `vol`, `eq`, `lbass`, `drv`, `led`, `chime`, `xo` and custom sliders, the app sends at once and then at most every 60 ms with the latest value while the wheel turns. The firmware will see bursts of up to about 16 commands a second.
 - **Seek once.** Scrubbing a track moves only the app's clock while the wheel turns. One `seek` goes out when the finger lifts and the wheel has stopped.
-- **Echo window.** For 0.5 s after the user last changed `vol`, `eq`, `led`, `chime`, `xo`, `pos` (a seek), `karaoke` or a custom control's value, the app ignores those keys from the board, so a slightly old echo can't make the wheel jump back. After that, the board's value wins.
+- **Echo window.** For 0.5 s after the user last changed `vol`, `eq`, `lbass`, `drv` (and with it `drvauto`), `led`, `chime`, `xo`, `pos` (a seek), `karaoke`, `on` or a custom control's value, the app ignores those keys from the board, so a slightly old echo can't make the wheel jump back. After that, the board's value wins.
 - **Reconnect.** The app remembers the last board and reconnects to it. Every new connection starts with `sync`, so don't rely on state saved from an earlier connection.
 - **No board?** The app runs a built-in demo board until you connect a real one. The demo shows example values only.
 
@@ -142,7 +168,7 @@ Ignore commands you don't recognise, and selecting an input that isn't in `avail
 - [ ] `sync` → full state
 - [ ] A patch on every change, from any source (app, buttons, AVRCP)
 - [ ] `pos` once a second while playing; `v`/`i` at 2–4 Hz
-- [ ] Clamp `vol`, `led`, `chime` to 0–100 and `eq` to −12…12, and echo what was applied
+- [ ] Clamp `vol`, `led`, `chime`, `lbass` to 0–100, `drv` to −30–0 and `eq` to ±`eqmax`, and echo what was applied
 - [ ] `karaoke` command and state key, remembered across reconnects
 - [ ] Room correction (§8): the sweep, a staged set, keep/drop/bypass/remove, and `sweep` in the full state once it all works
 - [ ] Custom controls (§9), if your firmware adds any: `ctl` in the full state, and a reply to every `ctl` command

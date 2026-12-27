@@ -101,6 +101,9 @@ final class FirmwareUpdates {
     @ObservationIgnored var send: ((Data, Data?, Bool) -> Void)?
     /// The app mustn't sleep while an image is going over.
     @ObservationIgnored var onBusy: ((Bool) -> Void)?
+    /// The board's messages also wake the app in the background. An update only starts with it open,
+    /// where the user sees why the board restarts.
+    @ObservationIgnored var isOpen: () -> Bool = { true }
 
     @ObservationIgnored private var checked = Date.distantPast
     @ObservationIgnored private var considering: Task<Void, Never>?
@@ -304,14 +307,14 @@ final class FirmwareUpdates {
         considering?.cancel()
         considering = Task {
             if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
-            guard !Task.isCancelled, !phase.isBusy, let board else { return }
+            guard !Task.isCancelled, !phase.isBusy, isOpen(), let board else { return }
             guard let release, newer != nil else {
                 if isOffer { settle(.idle) }
                 return
             }
             guard failures[release.tag, default: 0] < 2 else { return }
             // Downloaded first, so that whatever the app says next can happen at once.
-            guard (try? await image()) != nil, !Task.isCancelled, !phase.isBusy else { return }
+            guard (try? await image()) != nil, !Task.isCancelled, !phase.isBusy, isOpen() else { return }
             if !board.takesReleases {
                 settle(.needsButtons)
             } else if !automatic {

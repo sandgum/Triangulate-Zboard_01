@@ -105,8 +105,10 @@ struct DeviceSheet: View {
 
     /// The board's firmware: an update, or the answer to a check.
     @ViewBuilder private var news: some View {
-        if store.updates.words != nil {
-            UpdateStrip(updates: store.updates)
+        if store.updates.words != nil || store.musicMissing != nil && !asked {
+            Group {
+                if store.updates.words != nil { UpdateStrip(updates: store.updates) } else { MusicStrip() }
+            }
                 .padding(.horizontal, Z.rowTextInset)
                 .padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: Z.rowHeight / 2).fill(Z.ink.opacity(0.06)))
@@ -194,6 +196,10 @@ struct DeviceSheet: View {
                 dismiss()
                 withAnimation(.smooth(duration: 0.5)) { store.openGuide() }
             }
+            Section("Show the board") {
+                if Self.hasIsland { Toggle("In the Dynamic Island", isOn: Bindable(store).onIsland) }
+                Toggle("On the lock screen", isOn: Bindable(store).onLockScreen)
+            }
             Section("Firmware") {
                 Button("Check for updates", systemImage: "arrow.clockwise") { ask() }
                 Toggle("Update automatically", isOn: Bindable(store.updates).automatic)
@@ -213,6 +219,15 @@ struct DeviceSheet: View {
         .accessibilityLabel("More")
     }
 
+    /// Told apart as in `ZboardRootView.displayRadius`: beside the Duo, iPhones whose safe area is in by
+    /// 59 points or more.
+    private static var hasIsland: Bool {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard let window = windows.first, Duo.display(window.bounds.size) == nil else { return true }
+        let inset = window.safeAreaInsets
+        return max(inset.top, inset.left, inset.right) >= 59
+    }
+
     private func ask() {
         asked = true
         store.updates.check()
@@ -228,11 +243,16 @@ struct DeviceSheet: View {
 
     private var subtitle: String {
         if store.isScanning { return "Looking for boards…" }
-        if let note = store.bluetoothNote, store.status != .connected { return note + " · demo board" }
+        if let note = store.bluetoothNote, store.status != .connected { return note + (store.status == .demo ? " · demo board" : "") }
         switch store.status {
         case .demo: return "Demo · no board connected"
         case .connecting: return "Connecting…"
-        case .connected: return "Connected · \(store.state.firmware)"
+        case .connected:
+            // Two connections: the app's own, and the music's, which can be another device's.
+            guard store.state.music != nil else { return "Connected · \(store.state.firmware)" }
+            let music = !store.state.isOn ? "The board is off"
+                : store.state.input == .bluetooth ? "Music: " + store.musicSource : "Playing: " + store.state.input.name
+            return "Control: this iPhone · \(store.state.firmware)\n" + music
         case .offline: return "Offline · out of range"
         }
     }
@@ -331,6 +351,86 @@ struct UpdateStrip: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// Z_UI controls the board, but the music that the board plays isn't this phone's: whose it is, and
+/// what to do about it.
+struct MusicStrip: View {
+    @Environment(BoardStore.self) private var store
+
+    var body: some View {
+        let who = store.musicSource
+        let words: (title: String, detail: String) = switch store.musicMissing {
+        case .other: ("The music is from \(who)", "This iPhone only controls the board. Disconnect \(who == "Another device" ? "the other device" : who) to play from here.")
+        case .pair: ("Music isn’t connected yet", "Choose \(store.state.name) in this iPhone’s Settings, under Bluetooth. After that it connects by itself.")
+        case .joining: ("Connecting this iPhone’s music", "Z_UI already controls the board.")
+        case .off, .this, nil: ("Music isn’t connected", "This iPhone controls the board, but its music plays somewhere else.")
+        }
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(words.title)
+                    .font(ZFont.inter(15, .medium))
+                    .foregroundStyle(Z.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(words.detail)
+                    .font(ZFont.plain(13))
+                    .foregroundStyle(Z.ink.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if store.musicMissing == .off {
+                Button { store.linkMusic() } label: {
+                    Text("Connect")
+                        .font(ZFont.inter(14, .medium))
+                        .foregroundStyle(Z.page)
+                        .padding(.horizontal, 14)
+                        .frame(height: 32)
+                        .background(Capsule().fill(Z.ink))
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(PressScaleStyle(scale: 0.94))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The music went over the board's current limit, and the board lowered the speakers' levels for it.
+struct ClampStrip: View {
+    let note: ClampNotes.Note
+    let state: BoardState
+
+    private var title: String {
+        switch note {
+        case .clamped: "Driver levels automatically clamped"
+        case .further: "Further volume increase will continue to clamp the levels"
+        }
+    }
+
+    private var detail: String {
+        let playing = state.playing, levels = playing.map { state.level(of: $0) }
+        let now = playing.count == 1 ? "\(playing[0].name) now plays at \(DriverLevel.text(levels[0]))."
+            : levels[0] == levels[1] ? "Both speakers now play at \(DriverLevel.text(levels[0]))."
+            : "Speaker A now plays at \(DriverLevel.text(levels[0])) and Speaker B at \(DriverLevel.text(levels[1]))."
+        return note == .clamped ? "Your music went over the board’s current limit. " + now : now
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(ZFont.inter(15, .medium))
+                .foregroundStyle(Z.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(detail)
+                .font(ZFont.plain(13))
+                .foregroundStyle(Z.ink.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .onChange(of: note, initial: true) { AccessibilityNotification.Announcement("\(title). \(detail)").post() }
     }
 }
 

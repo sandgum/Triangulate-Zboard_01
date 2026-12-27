@@ -63,8 +63,8 @@ static void gap(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t *p)
         memcpy(ad+5,service,16);
         ESP_ERROR_CHECK(esp_ble_gap_config_ext_adv_data_raw(0,sizeof ad,ad));
     } else if (event == ESP_GAP_BLE_EXT_ADV_DATA_SET_COMPLETE_EVT && !p->ext_adv_data_set.status) {
-        static uint8_t name[sizeof BOARD_NAME+1] = {sizeof BOARD_NAME,0x09};
-        memcpy(name+2,BOARD_NAME,sizeof BOARD_NAME-1);
+        static uint8_t name[sizeof CONTROL_NAME+1] = {sizeof CONTROL_NAME,0x09};
+        memcpy(name+2,CONTROL_NAME,sizeof CONTROL_NAME-1);
         ESP_ERROR_CHECK(esp_ble_gap_config_ext_scan_rsp_data_raw(0,sizeof name,name));
     } else if (event == ESP_GAP_BLE_EXT_SCAN_RSP_DATA_SET_COMPLETE_EVT && !p->scan_rsp_set.status) {
         ESP_ERROR_CHECK(esp_ble_gap_ext_adv_start(1,&advertising));
@@ -123,7 +123,7 @@ static void gatt(esp_gatts_cb_event_t event, esp_gatt_if_t iface, esp_ble_gatts_
     switch (event) {
     case ESP_GATTS_REG_EVT:
         server = iface;
-        ESP_ERROR_CHECK(esp_ble_gap_set_device_name(BOARD_NAME));
+        ESP_ERROR_CHECK(esp_ble_gap_set_device_name(CONTROL_NAME));
         ESP_ERROR_CHECK(esp_ble_gatts_create_attr_tab(attrs,iface,COUNT,0));
         break;
     case ESP_GATTS_CREAT_ATTR_TAB_EVT:

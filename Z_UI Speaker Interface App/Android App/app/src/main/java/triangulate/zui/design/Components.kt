@@ -129,6 +129,8 @@ fun TickRow(
     total: Int = TickRowDefaults.STANDARD,
     animated: Boolean = true,
     onCursor: Double = 0.0,
+    /** One more tick that's lit by itself, past the others: a peak. */
+    mark: Int? = null,
 ) {
     val z = Z.colors
     val shown by animateFloatAsState(
@@ -142,7 +144,7 @@ fun TickRow(
         val w = 2.dp.toPx()
         val gap = if (total > 1) (size.width - w * total) / (total - 1) else 0f
         for (i in 0 until total) {
-            val on = (shown - i).coerceIn(0f, 1f)
+            val on = if (i == mark) 1f else (shown - i).coerceIn(0f, 1f)
             val h = (8f + 2f * on).dp.toPx()
             val x = i * (w + gap)
             drawRoundRect(

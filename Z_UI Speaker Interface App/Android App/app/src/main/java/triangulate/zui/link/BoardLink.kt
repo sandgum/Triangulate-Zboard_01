@@ -6,6 +6,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import triangulate.zui.design.LaunchOptions
 import triangulate.zui.model.BoardCommand
 import triangulate.zui.model.BoardPatch
 import triangulate.zui.model.BoardState
@@ -13,8 +14,10 @@ import triangulate.zui.model.ControlPatch
 import triangulate.zui.model.ControlValue
 import triangulate.zui.model.CustomControl
 import triangulate.zui.model.InputSource
+import triangulate.zui.model.MusicLink
 import triangulate.zui.model.NowPlaying
 import triangulate.zui.model.PowerSource
+import triangulate.zui.model.Speaker
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sin
@@ -33,6 +36,7 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
     private var s: BoardState
     private var track = 0
     private var phase = 0.0
+    private var recent = listOf<Double>()
     private var timer: Job? = null
 
     private data class Track(val title: String, val artist: String, val album: String, val length: Double)
@@ -54,6 +58,15 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
             available = InputSource.entries.toSet(),
             crossover = state.crossover ?: 3_000,
             chime = state.chime ?: 50,
+            lowBass = state.lowBass ?: 50,
+            eqMost = 24,
+            levels = if (LaunchOptions.clamp == null) state.levels ?: listOf(0, 0) else listOf(-6, -6),
+            levelsClamped = LaunchOptions.clamp != null,
+            speaker = state.speaker ?: Speaker.A,
+            canSwitch = true,
+            isOn = true,
+            mostAmps = 2.87,
+            music = MusicLink.This,
             // What a changed firmware might add: the demo shows a few, so there's something to try.
             custom = listOf(
                 CustomControl("loud", CustomControl.Kind.Toggle, "Loudness", isOn = true),
@@ -88,6 +101,13 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
             is BoardCommand.Input -> { s = s.copy(input = command.source); p.input = command.source }
             is BoardCommand.Channel -> { s = s.copy(channel = command.mode); p.ch = command.mode; p.ways = command.mode.ways }
             is BoardCommand.SetCrossover -> { s = s.copy(crossover = command.hz); p.xo = command.hz }
+            is BoardCommand.SetSpeaker -> { s = s.copy(speaker = command.speaker); p.spk = command.speaker }
+            is BoardCommand.Power -> {
+                s = s.copy(isOn = command.on); p.on = command.on
+                if (!command.on) { playing(false); p.play = false }
+            }
+            is BoardCommand.Phone -> return
+            BoardCommand.Link -> { s = s.copy(music = MusicLink.This); p.aud = MusicLink.This }
             BoardCommand.Play -> { playing(true); p.play = true }
             BoardCommand.Pause -> { playing(false); p.play = false }
             BoardCommand.Next -> { load(track + 1, 0.0, true); emitTrack(); return }
@@ -107,6 +127,12 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
                 p.pos = t
             }
             is BoardCommand.Eq -> { s = s.copy(eq = command.gains); p.eq = command.gains }
+            is BoardCommand.Levels -> {
+                s = s.copy(levels = command.db, levelsClamped = false)
+                p.drv = command.db
+                p.drvauto = false
+            }
+            is BoardCommand.LowBass -> { s = s.copy(lowBass = command.value); p.lbass = command.value }
             is BoardCommand.Led -> { s = s.copy(led = command.value); p.led = command.value }
             is BoardCommand.Chime -> { s = s.copy(chime = command.value); p.chime = command.value }
             is BoardCommand.Karaoke -> { s = s.copy(karaoke = command.on); p.karaoke = command.on }
@@ -159,11 +185,15 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
                 emitTrack()
             }
         }
-        // Music-like current draw: louder volume, bigger peaks. Firmware limits peaks to 5 A.
+        // Music-like current draw: louder volume, bigger peaks.
         val level = (s.volume / 100.0).pow(2)
         val beat = 0.55 + 0.45 * abs(sin(phase * 2.3)) * Random.nextDouble(0.7, 1.0)
         val amps = 0.06 + if (s.nowPlaying.isPlaying) level * 3.0 * beat else 0.0
-        s = s.copy(amps = minOf(5.0, amps))
+        // As the board does: the mean over some seconds, and the highest of the last 10.
+        val most = s.mostAmps ?: 5.0
+        val now = minOf(most, amps)
+        recent = recent.takeLast(39) + now * 1.6
+        s = s.copy(amps = s.amps + (now - s.amps) * 0.08, peak = minOf(most, recent.max()))
         s = s.copy(volts = 20.0 - s.amps * 0.04 + Random.nextDouble(-0.01, 0.01))
 
         val p = BoardPatch()
@@ -171,6 +201,7 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
         p.play = s.nowPlaying.isPlaying
         p.v = s.volts
         p.i = s.amps
+        p.ipk = s.peak
         onPatch?.invoke(p)
     }
 
@@ -189,16 +220,27 @@ class DemoBoardLink(state: BoardState, private val scope: CoroutineScope) : Boar
         val p = BoardPatch()
         p.name = s.name
         p.fw = s.firmware
+        p.on = s.isOn
         p.vol = s.volume
         p.input = s.input
         p.avail = s.available.toList()
         p.ch = s.channel
         p.ways = s.channel.ways
         p.xo = s.crossover
+        p.spk = s.speaker
         p.src = s.power
+        p.sw = s.canSwitch
         p.v = s.volts
         p.i = s.amps
+        p.ipk = s.peak
+        p.imax = s.mostAmps
+        p.aud = s.music
+        p.who = s.musicFrom
         p.eq = s.eq
+        p.eqmax = s.eqMost
+        p.lbass = s.lowBass
+        p.drv = s.levels
+        p.drvauto = s.levelsClamped
         p.led = s.led
         p.chime = s.chime
         p.karaoke = s.karaoke

@@ -283,7 +283,7 @@ object Duo {
             Screen.Front to false -> listOf(r(w - 70, 22f, 50f, 134f))
             // No status bar in landscape: just the camera.
             Screen.Front to true -> listOf(if (p.cameraTopLeft) r(26f, 22f, 42f, 42f) else r(w - 68, h - 64, 42f, 42f))
-            Screen.Inner to false -> listOf(r(w - 131, 44f, 91f, 46f))
+            Screen.Inner to false -> listOf(r(w - 131, 20f, 111f, 56f))
             else -> listOf(r(w - 76, 22f, 56f, 78f))
         }
     }
@@ -314,6 +314,8 @@ object Duo {
         val content: Insets = Insets(),
         /** Clear of what the system shows over the card's side, by its top: only what's beside it. */
         val aside: Insets = Insets(),
+        /** The card's top line of text: level with the camera and beside it. */
+        val head: Insets = Insets(),
         /** Which way the card is pulled to grow it; null where it isn't. */
         val pull: Axis? = null,
         /** How far the card's free edge moves, pulled all the way. */
@@ -490,9 +492,9 @@ object Duo {
             card = rect(0f, 0f, w, fold.top)
             radii = CornerRadii(c.topLeft, r, r, c.topRight)
         }
-        val (content, aside) = insets(card, radii, obstacles)
+        val (content, aside, head) = insets(card, radii, obstacles)
         return Layout(
-            card = card, radii = radii, content = content, aside = aside,
+            card = card, radii = radii, content = content, aside = aside, head = head,
             wheel = Wheel(size, o, d, d / 316, keys = restKeys(o, d), inward = 0f, rest = d),
             bleeds = !p.foldVertical,
         )
@@ -682,8 +684,8 @@ object Duo {
             )
         }
 
-        val (content, aside) = insets(out.card, out.radii, obstacles)
-        return out.copy(content = content, aside = aside)
+        val (content, aside, head) = insets(out.card, out.radii, obstacles)
+        return out.copy(content = content, aside = aside, head = head)
     }
 
     /**
@@ -727,7 +729,7 @@ object Duo {
                 m(a.radii.topLeading, b.radii.topLeading), m(a.radii.bottomLeading, b.radii.bottomLeading),
                 m(a.radii.bottomTrailing, b.radii.bottomTrailing), m(a.radii.topTrailing, b.radii.topTrailing),
             ),
-            content = m(a.content, b.content), aside = m(a.aside, b.aside), pull = null, travel = 0f,
+            content = m(a.content, b.content), aside = m(a.aside, b.aside), head = m(a.head, b.head), pull = null, travel = 0f,
             wheel = moved.copy(keys = keys),
             slides = a.slides?.let { it.copy(leftOpacity = it.leftOpacity * fade, rightOpacity = it.rightOpacity * fade) },
         )
@@ -737,8 +739,11 @@ object Duo {
      * How far in the card's content goes. From each corner, far enough that a row there is
      * concentric with it (a row's ends are half its height round); then clear of anything the
      * system shows over the card, by going below it or beside it, whichever costs less room.
+     * The third is the top line's: it goes beside a lone camera, if that leaves most of the card's
+     * width, and level with it. With nothing there, a button at its end is concentric with the card's
+     * corner.
      */
-    fun insets(card: Rect, radii: CornerRadii, obstacles: List<Rect>): Pair<Insets, Insets> {
+    fun insets(card: Rect, radii: CornerRadii, obstacles: List<Rect>): Triple<Insets, Insets, Insets> {
         fun inset(corner: Float) = max(Z.cardInset.value, corner - Z.rowHeight.value / 2)
         var content = Insets(
             top = max(inset(radii.topLeading), inset(radii.topTrailing)),
@@ -748,9 +753,9 @@ object Duo {
         )
         var aside = Insets()
         val margin = 4f
-        for (o in obstacles) {
-            val local = o.translate(-card.left, -card.top)
-            if (!local.overlaps(Rect(0f, 0f, card.width, card.height))) continue
+        val over = obstacles.map { it.translate(-card.left, -card.top) }
+            .filter { it.overlaps(Rect(0f, 0f, card.width, card.height)) }
+        for (local in over) {
             val below = local.bottom + margin - content.top
             val right = local.center.x > card.width / 2
             val beside = if (right) card.width - local.left + margin - content.trailing
@@ -763,7 +768,22 @@ object Duo {
                 aside = aside.copy(leading = max(aside.leading, beside))
             }
         }
-        return content to aside
+        val corner = inset(radii.topTrailing) - content.top
+        var head = if (over.none { it.top < content.top + Z.rowHeight.value }) aside.copy(top = corner) else aside
+        val o = over.singleOrNull()
+        if (o != null && o.top < Z.rowHeight.value) {
+            val right = o.center.x > card.width / 2
+            val beside = max(0f, if (right) card.width - o.left + margin - content.trailing else o.right + margin - content.leading)
+            if (beside < card.width / 3) {
+                // The camera is in the middle of the status capsule, or in its upper end if it's upright.
+                val camera = o.top + min(o.width, o.height) / 2
+                // It moves there as the card, pulled sideways, comes in under the capsule.
+                val level = camera - content.top - Z.rowHeight.value / 2
+                val top = corner + (level - corner) * min(1f, beside / 24)
+                head = if (right) head.copy(top = top, trailing = beside) else head.copy(top = top, leading = beside)
+            }
+        }
+        return Triple(content, aside, head)
     }
 
     private fun rotate(p: Offset, about: Offset, degrees: Double): Offset {

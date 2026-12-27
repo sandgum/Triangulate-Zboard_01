@@ -17,10 +17,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -59,6 +63,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -101,6 +106,7 @@ import triangulate.zui.design.padding
 import triangulate.zui.design.pulled
 import triangulate.zui.design.rowInset
 import triangulate.zui.design.tall
+import triangulate.zui.design.zspring
 import triangulate.zui.model.AppView
 import triangulate.zui.model.BoardState
 import triangulate.zui.model.Crossover
@@ -109,9 +115,11 @@ import triangulate.zui.model.EQBands
 import triangulate.zui.model.EQPreset
 import triangulate.zui.model.InputSource
 import triangulate.zui.model.LiveReading
+import triangulate.zui.model.DriverLevel
 import triangulate.zui.model.ModeRow
 import triangulate.zui.model.NowPlaying
 import triangulate.zui.model.PowerSource
+import triangulate.zui.model.Speaker
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -122,6 +130,33 @@ import kotlin.math.roundToInt
 fun Modifier.tap(onTap: () -> Unit): Modifier = clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onTap)
 
 // MARK: - Play
+
+/**
+ * The board's power, on the Now Playing card: solid while it's on, and a ring while it's off. It fills the
+ * header row's round end, which is concentric with the card's corner. Without glass, which would have to be
+ * drawn again on every frame of a pull.
+ */
+@Composable
+private fun PowerButton(on: Boolean, modifier: Modifier = Modifier, onTap: () -> Unit) {
+    val z = Z.colors
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed) 0.9f else 1f, zspring(0.25, 0.6), label = "press")
+    val lit by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "power")
+    Box(
+        modifier.size(Z.rowHeight)
+            .toggleable(on, source, indication = null, role = Role.Switch) { onTap() }
+            .semantics { contentDescription = "Board power" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.graphicsLayer { scaleX = press; scaleY = press }.size(44.dp)
+                .background(lerp(z.page.copy(alpha = 0.45f), z.ink, lit), CircleShape)
+                .border(1.5.dp, z.ink.copy(alpha = 0.7f * (1 - lit)), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { SymbolIcon(Symbol.Power, lerp(z.ink, z.page, lit), 21.dp) }
+    }
+}
 
 val cardInsets = Insets(Z.cardInset.value, Z.cardInset.value, Z.cardInset.value, Z.cardInset.value)
 
@@ -136,6 +171,9 @@ fun NowPlayingScreen(
     /** Source and link, shown top right: "Demo · BT · Stereo". */
     status: String,
     trackForward: Boolean,
+    /** Whether the board is on, for its power button at the end of the header. Null leaves that out. */
+    power: Boolean? = null,
+    onPower: () -> Unit = {},
     /** How far in the words sit from the card's edges. Like what the other cards are given of a pull, read while laying out. */
     insets: () -> Insets = { cardInsets },
     /** Further in, for the top line alone: clear of what the system shows over the card's side. */
@@ -172,7 +210,11 @@ fun NowPlayingScreen(
         }
         Column(Modifier.fillMaxSize().padding(insets)) {
             Box(Modifier.padding(headerInsets)) {
-                AsRow {
+                Box(
+                    Modifier.fillMaxWidth().height(Z.rowHeight)
+                        .padding(start = Z.rowTextInset, end = if (power == null) Z.rowTextInset else 0.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Crossfade(karaoke, animationSpec = tween(300), label = "kicker") { k ->
                             Text(
@@ -181,13 +223,15 @@ fun NowPlayingScreen(
                                 color = z.ink.copy(alpha = if (k) 1f else 0.85f), maxLines = 1,
                             )
                         }
-                        Spacer(Modifier.weight(1f).width(8.dp))
-                        Crossfade(status, animationSpec = tween(300), label = "status") { s ->
-                            Text(
-                                s.uppercase(), style = ZFont.small(10f, tracking = 0.8f).shaded(),
-                                color = z.ink.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
+                        Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                            Crossfade(status, animationSpec = tween(300), label = "status") { s ->
+                                Text(
+                                    s.uppercase(), style = ZFont.small(10f, tracking = 0.8f).shaded(),
+                                    color = z.ink.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
+                        if (power != null) PowerButton(power, Modifier.padding(start = 9.dp), onPower)
                     }
                 }
             }
@@ -275,6 +319,8 @@ fun AlbumArt(id: String, image: ImageBitmap?, playing: Boolean, forward: Boolean
 fun InputScreen(
     active: InputSource,
     available: Set<InputSource>,
+    /** Whose music Bluetooth brings, if the board says. */
+    music: String? = null,
     cursor: Int,
     /** The wheel's part-turn, while this card is showing. */
     progress: () -> Double,
@@ -282,6 +328,7 @@ fun InputScreen(
     lift: () -> Float,
     /** What the system shows over the card's side, by its top: only what's beside it keeps clear. */
     aside: () -> Insets = { Insets() },
+    head: () -> Insets = { Insets() },
     onTap: (Int) -> Unit,
 ) {
     val z = Z.colors
@@ -308,13 +355,13 @@ fun InputScreen(
                         },
                         enabled = ok, dot = source == active,
                     ) {
-                        Text(if (ok) source.detail else "Not connected")
+                        Text(if (!ok) "Not connected" else if (source == InputSource.Bluetooth && music != null) music else source.detail, maxLines = 1)
                     }
                 }
             }
         }
         AsRow(Modifier.pulled(PullRole.Foot, lift)) { Kicker(AppView.Input.kicker) }
-        AsRow(Modifier.pulled(PullRole.Head, lift).padding(aside)) { Kicker(AppView.Input.kicker) }
+        AsRow(Modifier.pulled(PullRole.Head, lift).padding(head)) { Kicker(AppView.Input.kicker) }
     }
 }
 
@@ -323,6 +370,8 @@ fun InputScreen(
 @Composable
 fun EQScreen(
     gains: List<Int>,
+    /** The most a band goes up or down, in dB. */
+    most: Int,
     band: Int,
     onBand: (Int) -> Unit,
     onPreset: (EQPreset) -> Unit,
@@ -334,10 +383,11 @@ fun EQScreen(
     onHold: (Boolean) -> Unit,
     /** What the system shows over the card's side, by its top: only what's beside it keeps clear. */
     aside: () -> Insets = { Insets() },
+    head: () -> Insets = { Insets() },
 ) {
     val z = Z.colors
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AsRow(Modifier.padding(aside)) {
+        AsRow(Modifier.padding(head)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Kicker(AppView.Eq.kicker)
                 Spacer(Modifier.weight(1f))
@@ -348,7 +398,7 @@ fun EQScreen(
         }
         Row(Modifier.weight(1f).fillMaxWidth().padding(aside).rowInset()) {
             for (b in 0 until 5) {
-                EQBand(b, gains[b], b == band, { onBand(b) }, { onGain(b, it) }, onHold, Modifier.weight(1f).fillMaxHeight())
+                EQBand(b, gains[b], most, b == band, { onBand(b) }, { onGain(b, it) }, onHold, Modifier.weight(1f).fillMaxHeight())
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -367,6 +417,7 @@ fun EQScreen(
 private fun EQBand(
     index: Int,
     gain: Int,
+    most: Int,
     selected: Boolean,
     onSelect: () -> Unit,
     onGain: (Int) -> Unit,
@@ -377,6 +428,7 @@ private fun EQBand(
     val select by rememberUpdatedState(onSelect)
     val setGain by rememberUpdatedState(onGain)
     val hold by rememberUpdatedState(onHold)
+    val half by rememberUpdatedState(most / EQBands.STEP)
     val box = remember { arrayOfNulls<LayoutCoordinates>(2) }   // the band, and its column
     val scale by animateFloatAsState(if (selected) 1.06f else 1f, tween(200), label = "band")
     val density = LocalDensity.current.density
@@ -410,8 +462,8 @@ private fun EQBand(
                         val r = outer.localBoundingBoxOf(column)
                         if (r.height <= 0) continue
                         // Above or below the column holds at its top or bottom tick.
-                        val row = ((ch.position.y - r.top) / r.height * 12).roundToInt().coerceIn(0, 12)
-                        setGain((6 - row) * 2)
+                        val row = ((ch.position.y - r.top) / r.height * 2 * half).roundToInt().coerceIn(0, 2 * half)
+                        setGain((half - row) * EQBands.STEP)
                     }
                     if (claimed == true) hold(false)
                 }
@@ -423,7 +475,7 @@ private fun EQBand(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         ) {
-            EQColumn(gain, selected, Modifier.weight(1f, fill = false).onGloballyPositioned { box[1] = it })
+            EQColumn(gain, most, selected, Modifier.weight(1f, fill = false).onGloballyPositioned { box[1] = it })
             Column(
                 Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -441,19 +493,20 @@ private fun EQBand(
  * tall one (pulled down, or a foldable's) isn't left empty.
  */
 @Composable
-private fun EQColumn(gain: Int, selected: Boolean, modifier: Modifier) {
+private fun EQColumn(gain: Int, most: Int, selected: Boolean, modifier: Modifier) {
     val z = Z.colors
-    val level = Math.round(gain / 2.0).toInt()
+    val half = most / EQBands.STEP
+    val level = Math.round(gain / EQBands.STEP.toDouble()).toInt()
     Column(
         modifier.heightIn(max = 340.dp).fillMaxHeight(),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        for (row in 0 until 13) {
-            val r = 6 - row
+        for (row in 0..2 * half) {
+            val r = half - row
             val on = r == 0 || (level > 0 && r in 1..level) || (level < 0 && r < 0 && r >= level)
             val t by animateFloatAsState(
-                if (on) 1f else 0f, tween(160, delayMillis = abs(r) * 10, easing = FastOutSlowInEasing), label = "tick",
+                if (on) 1f else 0f, tween(160, delayMillis = abs(r) * 60 / half, easing = FastOutSlowInEasing), label = "tick",
             )
             val sel by animateFloatAsState(if (selected) 1f else 0f, tween(200), label = "sel")
             val lit = z.muted.mix(z.tickActive, sel)
@@ -560,7 +613,7 @@ fun ModeScreen(
     link: String,
     /** The row the cursor is on: the app's own (`modeRows`), then the board's custom controls. */
     cursor: Int,
-    /** The wheel is setting the slider under the cursor (the crossover, the LEDs, the chimes, or a custom slider). */
+    /** The wheel is setting the slider under the cursor (the crossover, the bass, the LEDs, the chimes, or a custom slider). */
     editing: Boolean,
     progress: () -> Double,
     /** The expanded mode: sliders are set by dragging along their row. */
@@ -568,6 +621,7 @@ fun ModeScreen(
     lift: () -> Float,
     /** What the system shows over the card's side, by its top: only what's beside it keeps clear. */
     aside: () -> Insets = { Insets() },
+    head: () -> Insets = { Insets() },
     /** A custom button just pressed, by `id`: its row says so for a moment. */
     pressed: String?,
     /** The cards are being swiped or pulled, or a slider dragged: the list holds still. */
@@ -673,6 +727,18 @@ fun ModeScreen(
                                         modifier = Modifier.clipToBounds(), label = "channel",
                                     ) { Text(it.title) }
                                 }
+                                ModeRow.Speaker -> MenuRow("Plays on", c.lit(row), Modifier.tap { onTap(row) }) {
+                                    val speaker = state.speaker ?: Speaker.A
+                                    Text("${speaker.other.title} off")
+                                    AnimatedContent(
+                                        speaker,
+                                        transitionSpec = {
+                                            slideInVertically(tween(220)) { it } + fadeIn(tween(220)) togetherWith
+                                                slideOutVertically(tween(220)) { -it } + fadeOut(tween(220))
+                                        },
+                                        modifier = Modifier.clipToBounds(), label = "speaker",
+                                    ) { Text(it.title) }
+                                }
                                 ModeRow.Crossover -> {
                                     val hz = state.crossover ?: Crossover.MIN
                                     MenuRow(
@@ -686,9 +752,33 @@ fun ModeScreen(
                                         )
                                     }
                                 }
+                                ModeRow.LevelA, ModeRow.LevelB -> {
+                                    val speaker = if (kind == ModeRow.LevelA) Speaker.A else Speaker.B
+                                    val db = state.level(speaker)
+                                    MenuRow(
+                                        "${speaker.title} level", c.lit(row),
+                                        Modifier.tap { onTap(row) }
+                                            .levelDrag(direct, row, db, onLevel, onHold, step = 1, range = DriverLevel.MIN..DriverLevel.MAX),
+                                    ) {
+                                        if (state.levelsClamped && db < 0) Text("Clamped")
+                                        SliderValue(
+                                            DriverLevel.percent(db), open = (editing && cursor == row) || direct,
+                                            lit = c.lit(row), text = DriverLevel.text(db),
+                                        )
+                                    }
+                                }
                                 ModeRow.Karaoke -> MenuRow("Karaoke", c.lit(row), Modifier.tap { onTap(row) }) {
                                     Text(if (state.karaoke) "On" else "Off")
                                     MiniSwitch(state.karaoke, c.lit(row))
+                                }
+                                ModeRow.LowBass -> {
+                                    val level = state.lowBass ?: 0
+                                    MenuRow("Low-volume bass", c.lit(row), Modifier.tap { onTap(row) }.levelDrag(direct, row, level, onLevel, onHold)) {
+                                        SliderValue(
+                                            level, open = (editing && cursor == row) || direct, lit = c.lit(row),
+                                            text = if (level == 0) "Off" else "$level%",
+                                        )
+                                    }
                                 }
                                 ModeRow.Leds -> MenuRow("LEDs", c.lit(row), Modifier.tap { onTap(row) }.levelDrag(direct, row, state.led, onLevel, onHold)) {
                                     SliderValue(state.led, open = (editing && cursor == row) || direct, lit = c.lit(row))
@@ -701,6 +791,10 @@ fun ModeScreen(
                                             text = if (level == 0) "Off" else "$level%",
                                         )
                                     }
+                                }
+                                ModeRow.Power -> MenuRow("Power", c.lit(row), Modifier.tap { onTap(row) }) {
+                                    Text(if (state.isOn) "On" else "Off")
+                                    MiniSwitch(state.isOn, c.lit(row))
                                 }
                                 ModeRow.Board -> MenuRow("Board", c.lit(row), Modifier.tap { onTap(row) }) {
                                     Crossfade(link, animationSpec = tween(300), label = "link") { Text(it, maxLines = 1) }
@@ -722,8 +816,8 @@ fun ModeScreen(
                 }
             }
         }
-        Meter(state.power, live, Modifier.pulled(PullRole.Foot, lift))
-        Meter(state.power, live, Modifier.pulled(PullRole.Head, lift).padding(aside))
+        Meter(state.power, state.mostAmps, live, Modifier.pulled(PullRole.Foot, lift))
+        Meter(state.power, state.mostAmps, live, Modifier.pulled(PullRole.Head, lift).padding(head))
     }
 }
 
@@ -821,32 +915,46 @@ private fun SliderValue(level: Int, open: Boolean, lit: Double, text: String = "
 
 /** The title, then the power meter: where the power comes from, and how much is drawn. */
 @Composable
-private fun Meter(source: PowerSource, live: LiveReading, modifier: Modifier) {
+private fun Meter(source: PowerSource, most: Double?, live: LiveReading, modifier: Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AsRow { Kicker(AppView.Mode.kicker) }
-        PowerReadout(source, live)
+        PowerReadout(source, most, live)
     }
 }
 
 /**
- * The Mode card's power meter: ticks for the watts, then the source and the figures. It reads
- * the live figures itself, so a new reading redraws only this, and they change in place.
+ * The Mode card's power meter: ticks for the current, with one held at its peak, then the figures.
+ * `most`: the most the board may draw, where the ticks end; null from firmware that doesn't say.
  */
 @Composable
-private fun PowerReadout(source: PowerSource, live: LiveReading) {
+private fun PowerReadout(source: PowerSource, most: Double?, live: LiveReading) {
     val z = Z.colors
+    val full = most ?: 5.0
+    fun tick(amps: Double) = ((amps / full).coerceIn(0.0, 1.0) * TickRowDefaults.STANDARD).roundToInt()
+    val peak = live.peak
     Column(Modifier.semantics(mergeDescendants = true) {}) {
-        TickRow((min(1.0, live.watts / 100) * 45).roundToInt(), Modifier.rowInset(), animated = false)
+        TickRow(tick(live.amps), Modifier.rowInset(), animated = false, mark = peak?.let { maxOf(1, tick(it)) - 1 })
         AsRow {
-            Row(Modifier.fillMaxWidth()) {
-                val style = ZFont.small(11f)
-                Text(
-                    source.title + " · %.2f V · %.2f A".format(live.volts, live.amps),
-                    Modifier.weight(1f), style = style, color = z.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Figures(
+                    "%.2f A".format(live.amps) + if (peak == null) "" else " average",
+                    if (peak == null) "" else "%.2f A peak in 10 s".format(peak), z.ink,
                 )
-                Spacer(Modifier.width(8.dp))
-                Text("%.1f W".format(live.watts), style = style, color = z.dim, maxLines = 1)
+                Figures(
+                    source.title + " · %.1f V".format(live.volts),
+                    "%.1f W".format(live.watts) + if (most == null) "" else " · limit %.1f A".format(most), z.muted,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun Figures(left: String, right: String, color: androidx.compose.ui.graphics.Color) {
+    Row(Modifier.fillMaxWidth()) {
+        val style = ZFont.small(11f)
+        Text(left, Modifier.weight(1f), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        Text(right, style = style, color = color, maxLines = 1)
     }
 }

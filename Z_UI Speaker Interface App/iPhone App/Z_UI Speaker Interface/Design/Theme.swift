@@ -175,6 +175,20 @@ enum LaunchOptions {
     static var output: ChannelMode? {
         UserDefaults.standard.string(forKey: "ZOutput").flatMap(ChannelMode.init(rawValue:))
     }
+    /// `-ZClamp clamped|further` says that the board lowered the speakers' levels.
+    static var clamp: ClampNotes.Note? {
+        UserDefaults.standard.string(forKey: "ZClamp").flatMap(ClampNotes.Note.init(rawValue:))
+    }
+    /// `-ZBattery YES` runs the demo board on a battery, so without a power button.
+    static var battery: Bool { UserDefaults.standard.bool(forKey: "ZBattery") }
+    /// `-ZActivity on|standby|lost` puts the demo board in the Live Activity.
+    static var activity: BoardGlance.Link? {
+        UserDefaults.standard.string(forKey: "ZActivity").flatMap(BoardGlance.Link.init(rawValue:))
+    }
+    /// `-ZMusic pair|off|joining|this|other` stages whose music the board has.
+    static var music: MusicLink? {
+        UserDefaults.standard.string(forKey: "ZMusic").flatMap(MusicLink.init(rawValue:))
+    }
     /// `-ZExpanded YES` starts pulled down and `-ZExpanded NO` with the wheel, as does staging something
     /// of the wheel's, or the pull itself. Nil if nothing's staged: the app opens as it was last used.
     static var expanded: Bool? {

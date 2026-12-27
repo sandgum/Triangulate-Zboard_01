@@ -144,8 +144,11 @@ import triangulate.zui.model.EQBands
 import triangulate.zui.model.FirmwareUpdates
 import triangulate.zui.model.InputSource
 import triangulate.zui.model.LinkStatus
+import triangulate.zui.model.ClampNotes
 import triangulate.zui.model.ModeRow
+import triangulate.zui.model.MusicLink
 import triangulate.zui.model.PhoneMusic
+import triangulate.zui.model.Speaker
 import triangulate.zui.model.WheelResult
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -160,6 +163,8 @@ private data class CardStyle(
     val radii: CornerRadii = Z.cardRadius.value.let { CornerRadii(it, it, it, it) },
     val content: Insets = cardInsets,
     val aside: Insets = Insets(),
+    /** The top line's: beside the camera, and level with it. */
+    val head: Insets = Insets(),
 ) {
     val shape: Shape
         get() = RoundedCornerShape(
@@ -183,7 +188,7 @@ private class RootState(
     var inputCursor by mutableIntStateOf(0)
     var eqBand by mutableIntStateOf(1)
     var modeCursor by mutableIntStateOf(LaunchOptions.modeCursor ?: 0)
-    /** The wheel sets the slider under the Mode card's cursor (the crossover, the LEDs, the chimes, or a custom slider). */
+    /** The wheel sets the slider under the Mode card's cursor (the crossover, the bass, the LEDs, the chimes, or a custom slider). */
     var editing by mutableStateOf(false)
     /** A custom button just pressed, for its row's "Sent". */
     var pressedControl by mutableStateOf<String?>(null)
@@ -276,6 +281,13 @@ private class RootState(
     val statusText: String
         get() {
             val base = "${store.state.input.short} · ${store.state.channel.short}"
+            if (!store.state.isOn && store.status != LinkStatus.Offline) return "Board off"
+            when (store.musicMissing) {
+                MusicLink.Other -> return "From " + store.musicSource
+                MusicLink.Joining -> return "Connecting music…"
+                MusicLink.Off, MusicLink.Pair -> return "Music not connected"
+                MusicLink.This, null -> Unit
+            }
             return when (store.status) {
                 LinkStatus.Demo -> "Demo · $base"
                 LinkStatus.Connecting -> "Connecting…"
@@ -291,7 +303,8 @@ private class RootState(
         get() = when (shownLink) {
             LinkStatus.Demo -> "DEMO"
             LinkStatus.Connecting -> "CONNECTING"
-            LinkStatus.Connected -> "CONNECTED"
+            LinkStatus.Connected ->
+                if (!store.state.isOn) "OFF" else if (store.musicMissing == null) "CONNECTED" else "CONTROL ONLY"
             LinkStatus.Offline -> "OFFLINE"
         }
 
@@ -300,7 +313,12 @@ private class RootState(
         get() = when (store.status) {
             LinkStatus.Demo -> "Demo board"
             LinkStatus.Connecting -> "Connecting…"
-            LinkStatus.Connected -> store.state.name
+            LinkStatus.Connected -> when (store.musicMissing) {
+                MusicLink.Other -> "Music from " + store.musicSource
+                MusicLink.Joining -> "Connecting music…"
+                MusicLink.Off, MusicLink.Pair -> "Control only"
+                MusicLink.This, null -> store.state.name
+            }
             LinkStatus.Offline -> "Not connected"
         }
 
@@ -308,7 +326,14 @@ private class RootState(
     val updateTitle: String? get() = store.updates.words?.title
     /** The update banner was put away, until there's something else to say. */
     var bannerAway by mutableStateOf(false)
-    val bannerShown: Boolean get() = updateTitle != null && !bannerAway && !showDevices && view == AppView.Play
+    /** Z_UI is connected and this phone's music isn't: worth saying, unless it's on its way. */
+    val musicNote: MusicLink? get() = store.musicMissing.takeIf { it != MusicLink.Joining }
+    /** The board lowered the speakers' levels, and that hasn't been put away. */
+    val clampNote: ClampNotes.Note? get() = store.clampNotes.note
+    /** The banner is about the levels: that goes before whose music the board has, and after an update. */
+    val bannerClamp: ClampNotes.Note? get() = clampNote.takeIf { updateTitle == null || bannerAway }
+    val bannerShown: Boolean
+        get() = ((updateTitle != null || musicNote != null) && !bannerAway || clampNote != null) && !showDevices && view == AppView.Play
 
     /**
      * The setup guide is done: on to finding its board, unless one is connected already. The words
@@ -329,7 +354,8 @@ private class RootState(
      * sheet it leads to is put away, a few words say that it's there, and how to bring it out.
      */
     val wheelHintDue: Boolean
-        get() = !wheelHinted && !store.guiding && expanded && view == AppView.Play && !showDevices && !showRoom && updateTitle == null
+        get() = !wheelHinted && !store.guiding && expanded && view == AppView.Play && !showDevices && !showRoom &&
+            updateTitle == null && musicNote == null && clampNote == null
 
     fun showWheelHint(on: Boolean) {
         if (hinting == on) return
@@ -349,8 +375,12 @@ private class RootState(
     var bannerSeen by mutableStateOf(false)
 
     fun putBannerAway() {
+        if (bannerClamp != null) {
+            store.putClampNoteAway()
+            return
+        }
         bannerAway = true
-        store.updates.dismiss()
+        if (updateTitle != null) store.updates.dismiss()
     }
 
     /** One word under the centre's icons: what tapping it does here. */
@@ -373,9 +403,10 @@ private class RootState(
                     CustomControl.Kind.Slider -> if (editing) "DONE" else "EDIT"
                 }
             } ?: when (modeRow(modeCursor)) {
-                ModeRow.Output -> "SWAP"
+                ModeRow.Output, ModeRow.Speaker -> "SWAP"
+                ModeRow.Power -> if (store.state.isOn) "TURN OFF" else "TURN ON"
                 ModeRow.Karaoke -> if (store.state.karaoke) "TURN OFF" else "TURN ON"
-                ModeRow.Crossover, ModeRow.Leds, ModeRow.Chimes -> if (editing) "DONE" else "EDIT"
+                ModeRow.Crossover, ModeRow.LevelA, ModeRow.LevelB, ModeRow.LowBass, ModeRow.Leds, ModeRow.Chimes -> if (editing) "DONE" else "EDIT"
                 ModeRow.Guide -> "REPLAY"
                 ModeRow.Board, null -> "BOARDS"
             }
@@ -386,6 +417,16 @@ private class RootState(
 
     /** The app's own row at `row`, or null for a custom control's. */
     private fun modeRow(row: Int): ModeRow? = store.state.modeRows.getOrNull(row)
+
+    /** The speaker whose level is at `row`. */
+    private fun levelRow(row: Int): Speaker? = when (modeRow(row)) {
+        ModeRow.LevelA -> Speaker.A
+        ModeRow.LevelB -> Speaker.B
+        else -> null
+    }
+
+    private fun spokenLevel(speaker: Speaker) =
+        "${speaker.title} level ${store.state.level(speaker)} decibels${if (store.state.levelsClamped) ", clamped" else ""}"
 
     fun control(row: Int): CustomControl? = store.state.custom.getOrNull(row - store.state.modeRows.size)
 
@@ -415,8 +456,13 @@ private class RootState(
                 }
             } ?: when (modeRow(modeCursor)) {
                 ModeRow.Output -> "Output ${store.state.channel.title}"
+                ModeRow.Speaker -> "Playing on ${(store.state.speaker ?: Speaker.A).title}"
+                ModeRow.Power -> "Power ${if (store.state.isOn) "on" else "off"}"
                 ModeRow.Crossover -> "Crossover ${store.state.crossover ?: 0} hertz"
+                ModeRow.LevelA -> spokenLevel(Speaker.A)
+                ModeRow.LevelB -> spokenLevel(Speaker.B)
                 ModeRow.Karaoke -> "Karaoke ${if (store.state.karaoke) "on" else "off"}"
+                ModeRow.LowBass -> "Low-volume bass ${store.state.lowBass ?: 0} percent"
                 ModeRow.Leds -> "LEDs ${store.state.led} percent"
                 ModeRow.Chimes -> "Chimes ${store.state.chime ?: 0} percent"
                 ModeRow.Guide -> "Setup guide"
@@ -448,7 +494,7 @@ private class RootState(
         }
         AppView.Eq -> {
             val g = store.state.eq[eqBand]
-            store.nudgeEQ(eqBand, gridStep(g, EQ_STEP, step) - g)
+            store.nudgeEQ(eqBand, gridStep(g, EQBands.STEP, step) - g)
         }
         AppView.Mode -> if (editing) {
             val c = cursorControl
@@ -458,6 +504,11 @@ private class RootState(
             } else if (modeRow(modeCursor) == ModeRow.Crossover) {
                 val hz = store.state.crossover ?: 0
                 store.nudgeCrossover(gridStep(hz, Crossover.STEP, step) - hz)
+            } else if (levelRow(modeCursor) != null) {
+                store.nudgeLevel(levelRow(modeCursor)!!, step)
+            } else if (modeRow(modeCursor) == ModeRow.LowBass) {
+                val l = store.state.lowBass ?: 0
+                store.nudgeLowBass(gridStep(l, LED_STEP, step) - l)
             } else if (modeRow(modeCursor) == ModeRow.Chimes) {
                 val l = store.state.chime ?: 0
                 store.nudgeChime(gridStep(l, LED_STEP, step) - l)
@@ -509,8 +560,10 @@ private class RootState(
                 }
                 when (modeRow(modeCursor)) {
                     ModeRow.Output -> nextOutput()
+                    ModeRow.Speaker -> { play(Haptics.Kind.Thunk); store.swapSpeaker() }
+                    ModeRow.Power -> { play(Haptics.Kind.Thunk); store.setPower(!store.state.isOn) }
                     ModeRow.Karaoke -> { play(Haptics.Kind.Thunk); store.toggleKaraoke() }
-                    ModeRow.Crossover, ModeRow.Leds, ModeRow.Chimes -> editing = !editing
+                    ModeRow.Crossover, ModeRow.LevelA, ModeRow.LevelB, ModeRow.LowBass, ModeRow.Leds, ModeRow.Chimes -> editing = !editing
                     ModeRow.Guide -> store.openGuide()
                     ModeRow.Board, null -> showDevices = true
                 }
@@ -559,8 +612,10 @@ private class RootState(
             }
             when (modeRow(row)) {
                 ModeRow.Output -> nextOutput()
+                ModeRow.Speaker -> { play(Haptics.Kind.Thunk); store.swapSpeaker() }
+                ModeRow.Power -> { play(Haptics.Kind.Thunk); store.setPower(!store.state.isOn) }
                 ModeRow.Karaoke -> { play(Haptics.Kind.Thunk); store.toggleKaraoke() }
-                ModeRow.Crossover, ModeRow.Leds, ModeRow.Chimes -> play(Haptics.Kind.Selection)
+                ModeRow.Crossover, ModeRow.LevelA, ModeRow.LevelB, ModeRow.LowBass, ModeRow.Leds, ModeRow.Chimes -> play(Haptics.Kind.Selection)
                 ModeRow.Guide -> store.openGuide()
                 ModeRow.Board, null -> showDevices = true
             }
@@ -604,6 +659,15 @@ private class RootState(
             val hz = store.state.crossover ?: 0
             if (level == hz) return
             store.nudgeCrossover(level - hz)
+        } else if (levelRow(row) != null) {
+            val speaker = levelRow(row)!!
+            val db = store.state.level(speaker)
+            if (level == db) return
+            store.nudgeLevel(speaker, level - db)
+        } else if (modeRow(row) == ModeRow.LowBass) {
+            val l = store.state.lowBass ?: 0
+            if (level == l) return
+            store.nudgeLowBass(level - l)
         } else if (modeRow(row) == ModeRow.Chimes) {
             val l = store.state.chime ?: 0
             if (level == l) return
@@ -831,7 +895,6 @@ private class RootState(
         const val PULLED_DOWN_KEY = "pulledDown"
         /** One click's step on each slider: one tick of its scale. */
         const val VOLUME_STEP = 5
-        const val EQ_STEP = 2
         const val LED_STEP = 5
 
         /** "2 minutes 41 seconds", for TalkBack. */
@@ -942,6 +1005,9 @@ fun RootView(store: BoardStore, fold: FoldInfo, foldable: Boolean, emulation: Du
             r.barTrack = SlideTrack(r.view.ordinal.toDouble()).move(r.view.ordinal + off)
         }
         if (LaunchOptions.karaoke) store.state = store.state.copy(karaoke = true)
+        LaunchOptions.music?.let {
+            store.state = store.state.copy(music = it, musicFrom = if (it == MusicLink.Other) "Pixel 10 Pro" else "")
+        }
         LaunchOptions.output?.let { store.state = store.state.copy(channel = it) }
         if (LaunchOptions.showDevices || LaunchOptions.showRoom) {
             delay(600)
@@ -1221,11 +1287,11 @@ private fun DuoLayout(
             // further from what the system shows beside it than that has to be.
             Banner(
                 r, {
-                    val clear = style.content + style.aside
-                    now.card.width - clear.leading - clear.trailing - if (style.aside.trailing > 0) 8 else 0
+                    val clear = style.content + style.head
+                    now.card.width - clear.leading - clear.trailing - if (style.head.trailing > 0) 8 else 0
                 },
                 Modifier.absoluteOffset {
-                    val clear = style.content + style.aside
+                    val clear = style.content + style.head
                     IntOffset((now.card.left + clear.leading).dp.roundToPx(), (now.card.top + clear.top).dp.roundToPx())
                 },
                 push = end.pull,
@@ -1237,7 +1303,7 @@ private fun DuoLayout(
     }
 }
 
-private val Duo.Layout.style: CardStyle get() = CardStyle(radii, content, aside)
+private val Duo.Layout.style: CardStyle get() = CardStyle(radii, content, aside, head)
 
 /**
  * The page and what sits on it under the glass (the wheel), recorded as `scene` for the cards,
@@ -1324,6 +1390,7 @@ private fun UpdateNews(r: RootState) {
     val updates = r.store.updates
     val title = r.updateTitle
     var last by remember { mutableStateOf(title) }
+    LaunchedEffect(r.musicNote) { if (r.updateTitle == null) r.bannerAway = false }
     LaunchedEffect(title) {
         if (title == last) return@LaunchedEffect
         last = title
@@ -1352,8 +1419,8 @@ private fun UpdateNews(r: RootState) {
 /**
  * What's happening with the board's firmware, over the top of the Now Playing card: on the others
  * it would hide rows in use, and the Mode card's Board row says it. Tap it for the board sheet, or
- * flick it up to put it away. The words about the click wheel come here too, on a card that's
- * pulled along `push`.
+ * flick it up to put it away. Speakers whose levels the board has lowered come here too, and whose music the
+ * board has if it isn't this phone's, and the words about the click wheel, on a card that's pulled along `push`.
  */
 @Composable
 private fun Banner(r: RootState, width: () -> Float, modifier: Modifier, push: Axis? = null) {
@@ -1384,8 +1451,16 @@ private fun Banner(r: RootState, width: () -> Float, modifier: Modifier, push: A
         exit = slideOutVertically(zspring(0.46, 0.84)) { -it } + fadeOut(tween(200)),
     ) {
         val shape = RoundedCornerShape(Z.rowHeight / 2)
-        UpdateStrip(
-            r.store.updates,
+        // On its way out it stays what it was.
+        val clamp = remember { arrayOfNulls<ClampNotes.Note>(1) }
+        if (shown) clamp[0] = r.bannerClamp
+        // It has said what it had to. The Mode card keeps showing the levels.
+        LaunchedEffect(shown, r.bannerClamp) {
+            if (!shown || r.bannerClamp == null || LaunchOptions.clamp != null) return@LaunchedEffect
+            delay(20_000)
+            r.putBannerAway()
+        }
+        val card =
             Modifier
                 .graphicsLayer { translationY = min(0f, pull.value) }
                 .wide(width)
@@ -1399,10 +1474,11 @@ private fun Banner(r: RootState, width: () -> Float, modifier: Modifier, push: A
                         pull.animateTo(0f, zspring(0.36, 0.8))
                     },
                 )
-                .tap { r.showDevices = true }
+                // The board sheet has nothing to add about the levels.
+                .tap { if (r.bannerClamp != null) r.putBannerAway() else r.showDevices = true }
                 .semantics { customActions = listOf(CustomAccessibilityAction("Dismiss") { r.putBannerAway(); true }) }
-                .padding(horizontal = Z.rowTextInset, vertical = 12.dp),
-        )
+                .padding(horizontal = Z.rowTextInset, vertical = 12.dp)
+        clamp[0]?.let { ClampStrip(it, r.store.state, card) } ?: News(r.store, card)
     }
 }
 
@@ -1620,13 +1696,18 @@ private fun Card(r: RootState, v: AppView, style: () -> CardStyle, lift: () -> F
 private fun Screen(r: RootState, v: AppView, style: () -> CardStyle, lift: () -> Float) {
     val store = r.store
     val aside = { style().aside }
+    val head = { style().head }
     val showing = v == r.view
     val expanded = if (showing) r.expanded else r.othersExpanded
     when (v) {
         AppView.Play -> NowPlayingScreen(
             np = store.nowPlaying, artwork = store.artwork, hint = store.nothingPlayingHint,
             karaoke = store.state.karaoke, status = r.statusText, trackForward = r.trackForward,
-            insets = { style().content }, headerInsets = aside,
+            power = if (store.hasSwitch) store.state.isOn else null,
+            onPower = { r.haptics?.play(Haptics.Kind.Thunk); store.setPower(!store.state.isOn) },
+            insets = { style().content },
+            // A button needs more room than text does beside what the system shows there.
+            headerInsets = { head().let { if (store.hasSwitch) it + Insets(trailing = min(8f, it.trailing)) else it } },
             onTap = if (expanded) ({ r.haptics?.play(Haptics.Kind.Selection); store.togglePlay() }) else null,
             onHint = if (!store.trackFromBoard && store.phone.access != PhoneMusic.Access.Authorized) {
                 { store.phone.openAccessSettings() }
@@ -1634,11 +1715,12 @@ private fun Screen(r: RootState, v: AppView, style: () -> CardStyle, lift: () ->
         )
         AppView.Input -> InputScreen(
             active = store.state.input, available = store.state.available, cursor = r.inputCursor,
-            progress = { if (showing) r.motion.progress else 0.0 }, lift = lift, aside = aside,
+            music = store.state.music?.let { store.musicSource },
+            progress = { if (showing) r.motion.progress else 0.0 }, lift = lift, aside = aside, head = head,
             onTap = { r.tapInput(it) },
         )
         AppView.Eq -> EQScreen(
-            gains = store.state.eq, band = r.eqBand,
+            gains = store.state.eq, most = store.state.eqMost, band = r.eqBand,
             onBand = { r.pickBand(it) },
             // The preset's button plays the one haptic, as it goes down.
             onPreset = { store.apply(it) },
@@ -1646,12 +1728,12 @@ private fun Screen(r: RootState, v: AppView, style: () -> CardStyle, lift: () ->
             roomOn = store.state.calStored && store.state.calOn,
             onRoom = { r.showRoom = true },
             onHold = { r.holding = it },
-            aside = aside,
+            aside = aside, head = head,
         )
         AppView.Mode -> ModeScreen(
             state = store.state, live = store.live, link = r.updateTitle ?: r.linkText, cursor = r.modeCursor, editing = r.editing,
             progress = { if (showing) r.motion.progress else 0.0 },
-            direct = expanded, lift = lift, aside = aside, pressed = r.pressedControl,
+            direct = expanded, lift = lift, aside = aside, head = head, pressed = r.pressedControl,
             scrollLocked = r.paging || (showing && r.pullFrom != null) || r.holding,
             onTap = { r.tapMode(it) },
             onLevel = { row, level -> r.dragLevel(row, level) },

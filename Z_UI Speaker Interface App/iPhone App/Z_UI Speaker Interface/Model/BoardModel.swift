@@ -70,6 +70,16 @@ enum InputSource: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    /// For the Live Activity. Bluetooth has no symbol of its own.
+    var symbol: String {
+        switch self {
+        case .bluetooth: "wave.3.right"
+        case .wifi: "wifi"
+        case .lineIn: "headphones"
+        case .usb: "cable.connector"
+        }
+    }
+
     var detail: String {
         switch self {
         case .bluetooth: "Wireless"
@@ -101,6 +111,8 @@ enum ChannelMode: String, Codable {
         }
     }
 
+    var symbol: String { self == .stereo ? "hifispeaker.2.fill" : "hifispeaker.fill" }
+
     var detail: String {
         switch self {
         case .stereo: "L / R"
@@ -114,6 +126,26 @@ enum ChannelMode: String, Codable {
     var ways: Int { self == .twoWay ? 2 : 1 }
 }
 
+/// The one that plays in Mono 1-way. The other stays silent.
+enum Speaker: String, Codable {
+    case a, b
+
+    var name: String { self == .a ? "Speaker A" : "Speaker B" }
+    var other: Speaker { self == .a ? .b : .a }
+}
+
+/// Whose music the board is connected to. That's a second Bluetooth connection, apart from the
+/// one that Z_UI controls the board with, so it can be another device's.
+enum MusicLink: String, Codable {
+    /// This phone has never played on the board: it's paired once in the phone's own settings.
+    case pair
+    /// Not connected, but the board can call this phone.
+    case off
+    case joining
+    case this
+    case other
+}
+
 /// Where two-way splits bass from treble, in Hz.
 enum Crossover {
     static let range = 1_000...8_000
@@ -123,7 +155,7 @@ enum Crossover {
 }
 
 /// The Mode card's own rows, above the board's custom controls.
-enum ModeRow { case output, crossover, karaoke, leds, chimes, board, guide }
+enum ModeRow: Hashable { case output, speaker, crossover, level(Speaker), karaoke, lowBass, leds, chimes, power, board, guide }
 
 /// Set by the Battery/USB switch on the board; the app only reports it.
 enum PowerSource: String, Codable {
@@ -145,7 +177,10 @@ struct NowPlaying: Equatable {
 enum EQBands {
     static let labels = ["60", "250", "1k", "4k", "12k"]
     static let names = ["60 HZ", "250 HZ", "1 KHZ", "4 KHZ", "12 KHZ"]
-    static let range = -12...12
+    /// The most a band goes up or down, in dB, on firmware before 0.8. Later boards say theirs.
+    static let most = 12
+    /// dB from one tick to the next, on the card and the wheel.
+    static let step = 2
 }
 
 enum EQPreset: String, CaseIterable, Identifiable {
@@ -254,7 +289,10 @@ struct ControlPatch: Decodable, Equatable {
 @Observable final class LiveReading {
     var position = 0.0
     var volts = 20.0
+    /// The mean over the last 5 seconds. Firmware before 0.7 sends the current at the moment.
     var amps = 0.0
+    /// The highest in the last 10 seconds. Nil from firmware before 0.7.
+    var peak: Double?
 
     var watts: Double { volts * amps }
 }
@@ -270,13 +308,36 @@ struct BoardState: Equatable {
     var channel: ChannelMode = .stereo
     /// Hz. Nil until the board reports one: firmware before 0.5 has no crossover.
     var crossover: Int?
+    /// Nil until the board reports one: firmware before 0.7 plays mono on both.
+    var speaker: Speaker?
     var power: PowerSource = .usbPD
+    /// The app can switch the board on and off (firmware 0.7).
+    var canSwitch = false
+    /// Its power switch in the app: only on USB power.
+    var hasSwitch: Bool { canSwitch && power == .usbPD }
+    /// The most current the board lets itself draw, which depends on the power supply.
+    var mostAmps: Double?
+    /// Nil from firmware before 0.7, which doesn't tell the two connections apart.
+    var music: MusicLink?
+    /// The other device's name, while that's the one connected for music.
+    var musicFrom = ""
     // What the board reports many times a second. The store keeps these in its LiveReading
     // instead, and leaves them out of its BoardState; the demo board simulates with them.
     var volts = 20.0          // INA226 bus voltage
     var amps = 0.0            // INA226 current
+    var peak = 0.0
     var nowPlaying = NowPlaying()
     var eq = [0, 0, 0, 0, 0]  // dB per band
+    /// The most a band goes up or down, in dB.
+    var eqMost = EQBands.most
+    /// How much the bass comes up as the volume goes down, %. At 50 it gives back what the ear
+    /// loses. Nil until the board reports one: firmware before 0.8 doesn't do it.
+    var lowBass: Int?
+    /// The two speakers' own levels, in dB, for the power supply in use. Nil until the board reports
+    /// them: firmware before 0.9 has none.
+    var levels: [Int]?
+    /// The board lowered them last, to keep within its current limit.
+    var levelsClamped = false
     var led = 40              // WS2812B brightness, %
     /// Volume of the board's own sounds, %, whatever the music's is. Nil until the board reports
     /// one: firmware before 0.6 plays them as loud as the music last was.
@@ -298,10 +359,25 @@ struct BoardState: Equatable {
 
     var watts: Double { volts * amps }
 
-    /// The crossover's row is there only while there is one to set, and the chimes' if the
-    /// firmware has a volume for them.
+    func level(of speaker: Speaker) -> Int { levels?[speaker == .a ? 0 : 1] ?? 0 }
+
+    /// The speakers that play.
+    var playing: [Speaker] { channel == .mono ? speaker.map { [$0] } ?? [.a, .b] : [.a, .b] }
+
+    /// The crossover's row is there only while there is one to set, the speaker's while only one
+    /// plays, a level's while its speaker plays, and the bass's and the chimes' if the firmware has them. On a battery, the board's own
+    /// switch turns it off, so there's no power row.
     var modeRows: [ModeRow] {
-        [.output] + (channel == .twoWay ? [.crossover] : []) + [.karaoke, .leds] + (chime == nil ? [] : [.chimes]) + [.board, .guide]
+        var rows: [ModeRow] = [.output]
+        if channel == .mono, speaker != nil { rows.append(.speaker) }
+        if channel == .twoWay { rows.append(.crossover) }
+        if levels != nil { rows += playing.map { .level($0) } }
+        rows.append(.karaoke)
+        if lowBass != nil { rows.append(.lowBass) }
+        rows.append(.leds)
+        if chime != nil { rows.append(.chimes) }
+        if hasSwitch { rows.append(.power) }
+        return rows + [.board, .guide]
     }
 
     mutating func apply(_ p: BoardPatch) {
@@ -313,16 +389,26 @@ struct BoardState: Equatable {
         if let v = p.avail { available = Set(v) }
         if let v = p.xo { crossover = min(Crossover.range.upperBound, max(Crossover.range.lowerBound, v)) }
         if let v = p.ch { channel = v == .mono && p.ways == 2 ? .twoWay : v }
+        if let v = p.spk { speaker = v }
         if let v = p.src { power = v }
+        if let v = p.sw { canSwitch = v }
+        if let v = p.imax, v > 0 { mostAmps = v }
+        if let v = p.aud { music = v }
+        if let v = p.who { musicFrom = v }
         if let v = p.v { volts = v }
         if let v = p.i { amps = v }
+        if let v = p.ipk { peak = v }
         if let v = p.play { nowPlaying.isPlaying = v }
         if let v = p.title { nowPlaying.title = v }
         if let v = p.artist { nowPlaying.artist = v }
         if let v = p.album { nowPlaying.album = v }
         if let v = p.pos { nowPlaying.position = v }
         if let v = p.dur { nowPlaying.duration = v }
-        if let v = p.eq, v.count == 5 { eq = v.map { min(12, max(-12, $0)) } }
+        if let v = p.eqmax { eqMost = min(48, max(EQBands.step, v)) }
+        if let v = p.eq, v.count == 5 { eq = v.map { min(eqMost, max(-eqMost, $0)) } }
+        if let v = p.lbass { lowBass = min(100, max(0, v)) }
+        if let v = p.drv, v.count == 2 { levels = v.map { min(DriverLevel.range.upperBound, max(DriverLevel.range.lowerBound, $0)) } }
+        if let v = p.drvauto { levelsClamped = v }
         if let v = p.led { led = min(100, max(0, v)) }
         if let v = p.chime { chime = min(100, max(0, v)) }
         if let v = p.rel { takesReleases = v }
@@ -367,9 +453,18 @@ struct BoardPatch: Decodable {
     /// 2 when mono is split between a woofer and a tweeter, and where, in Hz.
     var ways: Int?
     var xo: Int?
+    var spk: Speaker?
     var src: PowerSource?
+    /// It can be switched on and off with `on`.
+    var sw: Bool?
     var v: Double?
+    /// The current: its mean, its peak over 10 seconds, and the most the board may draw.
     var i: Double?
+    var ipk: Double?
+    var imax: Double?
+    /// Whose music is connected, and that device's name if it isn't this phone.
+    var aud: MusicLink?
+    var who: String?
     var play: Bool?
     var title: String?
     var artist: String?
@@ -377,6 +472,12 @@ struct BoardPatch: Decodable {
     var pos: Double?
     var dur: Double?
     var eq: [Int]?
+    var eqmax: Int?
+    var lbass: Int?
+    /// The speakers' levels, whether the board lowered them, and how often it has so far.
+    var drv: [Int]?
+    var drvauto: Bool?
+    var clamps: Int?
     var led: Int?
     var chime: Int?
     var rel: Bool?
@@ -392,7 +493,7 @@ struct BoardPatch: Decodable {
     var ctldel: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case name, fw, on, vol, input = "in", avail, ch, ways, xo, src, v, i, play, title, artist, album, pos, dur, eq, led, chime, rel, karaoke
+        case name, fw, on, vol, input = "in", avail, ch, ways, xo, spk, src, sw, v, i, ipk, imax, aud, who, play, title, artist, album, pos, dur, eq, eqmax, lbass, drv, drvauto, clamps, led, chime, rel, karaoke
         case cal, calon, meas, sweep, fs
         case ctl, ctldel
     }
@@ -406,10 +507,22 @@ enum BoardCommand: Equatable {
     case channel(ChannelMode)
     /// The two-way crossover, in Hz.
     case crossover(Int)
+    case speaker(Speaker)
+    /// Out of standby, or into it. Its Bluetooth stays on, so that it can come back.
+    case power(Bool)
+    /// This copy of the app, and the address of the Bluetooth speaker its phone plays through, or
+    /// nothing. The board learns from it which phone's music to connect (BLE_PROTOCOL.md §4).
+    case phone(id: String, speaker: String)
+    /// Connect this phone's music.
+    case link
     case play, pause, next, previous
     /// Jump to this second of the track.
     case seek(Int)
     case eq([Int])
+    /// How much the bass comes up as the volume goes down.
+    case lowBass(Int)
+    /// The two speakers' own levels, in dB.
+    case levels([Int])
     case led(Int)
     /// The volume of the board's own sounds.
     case chime(Int)
@@ -437,12 +550,18 @@ enum BoardCommand: Equatable {
         case .input(let s): ["cmd": "in", "value": s.rawValue]
         case .channel(let c): ["cmd": "ch", "value": c.wire, "ways": c.ways]
         case .crossover(let hz): ["cmd": "xo", "value": hz]
+        case .speaker(let s): ["cmd": "spk", "value": s.rawValue]
+        case .power(let on): ["cmd": "on", "value": on]
+        case .phone(let id, let speaker): ["cmd": "phone", "id": id, "value": speaker]
+        case .link: ["cmd": "link"]
         case .play: ["cmd": "play"]
         case .pause: ["cmd": "pause"]
         case .next: ["cmd": "next"]
         case .previous: ["cmd": "prev"]
         case .seek(let t): ["cmd": "seek", "value": t]
         case .eq(let g): ["cmd": "eq", "value": g]
+        case .lowBass(let v): ["cmd": "lbass", "value": v]
+        case .levels(let v): ["cmd": "drv", "value": v]
         case .led(let v): ["cmd": "led", "value": v]
         case .chime(let v): ["cmd": "chime", "value": v]
         case .karaoke(let on): ["cmd": "karaoke", "value": on]

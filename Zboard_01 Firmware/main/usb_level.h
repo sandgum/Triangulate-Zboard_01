@@ -1,17 +1,21 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include "volume.h"
 
-// The computer's volume and mute, kept in step with the board's volume. One
-// board step is 0.5 dB, so 0 to 100 is -50 to 0 dB. USB counts in 1/256 dB.
-typedef struct { int value; bool muted, asked; } level_t;
+// The computer's volume and mute, kept in step with the board's volume. USB counts in 1/256 dB
+// and gets steps of half a decibel, from -50 dB, which is silent, to 0.
+#define LEVEL_LEAST (-50*256)
+typedef struct { int value; int16_t db; bool muted, asked; } level_t;
 
-static inline int16_t level_db(const level_t *l) { return (l->value-100)*128; }
+// What the computer set, so that it reads back what it wrote. After a change made on the board,
+// the board's own volume.
+static inline int16_t level_db(const level_t *l) { return l->db; }
 
 static inline void level_set(level_t *l, int16_t db)
 {
-    int value = 100 + db/128;
-    l->value = value < 0 ? 0 : value > 100 ? 100 : value;
+    l->db = db < LEVEL_LEAST ? LEVEL_LEAST : db > 0 ? 0 : db;
+    l->value = l->db == LEVEL_LEAST ? 0 : volume_percent(TOP+l->db/128);
     l->asked = true;
 }
 
@@ -34,6 +38,8 @@ static inline int level_take(level_t *l)
 static inline void level_report(level_t *l, int volume)
 {
     if (l->asked || volume == (l->muted ? 0 : l->value)) return;
+    int db = (volume_level(volume)-TOP)*128;
     l->value = volume;
+    l->db = db < LEVEL_LEAST ? LEVEL_LEAST : db;
     l->muted = false;
 }

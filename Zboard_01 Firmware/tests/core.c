@@ -1,6 +1,8 @@
 #include "blend.h"
 #include "buttons.h"
 #include "chime.h"
+#include "limit.h"
+#include "drivers.h"
 #include "dsp.h"
 #include "gate.h"
 #include "lights.h"
@@ -172,13 +174,45 @@ static void crossover(void)
     }
     assert(peak <= 3);
 
-    // The other modes leave the sound alone.
-    for (int o=STEREO; o<=MONO; o++) {
-        mix.output = o;
+    // Stereo leaves the sound alone. Plain mono plays on the one speaker that was chosen.
+    for (int s=0; s<3; s++) {
+        mix.output = s < 2 ? MONO : STEREO;
+        mix.speaker = s;
         dsp_setup(&d,&mix);
         int16_t x[] = {1234,-4321};
         dsp_output(&d,x,1);
-        assert(x[0]==1234 && x[1]==-4321);
+        assert(x[0]==(s == 1 ? 0 : 1234) && x[1]==(s == 0 ? 0 : -4321));
+    }
+
+    // Changing speakers fades both over, without a click. The measurement stays on one too.
+    mix.output = MONO;
+    mix.speaker = 0;
+    dsp_setup(&d,&mix);
+    int last[2] = {0}, jump = 0;
+    for (int i=0; i<9600; i++) {
+        int16_t x[2];
+        x[0] = x[1] = (int16_t)lroundf(16000*sinf(6.2831853f*110*i/48000));
+        if (i == 5000) {
+            mix.speaker = 1;
+            dsp_update(&d,&mix);
+        }
+        dsp_process(&d,x,NULL,1);
+        dsp_output(&d,x,1);
+        for (int side=0; side<2; side++) {
+            if (abs(x[side]-last[side]) > jump) jump = abs(x[side]-last[side]);
+            last[side] = x[side];
+        }
+        if (i < 5000) assert(!x[1]);
+        if (i > 5500) assert(!x[0]);
+    }
+    assert(jump < 300); // the tone alone moves by 230
+    mix.measure = 1;
+    dsp_setup(&d,&mix);
+    for (int i=0; i<4800; i++) {
+        int16_t x[2] = {0};
+        dsp_process(&d,x,NULL,1);
+        dsp_output(&d,x,1);
+        assert(!x[0]);
     }
 }
 
@@ -203,14 +237,48 @@ static void switching(void)
     assert(worst < 500); // the tone alone moves by 230
 }
 
+static void master_volume(void)
+{
+    assert(volume_level(0)==0 && volume_level(1)==7 && volume_level(100)==TOP);
+    assert(volume_level(50)==TOP-20 && volume_level(25)==TOP-40); // half as loud is 10 dB
+    for (int v=1; v<=100; v++) {
+        assert(volume_level(v)>=volume_level(v-1));
+        assert(abs(volume_percent(volume_level(v))-v)<=2); // half a decibel is 3.5% of it
+    }
+    assert(volume_percent(0)==0 && volume_percent(TOP)==100);
+    assert(even_level(0)==0 && even_level(50)==TOP-50 && even_level(100)==TOP); // the chimes stay as they were
+    // A board that restarts for this update comes back as loud as it was.
+    for (int old=20; old<=100; old++) assert(abs(volume_level(volume_percent(even_level(old)))-even_level(old))<=2);
+
+    assert(bass_boost(100,100)==0 && bass_boost(10,0)==0);
+    assert(fabsf(bass_boost(50,50)-4.8f)<.01f && fabsf(bass_boost(25,50)-9.6f)<.01f);
+    for (int strength=0; strength<=100; strength+=10) for (int v=1; v<=100; v++) {
+        float up=bass_boost(v,strength), down=(TOP-volume_level(v))*.5f;
+        assert(up>=0 && up<=BASS_MOST && up<=down); // never above the bass at full volume
+        assert(bass_boost(v-1,strength)>=up); // and never less as it gets quieter
+    }
+}
+
 static void computer_volume(void)
 {
-    level_t l = {.value=25};
-    assert(level_take(&l)==-1 && level_db(&l)==-37.5*256);
-    for (int v=0; v<=100; v++) { // every board step survives the round trip
-        level_t there={.value=v}, back={0};
+    level_t l = {.db=LEVEL_LEAST};
+    assert(level_take(&l)==-1);
+    level_report(&l,25);
+    assert(level_db(&l)==-20*256 && level_take(&l)==-1);
+    for (int v=4; v<=100; v++) { // every board step survives the round trip, but for what rounds
+        level_t there={0}, back={0};
+        level_report(&there,v);
         level_set(&back,level_db(&there));
-        assert(back.value==v);
+        assert(abs(back.value-v)<=2 && back.db==there.db);
+    }
+    int last=-1;
+    for (int db=LEVEL_LEAST; db<=0; db+=128) { // the computer reads back what it set
+        level_t there={0};
+        level_set(&there,db);
+        assert(level_db(&there)==db);
+        int v=level_take(&there);
+        assert(v>=last && v-last<=4);
+        last=v;
     }
     level_set(&l,0);
     assert(level_take(&l)==100 && level_take(&l)==-1);
@@ -219,29 +287,109 @@ static void computer_volume(void)
     level_set(&l,INT16_MAX);
     assert(level_take(&l)==100);
 
-    level_set(&l,-30*256);
-    assert(level_take(&l)==40);
-    level_report(&l,40);
+    level_set(&l,-10*256);
+    assert(level_take(&l)==50);
+    level_report(&l,50);
     level_mute(&l,true);
     assert(level_take(&l)==0);
     level_report(&l,0); // the board now shows 0
-    assert(l.muted && l.value==40);
+    assert(l.muted && l.value==50);
     level_mute(&l,false);
-    assert(level_take(&l)==40);
+    assert(level_take(&l)==50);
 
     level_set(&l,-50*256); // slider at the bottom, not muted
     assert(level_take(&l)==0);
     level_report(&l,0);
-    level_set(&l,-45*256);
-    assert(level_take(&l)==10);
+    level_set(&l,-20*256);
+    assert(level_take(&l)==25);
 
     level_mute(&l,true);
     level_take(&l);
     level_report(&l,5); // a button on the board unmutes
     assert(!l.muted && l.value==5);
-    level_set(&l,-20*256);
+    level_set(&l,-10*256);
     level_report(&l,5); // too late, the computer has asked again
-    assert(level_take(&l)==60);
+    assert(level_take(&l)==50);
+}
+
+// How loud a tone comes out of the EQ and the bass, in dB, played `down` dB under full scale.
+static float lift(const mix_t *mix, float hz, float down, float fade, int *worst)
+{
+    static dsp_t d;
+    dsp_setup(&d,mix);
+    d.fade[0] = d.fade[1] = fade;
+    double sum = 0;
+    float peak = 32767*powf(10,-down/20);
+    for (int i=0; i<96000; i++) {
+        int16_t x[2];
+        x[0] = x[1] = (int16_t)lroundf(peak*sinf(6.2831853f*fmodf(hz*i/mix->rate,1)));
+        dsp_process(&d,x,NULL,1);
+        if (i < 48000) continue;
+        sum += (double)x[0]*x[0];
+        if (worst && abs(x[0]) > *worst) *worst = abs(x[0]);
+    }
+    return 10*log10(sum/48000/(peak*peak/2)+1e-12);
+}
+
+static void deep_bass(void)
+{
+    // What ISO 226 has the ear lose as an 85 dB sound gets 20 and 33 dB quieter.
+    static const float ear[][3] = {{31.5f,9.5f,15.5f},{63,7.6f,12.4f},{100,6.2f,10.1f},{200,4,6.5f},{400,1.8f,2.9f},{1000,0,0}};
+    mix_t mix = {.rate=48000,.active=true};
+    for (int i=0; i<6; i++) for (int k=0; k<2; k++) {
+        mix.bass = bass_boost(k ? 10 : 25,50);
+        assert(fabsf(lift(&mix,ear[i][0],30,1,NULL)-ear[i][k+1]) < 1.1f);
+    }
+    // The room it asks for is enough: nothing clips however far the bands are up.
+    unsigned seed = 7;
+    for (int n=0; n<60; n++) {
+        for (int b=0; b<5; b++) {
+            seed = seed*1664525u+1013904223u;
+            mix.eq[b] = (int)((seed>>8)%25)*2-24;
+        }
+        mix.bass = n%3*12;
+        mix.rate = n%2 ? 44100 : 48000;
+        mix.correction = (correction_t){.n=2,.pre=n%4,.peak={{150,4,6},{3000,2,-5}}};
+        float most = dsp_boost(&mix), hz = 25*powf(700,n/59.f);
+        assert(most >= 0 && most < 24*2+24+12);
+        float up = lift(&mix,hz,most+3,1,NULL); // through every filter, as it would be with room
+        assert(up <= most+.3f);
+    }
+    mix = (mix_t){.rate=48000,.active=true,.eq={24,24,24,24,24}};
+    assert(dsp_boost(&mix) > 24);
+    mix = (mix_t){.rate=48000,.active=true,.eq={-24,-24,-24,-24,-24}};
+    assert(dsp_boost(&mix) == 0);
+
+    // Without room, the limiter turns a tone down instead of clipping it.
+    mix = (mix_t){.rate=48000,.active=true,.eq={24}};
+    int worst = 0;
+    float up = lift(&mix,60,6,1,&worst);
+    assert(worst <= 32768 && fabsf(up-6) < .15f);
+    // The volume that makes the room comes before the limiter, so with it nothing is lost.
+    worst = 0;
+    up = lift(&mix,60,6,powf(10,-dsp_boost(&mix)/20),&worst);
+    assert(worst < 17000 && fabsf(up) < .5f);
+
+    // Turning the volume moves the bass without a click.
+    static dsp_t d;
+    mix = (mix_t){.rate=48000,.active=true};
+    dsp_setup(&d,&mix);
+    int before = 0, most = 0;
+    for (int i=0; i<96000; i++) {
+        if (i%2880 == 0 && i) { // as often as the app sends it
+            mix.bass = bass_boost(100-i/2880*3,100);
+            dsp_update(&d,&mix);
+        }
+        static int16_t x[256];
+        int at = i%128;
+        if (!at) {
+            for (int k=0; k<128; k++) x[2*k] = x[2*k+1] = (int16_t)lroundf(1500*sinf(6.2831853f*50*fmodf((i+k)/48000.f,1)));
+            dsp_process(&d,x,NULL,128);
+        }
+        if (i && abs(x[2*at]-before) > most) most = abs(x[2*at]-before);
+        before = x[2*at];
+    }
+    assert(most < 1500*powf(10,BASS_MOST/20)*6.2831853f*50/48000*1.2f);
 }
 
 static lights_t lights;
@@ -382,7 +530,8 @@ static void sounds(void)
                 sum += last;
                 if (last) end = i+k;
             }
-            if (i+128 < rate*.14f) assert(!peak); // the amplifier is still starting
+            // The amplifier is still starting, except for the power-off sound.
+            if (i+128 < rate*.14f && chime != CHIME_OFF) assert(!peak);
         }
         assert(peak > 3000 && peak < 10400);    // subtle, -10 dBFS at the most
         assert(step < 800);                     // and free of clicks
@@ -422,9 +571,9 @@ static blend_t blend;
 static int depth, quietest; // blocks in the queue, and the deepest dip in the music, in half decibels
 static unsigned made, played;
 
-static float volts(int volume) { return volume ? powf(10,(volume-100)/40.f) : 0; }
+static float volts(int volume) { return volume ? powf(10,(volume-TOP)/40.f) : 0; }
 
-static void block(int volume, int chime)
+static void block(int volume, int room, int chime)
 {
     for (; (int)(made-played) >= depth; played++) { // sounds at the volume of this moment
         const float amp = volts(blend.amp), music = amp*queue[played%PAST].music, bell = amp*queue[played%PAST].bell;
@@ -435,51 +584,55 @@ static void block(int volume, int chime)
             if (dip > quietest) quietest = dip;
         }
     }
-    int amp = blend_amp(&blend,volume,chime,made-played+1);
-    assert(amp >= 0 && amp <= 100);
+    int amp = blend_amp(&blend,volume,room,chime,made-played+1);
+    assert(amp >= 0 && amp <= TOP);
     blend.amp = amp;
     // The oldest one is sounding while the register changes.
     if (made != played) assert(volts(amp)*queue[played%PAST].music <= volts(queue[played%PAST].volume)*1.0001f);
     float music[2], bell[2];
     float last = blend.music;
-    blend_block(&blend,volume,chime,music,bell);
+    blend_block(&blend,volume,room,chime,music,bell);
     assert(music[0] == last && music[1] >= 0 && music[1] <= 1 && bell[1] >= 0 && bell[1] <= 1);
     queue[made++%PAST] = (queued_t){volume,chime,music[1],bell[1]};
 }
 
 static void blending(void)
 {
-    static const int volumes[] = {0,1,5,25,50,80,100};
-    for (int d=1; d<=8; d++) for (int v=0; v<7; v++) for (int c=0; c<7; c++) {
-        int volume = volumes[v], chime = volumes[c], top = volume > chime ? volume : chime;
+    static const int volumes[] = {0,7,30,65,90,120,TOP}, rooms[] = {0,13,60};
+    for (int d=1; d<=8; d++) for (int v=0; v<7; v++) for (int c=0; c<7; c++) for (int r=0; r<3; r++) {
+        int volume = volumes[v], chime = volumes[c], room = rooms[r];
+        int alone = blend_top(volume,room,0), top = blend_top(volume,room,chime);
+        assert(alone <= TOP && top >= chime && (!volume ? !alone : alone >= volume));
         depth = d;
         made = played = 0;
-        blend_reset(&blend,volume);
-        for (int i=0; i<20; i++) block(volume,0);
-        assert(blend.amp==volume && !blend.cut && blend.music==1);
+        assert(blend_reset(&blend,volume,room) == alone);
+        for (int i=0; i<20; i++) block(volume,room,0);
+        assert(blend.amp==alone && blend.cut==alone-volume);
         quietest = 0;
-        for (int i=0; i<48; i++) block(volume,chime); // before the first sound of any chime
+        for (int i=0; i<48; i++) block(volume,room,chime); // before the first sound of any chime
         assert(blend.amp==top);
         assert(fabsf(volts(blend.amp)*blend.chime-volts(chime)) < 1e-5f); // exactly its own volume
         assert(!volume || fabsf(volts(blend.amp)*blend.music-volts(volume)) < 1e-5f);
-        for (int i=0; i<300; i++) block(volume,0);
-        assert(blend.amp==volume && !blend.cut && blend.music==1);
-        assert(quietest <= 9); // 4.5 dB, for a few blocks
+        for (int i=0; i<300; i++) block(volume,room,0);
+        assert(blend.amp==alone && blend.cut==alone-volume);
+        assert(!volume || fabsf(volts(blend.amp)*blend.music-volts(volume)) < 1e-5f);
+        assert(quietest <= 7); // 3.5 dB, for a few blocks
     }
-    // Any volume, any chime setting and any timing, all changing at once.
+    // Any volume, any chime setting, any boost and any timing, all changing at once.
     unsigned seed = 1;
-    int volume = 25, chime = 50, sounding = 0;
+    int volume = 65, chime = 90, room = 0, sounding = 0;
     made = played = 0;
-    blend_reset(&blend,volume);
+    blend_reset(&blend,volume,room);
     for (int i=0; i<2000000; i++) {
         seed = seed*1664525u+1013904223u;
         unsigned r = seed>>8;
-        if (r%23 == 0) volume = r/23%3 ? r/69%101 : 0;
-        if (r%31 == 0) chime = r/31%101;
+        if (r%23 == 0) volume = r/23%3 ? r/69%(TOP+1) : 0;
+        if (r%31 == 0) chime = r/31%(TOP+1);
+        if (r%43 == 0) room = r/43%3 ? r/129%100 : 0;
         if (r%61 == 0) sounding = 60;
         if (r%7 == 0) depth = 1+r/7%8;
         if (sounding) sounding--;
-        block(volume,sounding ? chime : 0);
+        block(volume,room,sounding ? chime : 0);
     }
 }
 
@@ -539,11 +692,196 @@ static void line_gate(void)
     assert(out[0]==32767 && out[1]==-32768);
 }
 
+// The board's supply, U5, the capacitors, the amplifier and two speakers, in steps of 10 us.
+// Returns how long U5 was over its lowest possible limit at a stretch, in ms. It acts after 5.1.
+static int too_loud; // by how much, as the board would take it, in half decibels
+static unsigned cuts;
+static float overload(int step, float ohm, int volume, float hz, bool square, bool limited, int *ended)
+{
+    static limit_t l;
+    static float queue[50];
+    limit_init(&l);
+    if (limited) limit_set(&l,fuse_safe(step,fuse_steps[step]));
+    float bus = 14.8f, held = volume, target = volume, sum = 0, reading = 0;
+    int over = 0, longest = 0, count = 0, due = -1, next = 0;
+    bool again = false;
+    for (int i=0; i<50; i++) queue[i] = volume;
+    for (int k=0; k<800000; k++) {
+        if (k%2 == 0) held += fminf(1,fmaxf(-1,target-held)); // half a decibel a sample
+        float now = queue[k%50]; // half a millisecond in the amplifier
+        queue[k%50] = held;
+        float x = k < 10000 ? 0 : sinf(6.2831853f*fmodf(hz*(k-10000)*1e-5f,1));
+        if (square) x = x > 0 ? 1 : x < 0 ? -1 : 0;
+        float out = fminf(bus,fmaxf(-bus,29.5f*x*(now > 0 ? powf(10,(now-TOP)/40) : 0)));
+        float supply = fmaxf(0,(14.9f-bus)/.12f), low = .89f*fuse_steps[step];
+        over = supply > low ? over+1 : 0;
+        if (over > longest) longest = over;
+        if (over > 510) supply = fminf(supply,low);
+        bus = fmaxf(0,bus+(supply-.08f-2*out*out/ohm/.9f/fmaxf(1,bus))*1e-5f/700e-6f);
+        if (k%28 < 14) sum += supply, count++;
+        else if (count) {
+            reading = sum/count;
+            sum = count = 0;
+            if (limited && reading > l.most && due < 0) due = k+15; // the alert pin
+        }
+        if (k%100 == 0 && due < 0) due = k+15;
+        if (due == k) next = limit_sample(&l,k*10u+4290000000u,reading,volume); // the clock wraps
+        if (due >= 0 && k == due+12) {
+            target = next < volume ? next : volume;
+            again = !again && reading > l.most;
+            due = again ? k+10 : -1; // an overload is read twice
+        }
+    }
+    *ended = l.ceiling;
+    too_loud = limit_over(&l);
+    cuts = l.cuts;
+    return longest/100.f;
+}
+
+static bool same(drivers_t d, int a, int b, int clamped)
+{
+    return d.db[0] == a && d.db[1] == b && d.clamped == clamped;
+}
+
+static void driver_levels(void)
+{
+    // Each limit that the board can have gets its own set.
+    const float limits[] = {fuse_safe(0,0),fuse_safe(1,2.25f),fuse_safe(1,3),fuse_safe(2,3.5f),fuse_safe(3,5)};
+    for (int i=0; i<DRIVER_SETS; i++) assert(driver_set(limits[i]) == i);
+
+    drivers_t d = {0};
+    assert(driver_top((int8_t[]){-3,-7},STEREO,0) == -3 && driver_top((int8_t[]){-3,-7},TWO_WAY,1) == -3);
+    assert(driver_top((int8_t[]){-3,-7},MONO,0) == -3 && driver_top((int8_t[]){-3,-7},MONO,1) == -7);
+    assert(driver_level(TOP,-3) == TOP-6 && driver_level(7,-30) == 1 && !driver_level(0,-3));
+    assert(!driver_clamp(&d,STEREO,0,100,100) && !driver_clamp(&d,STEREO,0,0,0) && same(d,0,0,0));
+    assert(driver_clamp(&d,STEREO,0,100,97) && same(d,-2,-2,1)); // 1.5 dB over
+    assert(driver_clamp(&d,TWO_WAY,0,100,98) && same(d,-3,-3,1));
+    assert(driver_clamp(&d,MONO,1,100,90) && same(d,-3,-8,1)); // only the one that plays
+    assert(driver_clamp(&d,STEREO,0,TOP,0) && same(d,DRIVER_LEAST,DRIVER_LEAST,1));
+    assert(!driver_clamp(&d,STEREO,0,TOP,0));
+
+    // A new power supply keeps the balance, and gives back what a weaker one took.
+    drivers_t sets[DRIVER_SETS] = {[1]={{0,-4},0,1}};
+    driver_move(sets,1,0);
+    assert(same(sets[0],0,-4,0));
+    assert(driver_clamp(&sets[0],TWO_WAY,0,TOP,TOP-9) && same(sets[0],-5,-9,1));
+    driver_move(sets,0,1);
+    assert(same(sets[1],0,-4,0)); // its own
+    driver_move(sets,0,2);
+    assert(same(sets[2],0,-4,0) && !sets[2].used);
+    sets[1] = (drivers_t){{-6,-8},0,1}; // quieter by choice
+    driver_move(sets,1,2);
+    assert(same(sets[2],-6,-8,0));
+
+    // Music that is too much for the supply: once the levels are down, it fits, and they are not
+    // down by more than it takes.
+    int ended;
+    for (int step=0; step<2; step++) for (int ohm=4; ohm<=8; ohm*=2) for (int hz=35; hz<=75; hz+=20)
+        for (int square=0; square<2; square++) for (int volume=TOP-12; volume<=TOP; volume+=6) {
+            overload(step,ohm,volume,hz,square,true,&ended);
+            if (!cuts) { assert(!too_loud); continue; }
+            drivers_t own = {0};
+            int level = volume, rounds = 0;
+            while (cuts) {
+                assert(++rounds == 1 && driver_clamp(&own,STEREO,0,level,level-too_loud));
+                level = driver_level(volume,driver_top(own.db,STEREO,0));
+                overload(step,ohm,level,hz,square,true,&ended);
+            }
+            overload(step,ohm,level+2,hz,square,true,&ended); // a single decibel more
+            assert(cuts);
+        }
+
+    // One wild reading turns the sound down for a moment, but it is not remembered.
+    limit_t l;
+    limit_init(&l);
+    limit_set(&l,2);
+    for (uint32_t us=0, at=TOP; us<6000000; us+=1000)
+        at = limit_sample(&l,us,us == 3000 ? 40 : .1f+1.8f*powf(10,((int)at-TOP)/20.f),TOP);
+    assert(l.cuts == 1 && !limit_over(&l));
+}
+
+// Two speakers at levels of their own: each comes out as much quieter as it should.
+static void driver_balance(void)
+{
+    static dsp_t d;
+    static int16_t sound[2*48000];
+    for (int out=STEREO; out<=TWO_WAY; out++) for (int b=-30; b<=0; b+=5) for (int a=-30; a<=0; a+=5) {
+        mix_t mix = {.rate=48000,.active=true,.output=out,.crossover=3000,.speaker=1,.driver={a,b}};
+        dsp_setup(&d,&mix);
+        double sum[2] = {0};
+        for (int i=0; i<48000; i++) sound[2*i] = sound[2*i+1] =
+            (int16_t)lroundf(9000*(sinf(6.2831853f*200*i/48000)+sinf(6.2831853f*15000*i/48000)));
+        dsp_process(&d,sound,NULL,48000);
+        dsp_output(&d,sound,48000);
+        for (int i=4800; i<48000; i++) for (int side=0; side<2; side++) sum[side] += (double)sound[2*i+side]*sound[2*i+side];
+        int top = driver_top(mix.driver,out,1);
+        for (int side=0; side<2; side++) {
+            if (out == MONO && side == 0) { assert(!sum[0]); continue; }
+            double whole = 9000.*9000/2*43200*(out == TWO_WAY ? 1 : 2);
+            assert(fabs(10*log10(sum[side]/whole)-(mix.driver[side]-(out == MONO ? mix.driver[side] : top))) < .1);
+        }
+        // A change of level fades instead of clicking.
+        if (out == STEREO && a == 0 && b == 0) {
+            mix.driver[1] = -20;
+            dsp_update(&d,&mix);
+            for (int i=0; i<960; i++) sound[2*i] = sound[2*i+1] = 10000;
+            dsp_process(&d,sound,NULL,960);
+            dsp_output(&d,sound,960);
+            for (int i=1; i<960; i++) assert(sound[2*i] == 10000 && abs(sound[2*i+1]-sound[2*i-1]) < 40);
+            assert(abs(sound[2*959+1]-1000) <= 1);
+        }
+    }
+}
+
+static void power(void)
+{
+    // U5 never gets more than the contract, but 3 A may use the setting that is nominally 3.02.
+    assert(fuse_step(0) == 0 && fuse_step(1.5f) == 0 && fuse_step(2.99f) == 1 && fuse_step(3) == 1);
+    assert(fuse_step(3.25f) == 1 && fuse_step(4.7f) == 2 && fuse_step(5) == 3 && fuse_step(NAN) == 0);
+    for (int i=0; i<FUSE_STEPS; i++) assert(fuse_safe(i,5) < .89f*fuse_steps[i] && fuse_safe(i,1) < 1);
+
+    int ended;
+    assert(overload(0,4,TOP,50,false,false,&ended) > 50); // what happened before there was a limit
+    for (int step=0; step<FUSE_STEPS; step++) for (int ohm=4; ohm<=8; ohm*=2)
+        for (int volume=TOP-30; volume<=TOP; volume+=30) for (int square=0; square<2; square++) {
+            float hz = 35+step*15, longest = overload(step,ohm,volume,hz,square,true,&ended);
+            assert(longest < 4);
+            assert(volume < TOP ? ended == TOP : ended > TOP-50); // quiet music is left alone
+        }
+
+    // Once the music is quieter, the volume comes back.
+    limit_t l;
+    limit_init(&l);
+    limit_set(&l,2.5f);
+    uint32_t us = 0;
+    assert(limit_sample(&l,us,4,TOP) < TOP && limit_sample(&l,us+100,4,TOP) == l.ceiling);
+    int low = l.ceiling;
+    for (; us<1000000; us+=1000) assert(limit_sample(&l,us,.5f,TOP) == low);
+    for (; us<20000000; us+=1000) {
+        int before = l.ceiling, ceiling = limit_sample(&l,us,.5f,TOP);
+        assert(ceiling == before || ceiling == before+1);
+    }
+    assert(l.ceiling == TOP);
+    limit_sample(&l,us,4,0); // muted, so turning down would do nothing
+    assert(l.ceiling == TOP);
+
+    meter_t m = {0};
+    for (uint32_t ms=4294960000u, i=0; i<30000; i++, ms++) { // the clock wraps here too
+        meter_sample(&m,ms,i == 12000 ? 3 : i < 20000 ? 1 : 0);
+        if (i > 12000 && i < 21400) assert(meter_peak(&m) == 3);
+        if (i == 19000) assert(fabsf(meter_mean(&m)-1) < .01f);
+        if (i > 25100) assert(meter_mean(&m) == 0);
+        if (i > 22100 && i < 29000) assert(meter_peak(&m) == 1);
+    }
+}
+
 int main(void)
 {
     gestures();
+    master_volume();
     computer_volume();
     audio();
+    deep_bass();
     crossover();
     switching();
     animations();
@@ -551,5 +889,8 @@ int main(void)
     blending();
     versions();
     line_gate();
-    puts("Gesture, volume, DSP, light, sound, blend, version and line-in checks passed");
+    power();
+    driver_levels();
+    driver_balance();
+    puts("Gesture, volume, DSP, bass, light, sound, blend, version, line-in, power and driver checks passed");
 }

@@ -228,6 +228,10 @@ struct CardPose: Equatable {
     /// Further in, level with what the system shows over the card's side (the iPhone Duo's
     /// camera and status bar).
     var aside = EdgeInsets()
+    /// The top line's: beside the camera, and level with it.
+    var head = EdgeInsets()
+    /// The same with a button at its end, which needs more room than text does beside the status bar.
+    var headButton: EdgeInsets { head + EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: min(8, head.trailing)) }
 }
 
 /// Where a card's pose comes from. The environment holds this, which stays the same through a

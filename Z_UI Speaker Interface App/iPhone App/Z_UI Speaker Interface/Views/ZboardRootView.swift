@@ -200,6 +200,7 @@ struct ZboardRootView: View {
         }
         // Each time the app opens it looks for newer firmware for the board.
         .onChange(of: scenePhase, initial: true) { _, now in if now == .active { store.updates.appOpened() } }
+        .onChange(of: musicNote) { if updateTitle == nil { bannerAway = false } }
         .onChange(of: updateTitle) { _, title in
             bannerAway = false
             if title == nil { return }
@@ -267,6 +268,10 @@ struct ZboardRootView: View {
                 }
             }
             if LaunchOptions.karaoke { store.state.karaoke = true }
+            if let music = LaunchOptions.music {
+                store.state.music = music
+                store.state.musicFrom = music == .other ? "Pixel 10 Pro" : ""
+            }
             if let output = LaunchOptions.output { store.state.channel = output }
             if LaunchOptions.pullTest {
                 Task {
@@ -409,7 +414,7 @@ struct ZboardRootView: View {
                     .position(x: l.card.midX, y: l.card.midY)
                 // As wide as the card's own text, so none of it shows beside the banner, and a little
                 // further from the status bar than that has to be.
-                let clear = l.content + l.aside + EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: l.aside.trailing > 0 ? 8 : 0)
+                let clear = l.content + l.head + EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: l.head.trailing > 0 ? 8 : 0)
                 banner(width: l.card.width - clear.leading - clear.trailing, push: end.pull)
                     .padding(.top, clear.top)
                     .frame(width: l.card.width - clear.leading - clear.trailing)
@@ -462,6 +467,7 @@ struct ZboardRootView: View {
             pose.radii = l.radii
             pose.content = l.content
             pose.aside = l.aside
+            pose.head = l.head
         }
         return pose
     }
@@ -722,15 +728,28 @@ struct ZboardRootView: View {
 
     private var updateTitle: String? { store.updates.words?.title }
 
+    /// Z_UI is connected and this phone's music isn't: worth saying, unless it's on its way.
+    private var musicNote: MusicLink? { store.musicMissing.flatMap { $0 == .joining ? nil : $0 } }
+
+    /// The board lowered the speakers' levels, and that hasn't been put away.
+    private var clampNote: ClampNotes.Note? { store.clampNotes.note }
+
     /// What's happening with the board's firmware, over the top of the Now Playing card: on the
     /// others it would hide rows in use, and the Mode card's Board row says it. Tap it for the
     /// board sheet, or flick it up to put it away.
-    /// The words about the click wheel come here too, on a card that's pulled along `push`.
+    /// Speakers whose levels the board has lowered come here too, and whose music the board has if it isn't this
+    /// phone's, and the words about the click wheel, on a card that's pulled along `push`.
     @ViewBuilder private func banner(width: CGFloat, push: Axis? = nil) -> some View {
-        let shown = updateTitle != nil && !bannerAway && !showDevices && view == .play
+        let open = !showDevices && view == .play
+        let update = updateTitle != nil && !bannerAway && open
+        let clamp = !update && open ? clampNote : nil
+        let music = musicNote != nil && !bannerAway && open
+        let shown = update || clamp != nil || music
         ZStack {
             if shown {
-                UpdateStrip(updates: store.updates)
+                Group {
+                    if update { UpdateStrip(updates: store.updates) } else if let clamp { ClampStrip(note: clamp, state: store.state) } else { MusicStrip() }
+                }
                     .padding(.horizontal, Z.rowTextInset)
                     .padding(.vertical, 12)
                     .frame(width: width)
@@ -738,16 +757,25 @@ struct ZboardRootView: View {
                     // Tinted, so the artwork and the card's own words don't show through its text.
                     .glassEffect(.regular.tint(Z.page.opacity(0.75)), in: .rect(cornerRadius: Z.rowHeight / 2))
                     .offset(y: min(0, bannerPull))
-                    .onTapGesture { showDevices = true }
+                    .onTapGesture {
+                        // The board sheet has nothing to add about the levels.
+                        if clamp != nil { putBannerAway(clamp: true) } else { showDevices = true }
+                    }
                     .gesture(DragGesture(minimumDistance: 8)
                         .onChanged { bannerPull = $0.translation.height }
                         .onEnded { g in
                             withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) {
-                                if g.predictedEndTranslation.height < -40 { putBannerAway() }
+                                if g.predictedEndTranslation.height < -40 { putBannerAway(clamp: clamp != nil) }
                                 bannerPull = 0
                             }
                         })
-                    .accessibilityAction(named: "Dismiss") { putBannerAway() }
+                    .accessibilityAction(named: "Dismiss") { putBannerAway(clamp: clamp != nil) }
+                    // It has said what it had to. The Mode card keeps showing the levels.
+                    .task(id: clamp) {
+                        guard clamp != nil, LaunchOptions.clamp == nil else { return }
+                        try? await Task.sleep(for: .seconds(20))
+                        if !Task.isCancelled { putBannerAway(clamp: true) }
+                    }
                     .transition(.move(edge: .top).combined(with: .opacity))
             } else if hinting, let push {
                 WheelHint(push: push)
@@ -761,13 +789,14 @@ struct ZboardRootView: View {
             }
         }
         .animation(.spring(response: 0.46, dampingFraction: 0.84), value: shown)
+        .animation(.spring(response: 0.46, dampingFraction: 0.84), value: clamp)
         .animation(.spring(response: 0.46, dampingFraction: 0.84), value: hinting)
     }
 
     /// The app first opens with the wheel out of the way. Once the setup guide is done, and the board
     /// sheet it leads to is put away, a few words say that it's there, and how to bring it out.
     private var wheelHintDue: Bool {
-        !wheelHinted && !store.guiding && pull.expanded && view == .play && !showDevices && !showRoom && updateTitle == nil
+        !wheelHinted && !store.guiding && pull.expanded && view == .play && !showDevices && !showRoom && updateTitle == nil && musicNote == nil && clampNote == nil
     }
 
     /// The setup guide is done: on to finding its board, unless one is connected already. The words
@@ -804,9 +833,13 @@ struct ZboardRootView: View {
         }
     }
 
-    private func putBannerAway() {
+    private func putBannerAway(clamp: Bool) {
+        if clamp {
+            store.putClampNoteAway()
+            return
+        }
         bannerAway = true
-        store.updates.dismiss()
+        if updateTitle != nil { store.updates.dismiss() }
     }
 
     /// The four cards, each its own glass card, side by side. Drag sideways and the strip
@@ -858,6 +891,11 @@ struct ZboardRootView: View {
         case .play:
             NowPlayingScreen(np: store.nowPlaying, artwork: store.artwork, hint: store.nothingPlayingHint,
                              karaoke: store.state.karaoke, status: statusText, trackForward: trackForward,
+                             power: store.hasSwitch ? store.state.isOn : nil,
+                             onPower: {
+                                 hThunk += 1
+                                 withAnimation(Self.wheelEase) { store.setPower(!store.state.isOn) }
+                             },
                              isMoving: { pull.moving },
                              onTap: isExpanded(.play) ? {
                                  hTap += 1
@@ -865,9 +903,10 @@ struct ZboardRootView: View {
                              } : nil)
         case .input:
             InputScreen(active: store.state.input, available: store.state.available,
+                        music: store.state.music == nil ? nil : store.musicSource,
                         cursor: inputCursor, motion: view == .input ? motion : nil) { index in tapInput(index) }
         case .eq:
-            EQScreen(gains: store.state.eq, band: eqBand,
+            EQScreen(gains: store.state.eq, most: store.state.eqMost, band: eqBand,
                      onBand: { band in
                          guard band != eqBand else { return }
                          hTap += 1
@@ -952,6 +991,13 @@ struct ZboardRootView: View {
     /// Where the sound comes from, for the Now Playing card: "Demo · BT · Stereo".
     private var statusText: String {
         let base = "\(store.state.input.short) · \(store.state.channel.short)"
+        if !store.state.isOn, store.status != .offline { return "Board off" }
+        switch store.musicMissing {
+        case .other: return "From " + store.musicSource
+        case .joining: return "Connecting music…"
+        case .off, .pair: return "Music not connected"
+        case .this, nil: break
+        }
         switch store.status {
         case .demo: return "Demo · " + base
         case .connecting: return "Connecting…"
@@ -968,7 +1014,7 @@ struct ZboardRootView: View {
         switch shownLink {
         case .demo: "DEMO"
         case .connecting: "CONNECTING"
-        case .connected: "CONNECTED"
+        case .connected: !store.state.isOn ? "OFF" : store.musicMissing == nil ? "CONNECTED" : "CONTROL ONLY"
         case .offline: "OFFLINE"
         }
     }
@@ -978,7 +1024,13 @@ struct ZboardRootView: View {
         switch store.status {
         case .demo: "Demo board"
         case .connecting: "Connecting…"
-        case .connected: store.state.name
+        case .connected:
+            switch store.musicMissing {
+            case .other: "Music from " + store.musicSource
+            case .joining: "Connecting music…"
+            case .off, .pair: "Control only"
+            case .this, nil: store.state.name
+            }
         case .offline: "Not connected"
         }
     }
@@ -1003,9 +1055,10 @@ struct ZboardRootView: View {
                 }
             }
             switch modeRow(modeCursor) {
-            case .output: return "SWAP"
+            case .output, .speaker: return "SWAP"
+            case .power: return store.state.isOn ? "TURN OFF" : "TURN ON"
             case .karaoke: return store.state.karaoke ? "TURN OFF" : "TURN ON"
-            case .crossover, .leds, .chimes: return editing ? "DONE" : "EDIT"
+            case .crossover, .level, .lowBass, .leds, .chimes: return editing ? "DONE" : "EDIT"
             case .guide: return "REPLAY"
             case .board, nil: return "BOARDS"
             }
@@ -1056,8 +1109,12 @@ struct ZboardRootView: View {
             } else {
                 switch modeRow(modeCursor) {
                 case .output: "Output \(store.state.channel.name)"
+                case .speaker: "Playing on \((store.state.speaker ?? .a).name)"
+                case .power: "Power \(store.state.isOn ? "on" : "off")"
                 case .crossover: "Crossover \(store.state.crossover ?? 0) hertz"
+                case .level(let speaker): "\(speaker.name) level \(store.state.level(of: speaker)) decibels\(store.state.levelsClamped ? ", clamped" : "")"
                 case .karaoke: "Karaoke \(store.state.karaoke ? "on" : "off")"
+                case .lowBass: "Low-volume bass \(store.state.lowBass ?? 0) percent"
                 case .leds: "LEDs \(store.state.led) percent"
                 case .chimes: "Chimes \(store.state.chime ?? 0) percent"
                 case .guide: "Setup guide"
@@ -1076,7 +1133,6 @@ struct ZboardRootView: View {
 
     /// One click's step on each slider: one tick of its scale.
     static let volumeStep = 5
-    private static let eqStep = 2
     private static let ledStep = 5
 
     /// "2 minutes 41 seconds", for VoiceOver.
@@ -1107,7 +1163,7 @@ struct ZboardRootView: View {
             let g = store.state.eq[eqBand]
             var result = WheelResult.ignored
             withAnimation(Self.turnEase) {
-                result = store.nudgeEQ(band: eqBand, by: Self.gridStep(g, Self.eqStep, step) - g)
+                result = store.nudgeEQ(band: eqBand, by: Self.gridStep(g, EQBands.step, step) - g)
             }
             return result
         case .mode:
@@ -1124,6 +1180,11 @@ struct ZboardRootView: View {
                     withAnimation(Self.turnEase) {
                         result = store.nudgeCrossover(Self.gridStep(hz, Crossover.step, step) - hz)
                     }
+                } else if case .level(let speaker) = modeRow(modeCursor) {
+                    withAnimation(Self.turnEase) { result = store.nudgeLevel(of: speaker, by: step) }
+                } else if modeRow(modeCursor) == .lowBass {
+                    let l = store.state.lowBass ?? 0
+                    withAnimation(Self.turnEase) { result = store.nudgeLowBass(Self.gridStep(l, Self.ledStep, step) - l) }
                 } else if modeRow(modeCursor) == .chimes {
                     let l = store.state.chime ?? 0
                     withAnimation(Self.turnEase) { result = store.nudgeChime(Self.gridStep(l, Self.ledStep, step) - l) }
@@ -1184,10 +1245,16 @@ struct ZboardRootView: View {
             switch modeRow(modeCursor) {
             case .output:
                 nextOutput()
+            case .speaker:
+                hThunk += 1
+                withAnimation(Self.wheelEase) { store.swapSpeaker() }
+            case .power:
+                hThunk += 1
+                withAnimation(Self.wheelEase) { store.setPower(!store.state.isOn) }
             case .karaoke:
                 hThunk += 1
                 withAnimation(Self.wheelEase) { store.toggleKaraoke() }
-            case .crossover, .leds, .chimes:
+            case .crossover, .level, .lowBass, .leds, .chimes:
                 withAnimation(Self.wheelEase) { editing.toggle() }
             case .guide:
                 withAnimation(.smooth(duration: 0.5)) { store.openGuide() }
@@ -1238,10 +1305,16 @@ struct ZboardRootView: View {
             switch modeRow(row) {
             case .output:
                 nextOutput()
+            case .speaker:
+                hThunk += 1
+                withAnimation(Self.wheelEase) { store.swapSpeaker() }
+            case .power:
+                hThunk += 1
+                withAnimation(Self.wheelEase) { store.setPower(!store.state.isOn) }
             case .karaoke:
                 hThunk += 1
                 withAnimation(Self.wheelEase) { store.toggleKaraoke() }
-            case .crossover, .leds, .chimes:
+            case .crossover, .level, .lowBass, .leds, .chimes:
                 hTap += 1
             case .guide:
                 withAnimation(.smooth(duration: 0.5)) { store.openGuide() }
@@ -1292,6 +1365,14 @@ struct ZboardRootView: View {
             let hz = store.state.crossover ?? 0
             guard level != hz else { return }
             withAnimation(Self.turnEase) { _ = store.nudgeCrossover(level - hz) }
+        } else if case .level(let speaker) = modeRow(row) {
+            let db = store.state.level(of: speaker)
+            guard level != db else { return }
+            withAnimation(Self.turnEase) { _ = store.nudgeLevel(of: speaker, by: level - db) }
+        } else if modeRow(row) == .lowBass {
+            let l = store.state.lowBass ?? 0
+            guard level != l else { return }
+            withAnimation(Self.turnEase) { _ = store.nudgeLowBass(level - l) }
         } else if modeRow(row) == .chimes {
             let l = store.state.chime ?? 0
             guard level != l else { return }
@@ -1316,7 +1397,7 @@ struct ZboardRootView: View {
         }
     }
 
-    /// The app's own rows changed (the crossover's or the chimes' came or went): the cursor stays
+    /// The app's own rows changed (the speaker's, the crossover's or the power came or went): the cursor stays
     /// on its own row, or goes to the one above if that's gone.
     private func modeRowsChanged(from old: [ModeRow], to new: [ModeRow]) {
         if old.indices.contains(modeCursor) {

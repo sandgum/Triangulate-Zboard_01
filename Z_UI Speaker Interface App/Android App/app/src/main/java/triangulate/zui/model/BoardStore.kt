@@ -24,6 +24,7 @@ import triangulate.zui.link.DiscoveredBoard
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 enum class LinkStatus { Demo, Connecting, Connected, Offline }
 
@@ -38,16 +39,36 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     private val app = context.applicationContext
     private val scope = MainScope()
 
-    var state by mutableStateOf(BoardState())
+    /** The board as a notification and a chip in the status bar. */
+    val liveUpdate = LiveUpdate(app, scope)
+
+    private var stateNow by mutableStateOf(BoardState())
+    var state: BoardState
+        get() = stateNow
+        set(value) {
+            stateNow = value
+            tellLiveUpdate()
+        }
     /** The board's track position and power draw, as they stream in. */
     val live = LiveReading()
-    var status by mutableStateOf(LinkStatus.Demo); private set
+    private var statusNow by mutableStateOf(LinkStatus.Demo)
+    var status: LinkStatus
+        get() = statusNow
+        private set(value) {
+            statusNow = value
+            tellLiveUpdate()
+        }
     var discovered by mutableStateOf(listOf<DiscoveredBoard>()); private set
     var isScanning by mutableStateOf(false); private set
     var bluetoothNote by mutableStateOf<String?>(null); private set
     var connectedID by mutableStateOf<String?>(null); private set
+    /** What to say about the board lowering the speakers' levels. */
+    var clampNotes by mutableStateOf(ClampNotes(note = LaunchOptions.clamp)); private set
     /** The phone's media: the track shown and controlled when no board is connected. */
     val phone = PhoneMusic(app)
+    private val audio = PhoneAudio(app) { introduce() }
+    /** What the board was last told of this phone, on this connection. */
+    private var introduced: String? = null
 
     private val ble = BleBoardLink(app)
     /** The board's firmware, kept up to date from GitHub. */
@@ -72,7 +93,10 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     private companion object {
         const val LAST_BOARD_KEY = "lastBoardID"
         const val GUIDED_KEY = "setupGuided"
+        const val CLAMPS_KEY = "clampsSeen."
         const val WANTS_TWO_WAY_KEY = "wantsTwoWay"
+        const val CHIP_KEY = "showInStatusBar"
+        const val LOCK_SCREEN_KEY = "showOnLockScreen"
     }
 
     /**
@@ -95,6 +119,24 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
             setTwoWay()
         }
 
+    private var chipNow by mutableStateOf(prefs.getBoolean(CHIP_KEY, true))
+    private var lockScreenNow by mutableStateOf(prefs.getBoolean(LOCK_SCREEN_KEY, true))
+    /** Where the Live Update is shown. With neither, there's none. */
+    var inStatusBar: Boolean
+        get() = chipNow
+        set(value) {
+            chipNow = value
+            prefs.edit { putBoolean(CHIP_KEY, value) }
+            tellLiveUpdate()
+        }
+    var onLockScreen: Boolean
+        get() = lockScreenNow
+        set(value) {
+            lockScreenNow = value
+            prefs.edit { putBoolean(LOCK_SCREEN_KEY, value) }
+            tellLiveUpdate()
+        }
+
     init {
         ble.onPatch = { receive(it) }
         ble.onUpdate = { step ->
@@ -105,6 +147,7 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
             }
         }
         updates.send = { bytes, signature, fast -> ble.update(bytes, signature, fast) }
+        updates.isOpen = { liveUpdate.isOpen }
         ble.onDiscover = { found(it) }
         ble.onEvent = { handle(it) }
         if (startInDemo) startDemo()
@@ -216,6 +259,13 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
                 bluetoothNote = event.why
                 isScanning = false
                 if (status == LinkStatus.Connecting) status = if (demo != null) LinkStatus.Demo else LinkStatus.Offline
+                // Bluetooth was turned off, which can end a connection without a word. The board is
+                // asked for again now, and connects once Bluetooth is back.
+                val id = connectedID
+                if (status == LinkStatus.Connected && id != null) {
+                    status = LinkStatus.Offline
+                    ble.connect(id, auto = true)
+                }
             }
             BleBoardLink.Event.Ready -> bluetoothNote = null
             is BleBoardLink.Event.Scanning -> isScanning = event.on
@@ -224,12 +274,21 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
                 demo = null
                 returning?.cancel()
                 connectedID = event.id
-                // Custom controls, the crossover and the chimes' volume are the firmware's: they
-                // come with its sync reply.
+                // Custom controls, the crossover, the bass and the chimes' volume are the firmware's:
+                // they come with its sync reply.
                 state = state.copy(
                     name = event.name, custom = emptyList(), crossover = null, chime = null,
+                    lowBass = null, eqMost = EQBands.MOST, levels = null, levelsClamped = false,
+                    speaker = null, canSwitch = false, mostAmps = null, music = null, musicFrom = "",
                     takesReleases = false, firmware = "–", isOn = true,
                 )
+                if (LaunchOptions.clamp == null) {
+                    val key = CLAMPS_KEY + event.id
+                    clampNotes = ClampNotes(seen = if (prefs.contains(key)) prefs.getInt(key, 0) else null)
+                }
+                live.peak = null
+                introduced = null
+                audio.start()
                 status = LinkStatus.Connected
                 prefs.edit { putString(LAST_BOARD_KEY, event.id) }
             }
@@ -277,10 +336,13 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
         if (recentlyEdited("vol")) p.vol = null
         if (recentlyEdited("eq")) p.eq = null
         if (recentlyEdited("led")) p.led = null
+        if (recentlyEdited("lbass")) p.lbass = null
+        if (recentlyEdited("drv")) { p.drv = null; p.drvauto = null }
         if (recentlyEdited("chime")) p.chime = null
         if (recentlyEdited("xo")) p.xo = null
         if (recentlyEdited("pos")) p.pos = null
         if (recentlyEdited("karaoke")) p.karaoke = null
+        if (recentlyEdited("on")) p.on = null
         p.ctl = p.ctl?.map { c -> if (recentlyEdited(controlKey(c.id))) c.copy(value = null) else c }
         // The readings that stream in go to `live`, and only when they change. The rest goes
         // to `state` only if it changes it: every screen reads `state`, and redraws when it's set.
@@ -296,13 +358,103 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
             if (live.amps != it) live.amps = it
             p.i = null
         }
+        p.ipk?.let {
+            if (live.peak != it) live.peak = it
+            p.ipk = null
+        }
         val next = state.apply(p)
-        if (next != state) {
+        val changed = next != state
+        if (changed) {
             state = next
             tellUpdates()
         }
         setTwoWay()
+        // The power readings come twice a second, too often to ask the phone each time. But "other"
+        // may be this phone, just connected and not yet playing through the board.
+        if (changed || introduced == null || state.music == MusicLink.Other) introduce()
+        p.clamps?.let { heardClamps(it) }
+        tellLiveUpdate()
     }
+
+    /**
+     * The board says how often it has lowered the speakers' levels. If it did while the app was away,
+     * that's still worth saying.
+     */
+    private fun heardClamps(clamps: Int) {
+        val id = connectedID
+        if (status != LinkStatus.Connected || id == null || LaunchOptions.clamp != null) return
+        clampNotes = clampNotes.count(clamps, now())
+        prefs.edit { putInt(CLAMPS_KEY + id, clamps) }
+    }
+
+    fun putClampNoteAway() { clampNotes = clampNotes.putAway() }
+
+    // MARK: The music's own connection
+
+    /**
+     * Tells the board which phone this is, once it says that it listens, and again when the phone
+     * plays through something else. Knowing it, the board connects this phone's music by itself.
+     */
+    private fun introduce() {
+        if (status != LinkStatus.Connected || state.music == null) return
+        val speaker = audio.speaker(state.name)
+        if (introduced == speaker) return
+        introduced = speaker
+        ble.send(BoardCommand.Phone(PhoneAudio.id(prefs), speaker))
+    }
+
+    /** Asks the board to connect this phone's music. */
+    fun linkMusic() {
+        if (state.music == MusicLink.Off) state = state.copy(music = MusicLink.Joining)
+        active?.send(BoardCommand.Link)
+    }
+
+    /**
+     * Bluetooth is the input, but this phone's music isn't what the board would play. Null while it
+     * is, on the other inputs, in standby, and without a board that can tell.
+     */
+    val musicMissing: MusicLink?
+        get() = state.music.takeIf {
+            (status == LinkStatus.Connected || LaunchOptions.music != null) && state.isOn &&
+                state.input == InputSource.Bluetooth && it != MusicLink.This
+        }
+
+    /** Who the board's music comes from. */
+    val musicSource: String
+        get() = when (state.music) {
+            MusicLink.This -> "This phone"
+            MusicLink.Other -> state.musicFrom.ifEmpty { "Another device" }
+            MusicLink.Joining -> "Connecting…"
+            MusicLink.Off, MusicLink.Pair, null -> "Not connected"
+        }
+
+    // MARK: The Live Update
+
+    private fun tellLiveUpdate() = liveUpdate.follow(glance)
+
+    /** What the notification and the status bar's chip say. Null without a board of the user's. */
+    private val glance: BoardGlance?
+        get() {
+            if (!chipNow && !lockScreenNow) return null
+            val link = LaunchOptions.activity?.let { if (it == BoardGlance.Link.On && !state.isOn) BoardGlance.Link.Standby else it } ?: when (status) {
+                LinkStatus.Connected -> if (state.isOn) BoardGlance.Link.On else BoardGlance.Link.Standby
+                LinkStatus.Connecting, LinkStatus.Offline -> BoardGlance.Link.Lost
+                LinkStatus.Demo -> return null
+            }
+            val music = when (musicMissing) {
+                MusicLink.Other -> "Music from " + state.musicFrom.ifEmpty { "another device" }
+                MusicLink.Joining -> "Connecting the music…"
+                MusicLink.Off, MusicLink.Pair -> "Connected, but not the music"
+                MusicLink.This, null -> null
+            }
+            val modes = listOf(state.input.title, state.channel.short) + if (state.karaoke) listOf("Karaoke") else emptyList()
+            return BoardGlance(
+                link, state.name, state.volume, modes, music, watts = live.watts.roundToInt(),
+                hasSwitch = state.hasSwitch, chip = chipNow, lockScreen = lockScreenNow,
+            )
+        }
+
+    // MARK: The echo window
 
     private fun now() = SystemClock.elapsedRealtime()
 
@@ -451,6 +603,24 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
             ChannelMode.TwoWay -> ChannelMode.Stereo
         }
 
+    /** The one speaker that plays in Mono 1-way. */
+    fun swapSpeaker() {
+        val next = state.speaker?.other ?: return
+        state = state.copy(speaker = next)
+        active?.send(BoardCommand.SetSpeaker(next))
+    }
+
+    /** Standby, as with the board's own button. Its Bluetooth stays on, so this brings it back. */
+    fun setPower(on: Boolean) {
+        if (!state.canSwitch) return
+        state = state.copy(isOn = on)
+        lastLocalEdit["on"] = now()
+        active?.send(BoardCommand.Power(on))
+    }
+
+    /** The board can be turned on and off from here just now. */
+    val hasSwitch: Boolean get() = state.hasSwitch && (status == LinkStatus.Connected || status == LinkStatus.Demo)
+
     fun nudgeCrossover(delta: Int): WheelResult {
         val hz = state.crossover ?: return WheelResult.Ignored
         val v = (hz + delta).coerceIn(Crossover.MIN, Crossover.MAX)
@@ -473,7 +643,7 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     }
 
     fun nudgeEQ(band: Int, delta: Int): WheelResult {
-        val g = (state.eq[band] + delta).coerceIn(EQBands.range.first, EQBands.range.last)
+        val g = (state.eq[band] + delta).coerceIn(-state.eqMost, state.eqMost)
         if (g == state.eq[band]) return WheelResult.Blocked
         state = state.copy(eq = state.eq.toMutableList().also { it[band] = g })
         throttled("eq") { BoardCommand.Eq(state.eq) }
@@ -489,6 +659,28 @@ class BoardStore(context: Context, startInDemo: Boolean = true) {
     fun apply(preset: EQPreset) {
         state = state.copy(eq = preset.gains)
         throttled("eq") { BoardCommand.Eq(state.eq) }
+    }
+
+    fun nudgeLowBass(delta: Int): WheelResult {
+        val now = state.lowBass ?: return WheelResult.Ignored
+        val v = (now + delta).coerceIn(0, 100)
+        if (v == now) return WheelResult.Blocked
+        state = state.copy(lowBass = v)
+        throttled("lbass") { BoardCommand.LowBass(state.lowBass ?: v) }
+        return WheelResult.Moved
+    }
+
+    /** Set by hand, the levels are the user's again, until the music goes over the limit once more. */
+    fun nudgeLevel(speaker: Speaker, delta: Int): WheelResult {
+        val levels = state.levels ?: return WheelResult.Ignored
+        val i = speaker.ordinal
+        val v = (levels[i] + delta).coerceIn(DriverLevel.MIN, DriverLevel.MAX)
+        if (v == levels[i]) return WheelResult.Blocked
+        val next = levels.toMutableList().also { it[i] = v }
+        state = state.copy(levels = next, levelsClamped = false)
+        clampNotes = clampNotes.settle()
+        throttled("drv") { BoardCommand.Levels(state.levels ?: next) }
+        return WheelResult.Moved
     }
 
     fun nudgeLED(delta: Int): WheelResult {

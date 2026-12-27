@@ -153,8 +153,11 @@ final class BLEBoardLink: NSObject, BoardLink {
 
     private func ensureCentral() {
         guard central == nil else { return }
+        // With a name to restore it by, iOS opens the app again in the background for the board, if it
+        // had to close it to make room. The Live Activity stays right that way.
         central = CBCentralManager(delegate: self, queue: .main,
-                                   options: [CBCentralManagerOptionShowPowerAlertKey: false])
+                                   options: [CBCentralManagerOptionShowPowerAlertKey: false,
+                                             CBCentralManagerOptionRestoreIdentifierKey: "zboard"])
     }
 
     func startScan() {
@@ -233,6 +236,11 @@ final class BLEBoardLink: NSObject, BoardLink {
         }
     }
 
+    /// Kept, or iOS would let go of the connection. The store asks for its board as usual.
+    fileprivate func restored(_ peripherals: [CBPeripheral]) {
+        for p in peripherals { known[p.identifier] = p }
+    }
+
     fileprivate func discovered(_ p: CBPeripheral, name: String, rssi: Int) {
         known[p.identifier] = p
         onDiscover?(DiscoveredBoard(id: p.identifier, name: name, rssi: rssi))
@@ -292,6 +300,11 @@ extension BLEBoardLink: CBCentralManagerDelegate {
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         let state = central.state
         MainActor.assumeIsolated { self.stateChanged(state) }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        MainActor.assumeIsolated { self.restored(peripherals) }
     }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,

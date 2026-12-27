@@ -138,6 +138,11 @@ class FirmwareUpdates(private val context: Context, private val scope: Coroutine
      * whether this board takes the faster transfer.
      */
     var send: ((ByteArray, ByteArray?, Boolean) -> Unit)? = null
+    /**
+     * The app also runs in the background, for its notification. An update only starts with it open,
+     * where the user sees why the board restarts.
+     */
+    var isOpen: () -> Boolean = { true }
 
     private var checked: Long? = null
     private var considering: Job? = null
@@ -349,7 +354,7 @@ class FirmwareUpdates(private val context: Context, private val scope: Coroutine
         considering = scope.launch {
             if (seconds > 0) delay((seconds * 1000).toLong())
             val b = board ?: return@launch
-            if (phase.isBusy) return@launch
+            if (phase.isBusy || !isOpen()) return@launch
             val r = release
             if (r == null || newer == null) {
                 if (isOffer) settle(Phase.Idle)
@@ -357,7 +362,7 @@ class FirmwareUpdates(private val context: Context, private val scope: Coroutine
             }
             if ((failures[r.tag] ?: 0) >= 2) return@launch
             // Downloaded first, so that whatever the app says next can happen at once.
-            if (imageOrNull() == null || phase.isBusy) return@launch
+            if (imageOrNull() == null || phase.isBusy || !isOpen()) return@launch
             when {
                 !b.takesReleases -> settle(Phase.NeedsButtons)
                 !automatic -> settle(Phase.Ready)

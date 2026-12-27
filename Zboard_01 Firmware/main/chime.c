@@ -46,6 +46,11 @@ static const struct {
     [CHIME_UNLINKED] = {.20f,6559,.1411f,{
         {0,.07f,.182f,.676f,276.0f,123.5f,.63f,TRI, 8,1200,250,.850f},
         {0,.07f,.156f,.520f,552.2f,246.9f,.63f,SINE,6,0,0,     .336f}}},
+    // Power on, backwards: the reactor winds down.
+    [CHIME_OFF] = {.10f,5739,.1692f,{
+        {0,    .09f,.286f,.900f,123.5f,55.0f, .95f, TRI, 9,1100,220,.800f,.wobble=5.5f,.depth=.10f},
+        {0,    .09f,.234f,.820f,246.9f,110.0f,.95f, SINE,9,0,0,     .595f,.wobble=5.5f,.depth=.10f},
+        {0,    .09f,.156f,.560f,370.0f,164.8f,.85f, SINE,7,0,0,     .381f,.wobble=5.5f,.depth=.08f}}},
 };
 
 enum { LAYERS = 9, STEP = 32 }; // samples between new pitches, levels and filters
@@ -62,8 +67,9 @@ static int stack(int chime, layer_t *l)
         if (ends(&note) > end) end = ends(&note);
         l[n++] = note;
         if (note.wave != TRI) continue;
-        // Power on is written an octave below the others.
-        float under = chime == CHIME_POWER ? 1 : .5f;
+        // Power on and off are written an octave below the others.
+        bool power = chime == CHIME_POWER || chime == CHIME_OFF;
+        float under = power ? 1 : .5f;
         layer_t bass = note, sing = note;
         bass.wave = SINE;
         bass.from *= under;
@@ -81,12 +87,12 @@ static int stack(int chime, layer_t *l)
         sing.q = 4.5f;
         sing.turn = sing.slide;
         sing.depth = .14f;
-        sing.wobble = chime == CHIME_POWER ? 5 : 0;
+        sing.wobble = power ? 5 : 0;
         sing.level = .09f;
         l[n++] = sing;
     }
     // The ship: a hum, and a turbine two octaves up. Neither pulses slowly enough to flap.
-    bool down = chime == CHIME_UNLINKED;
+    bool down = chime == CHIME_UNLINKED || chime == CHIME_OFF;
     float length = end+.12f, rise = chime == CHIME_POWER ? .45f : .07f;
     float hold = .35f*length, fall = .65f*length-rise, ship = scores[chime].ship;
     l[n++] = (layer_t){0,rise,hold,fall, down ? 185:123.5f,down ? 123.5f:185,.6f*length,

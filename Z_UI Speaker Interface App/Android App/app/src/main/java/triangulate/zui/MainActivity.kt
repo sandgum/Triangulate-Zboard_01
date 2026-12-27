@@ -97,7 +97,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as ZApp).store.updates.appOpened()
+        val store = (application as ZApp).store
+        store.liveUpdate.opened()
+        store.updates.appOpened()
+    }
+
+    override fun onStop() {
+        (application as ZApp).store.liveUpdate.closed()
+        super.onStop()
     }
 
     override fun onResume() {

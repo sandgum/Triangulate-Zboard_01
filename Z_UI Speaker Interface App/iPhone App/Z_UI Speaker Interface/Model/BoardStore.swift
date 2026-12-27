@@ -17,16 +17,30 @@ enum LinkStatus: Equatable {
 
 @Observable
 final class BoardStore {
-    var state = BoardState()
+    var state = BoardState() { didSet { tellActivity() } }
     /// The board's track position and power draw, as they stream in.
     let live = LiveReading()
-    private(set) var status: LinkStatus = .demo
+    private(set) var status: LinkStatus = .demo { didSet { tellActivity() } }
     private(set) var discovered: [DiscoveredBoard] = []
     private(set) var isScanning = false
     private(set) var bluetoothNote: String?
     private(set) var connectedID: UUID?
+    /// What to say about the board lowering the speakers' levels.
+    private(set) var clampNotes = ClampNotes(note: LaunchOptions.clamp)
+    private static let clampsKey = "clampsSeen."
     /// The phone's Music app: the track shown and controlled when no board is connected.
     let phone = PhoneMusic()
+    @ObservationIgnored private let audio = PhoneAudio()
+    /// The board on the lock screen and in the Dynamic Island.
+    @ObservationIgnored private let activity = LiveActivity()
+    /// Where it's shown. With neither, there's none.
+    var onIsland = UserDefaults.standard.object(forKey: BoardStore.islandKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(onIsland, forKey: Self.islandKey); tellActivity() }
+    }
+    var onLockScreen = UserDefaults.standard.object(forKey: BoardStore.lockScreenKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(onLockScreen, forKey: Self.lockScreenKey); tellActivity() }
+    }
+    private static let islandKey = "showOnIsland", lockScreenKey = "showOnLockScreen"
 
     @ObservationIgnored private let ble = BLEBoardLink()
     /// The board's firmware, kept up to date from GitHub.
@@ -69,6 +83,9 @@ final class BoardStore {
         updates.send = { [weak self] bytes, signature, fast in
             self?.ble.update(bytes, signature: signature, fast: fast)
         }
+        audio.onChange = { [weak self] in self?.introduce() }
+        BoardPower.turn = { [weak self] on in await self?.turn(on) }
+        updates.isOpen = { UIApplication.shared.applicationState != .background }
         updates.onBusy = { UIApplication.shared.isIdleTimerDisabled = $0 }
         ble.onDiscover = { [weak self] board in self?.found(board) }
         ble.onEvent = { [weak self] event in self?.handle(event) }
@@ -166,6 +183,12 @@ final class BoardStore {
             bluetoothNote = why
             isScanning = false
             if status == .connecting { status = demo != nil ? .demo : .offline }
+            // Bluetooth was turned off, which ends connections without a word for each. The board is
+            // asked for again now, and connects once Bluetooth is back.
+            if status == .connected, let id = connectedID {
+                status = .offline
+                ble.connect(to: id)
+            }
         case .ready:
             bluetoothNote = nil
         case .scanning(let on):
@@ -175,15 +198,29 @@ final class BoardStore {
             demo = nil
             connectedID = id
             state.name = name
-            // Custom controls, the crossover and the chimes' volume are the firmware's: they come
+            // Custom controls, the crossover, the bass and the chimes' volume are the firmware's: they come
             // with its sync reply.
             state.custom = []
             state.crossover = nil
             state.chime = nil
+            state.lowBass = nil
+            state.levels = nil
+            state.levelsClamped = false
+            if LaunchOptions.clamp == nil {
+                clampNotes = ClampNotes(seen: UserDefaults.standard.object(forKey: Self.clampsKey + id.uuidString) as? Int)
+            }
+            state.eqMost = EQBands.most
+            state.speaker = nil
+            state.canSwitch = false
+            state.mostAmps = nil
+            state.music = nil
+            state.musicFrom = ""
+            live.peak = nil
             state.takesReleases = false
             state.firmware = "–"
             state.isOn = true
             status = .connected
+            introduced = nil
             UserDefaults.standard.set(id.uuidString, forKey: Self.lastBoardKey)
         case .disconnected:
             if status == .connected || status == .connecting { status = .offline }
@@ -212,11 +249,14 @@ final class BoardStore {
         // Don't let an echo of an older value fight the finger on the wheel.
         if recentlyEdited("vol") { p.vol = nil }
         if recentlyEdited("eq") { p.eq = nil }
+        if recentlyEdited("lbass") { p.lbass = nil }
+        if recentlyEdited("drv") { p.drv = nil; p.drvauto = nil }
         if recentlyEdited("led") { p.led = nil }
         if recentlyEdited("chime") { p.chime = nil }
         if recentlyEdited("xo") { p.xo = nil }
         if recentlyEdited("pos") { p.pos = nil }
         if recentlyEdited("karaoke") { p.karaoke = nil }
+        if recentlyEdited("on") { p.on = nil }
         p.ctl = p.ctl?.map { c in
             var c = c
             if recentlyEdited(Self.controlKey(c.id)) { c.value = nil }
@@ -236,14 +276,108 @@ final class BoardStore {
             if live.amps != v { live.amps = v }
             p.i = nil
         }
+        if let v = p.ipk {
+            if live.peak != v { live.peak = v }
+            p.ipk = nil
+        }
         var next = state
         next.apply(p)
-        if next != state {
+        let changed = next != state
+        if changed {
             state = next
             tellUpdates()
         }
         setTwoWay()
+        // The power readings come twice a second, too often to ask the phone each time. But "other"
+        // may be this phone, just connected and not yet playing through the board.
+        if changed || introduced == nil || state.music == .other { introduce() }
+        if let clamps = p.clamps { heardClamps(clamps) }
+        tellActivity()
     }
+
+    /// The board says how often it has lowered the speakers' levels. If it did while the app was away,
+    /// that's still worth saying.
+    private func heardClamps(_ clamps: Int) {
+        guard status == .connected, let id = connectedID else { return }
+        clampNotes.count(clamps)
+        UserDefaults.standard.set(clamps, forKey: Self.clampsKey + id.uuidString)
+    }
+
+    func putClampNoteAway() { clampNotes.putAway() }
+
+    // MARK: The music's own connection
+
+    /// What the board was last told of this phone, on this connection.
+    @ObservationIgnored private var introduced: String?
+
+    /// Tells the board which phone this is, once it says that it listens, and again when the phone
+    /// plays through something else. Knowing it, the board connects this phone's music by itself.
+    private func introduce() {
+        guard status == .connected, state.music != nil else { return }
+        let speaker = audio.speaker
+        guard introduced != speaker else { return }
+        introduced = speaker
+        ble.send(.phone(id: PhoneAudio.id, speaker: speaker))
+    }
+
+    /// Asks the board to connect this phone's music.
+    func linkMusic() {
+        if state.music == .off { state.music = .joining }
+        active?.send(.link)
+    }
+
+    /// Bluetooth is the input, but this phone's music isn't what the board would play. Nil while it
+    /// is, on the other inputs, in standby, and without a board that can tell.
+    var musicMissing: MusicLink? {
+        guard status == .connected || LaunchOptions.music != nil, state.isOn, state.input == .bluetooth,
+              let music = state.music, music != .this else { return nil }
+        return music
+    }
+
+    /// Who the board's music comes from.
+    var musicSource: String {
+        switch state.music {
+        case .this: "This iPhone"
+        case .other: state.musicFrom.isEmpty ? "Another device" : state.musicFrom
+        case .joining: "Connecting…"
+        case .off, .pair, nil: "Not connected"
+        }
+    }
+
+    // MARK: The Live Activity
+
+    private func tellActivity() { activity.follow(glance) }
+
+    /// What the lock screen and the Dynamic Island say. Nil without a board of the user's.
+    private var glance: BoardGlance? {
+        guard onIsland || onLockScreen else { return nil }
+        let link: BoardGlance.Link
+        if let staged = LaunchOptions.activity {
+            link = staged == .on && !state.isOn ? .standby : staged
+        } else {
+            switch status {
+            case .connected: link = state.isOn ? .on : .standby
+            case .connecting, .offline: link = .lost
+            case .demo: return nil
+            }
+        }
+        // Short enough for three beside each other.
+        var modes = [BoardGlance.Mode(name: state.input == .usb ? "USB-C" : state.input.name, symbol: state.input.symbol),
+                     BoardGlance.Mode(name: state.channel.short, symbol: state.channel.symbol)]
+        if state.karaoke { modes.append(.init(name: "Karaoke", symbol: "music.mic")) }
+        let music: String? = switch musicMissing {
+        case .other: "Music from " + (state.musicFrom.isEmpty ? "another device" : state.musicFrom)
+        case .joining: "Connecting the music…"
+        case .off, .pair: "Connected, but not the music"
+        case .this, nil: nil
+        }
+        return BoardGlance(link: link, name: state.name, volume: state.volume, modes: modes, music: music,
+                           hasSwitch: state.hasSwitch, watts: Int(live.watts.rounded()),
+                           mostWatts: state.mostAmps.map { Int(($0 * live.volts.rounded()).rounded()) },
+                           hides: !onIsland ? .island : !onLockScreen ? .lockScreen : nil)
+    }
+
+    // MARK: The echo window
 
     private func recentlyEdited(_ key: String) -> Bool {
         guard let t = lastLocalEdit[key] else { return false }
@@ -389,6 +523,32 @@ final class BoardStore {
         active?.send(.channel(channel))
     }
 
+    /// The one speaker that plays in Mono 1-way.
+    func swapSpeaker() {
+        guard let now = state.speaker else { return }
+        state.speaker = now.other
+        active?.send(.speaker(now.other))
+    }
+
+    /// Standby, as with the board's own button. Its Bluetooth stays on, so this brings it back.
+    func setPower(_ on: Bool) {
+        guard state.canSwitch else { return }
+        state.isOn = on
+        lastLocalEdit["on"] = .now
+        active?.send(.power(on))
+    }
+
+    /// The board can be turned on and off from here just now.
+    var hasSwitch: Bool { state.hasSwitch && (status == .connected || status == .demo) }
+
+    /// The Live Activity's power button. iOS may have just started the app for it, so the board gets a
+    /// moment to connect. Either way the activity then says how it is, or the button would stay as pressed.
+    private func turn(_ on: Bool) async {
+        for _ in 0..<80 where !hasSwitch { try? await Task.sleep(for: .milliseconds(100)) }
+        if hasSwitch, state.isOn != on { setPower(on) }
+        await activity.catchUp()
+    }
+
     func nudgeCrossover(_ delta: Int) -> WheelResult {
         guard let hz = state.crossover else { return .ignored }
         let v = min(Crossover.range.upperBound, max(Crossover.range.lowerBound, hz + delta))
@@ -406,7 +566,7 @@ final class BoardStore {
     }
 
     func nudgeEQ(band: Int, by delta: Int) -> WheelResult {
-        let g = min(EQBands.range.upperBound, max(EQBands.range.lowerBound, state.eq[band] + delta))
+        let g = min(state.eqMost, max(-state.eqMost, state.eq[band] + delta))
         guard g != state.eq[band] else { return .blocked }
         state.eq[band] = g
         throttled("eq") { [unowned self] in .eq(self.state.eq) }
@@ -422,6 +582,29 @@ final class BoardStore {
     func apply(_ preset: EQPreset) {
         state.eq = preset.gains
         throttled("eq") { [unowned self] in .eq(self.state.eq) }
+    }
+
+    func nudgeLowBass(_ delta: Int) -> WheelResult {
+        guard let now = state.lowBass else { return .ignored }
+        let v = min(100, max(0, now + delta))
+        guard v != now else { return .blocked }
+        state.lowBass = v
+        throttled("lbass") { [unowned self] in .lowBass(self.state.lowBass ?? v) }
+        return .moved
+    }
+
+    /// Set by hand, the levels are the user's again, until the music goes over the limit once more.
+    func nudgeLevel(of speaker: Speaker, by delta: Int) -> WheelResult {
+        guard var levels = state.levels else { return .ignored }
+        let i = speaker == .a ? 0 : 1
+        let v = min(DriverLevel.range.upperBound, max(DriverLevel.range.lowerBound, levels[i] + delta))
+        guard v != levels[i] else { return .blocked }
+        levels[i] = v
+        state.levels = levels
+        state.levelsClamped = false
+        clampNotes.settle()
+        throttled("drv") { [unowned self] in .levels(self.state.levels ?? levels) }
+        return .moved
     }
 
     func nudgeLED(_ delta: Int) -> WheelResult {

@@ -177,8 +177,8 @@ extension SetupPlan {
             (a, b) = ("Left", "Right")
             text = "Left speaker to A, right speaker to B. Match + to +."
         case (true, false):
-            (a, b) = ("Speaker", "Or here")
-            text = "One speaker, on A or B: both play the same. Match + to +."
+            (a, b) = ("Speaker", "Silent")
+            text = "Your speaker to A, since B is silent. Match + to +. The Mode card can swap the two."
         case (true, true):
             (a, b) = ("Woofer", "Tweeter")
             text = "Leave the tweeter off for now: bass can burn it out. Add it once Z_UI has connected and the Mode card says Mono 2-way."

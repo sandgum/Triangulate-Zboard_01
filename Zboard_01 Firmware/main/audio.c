@@ -1,7 +1,9 @@
 #include "board.h"
 #include "blend.h"
 #include "chime.h"
+#include "drivers.h"
 #include "gate.h"
+#include "power.h"
 #include <stdatomic.h>
 #include <string.h>
 #include "driver/gpio.h"
@@ -14,7 +16,7 @@
 #include "freertos/semphr.h"
 #include "led_strip.h"
 
-static i2c_master_dev_handle_t amp, ina, adc;
+static i2c_master_dev_handle_t amp, adc;
 static i2s_chan_handle_t tx, rx;
 static led_strip_handle_t lights;
 static StreamBufferHandle_t pcm;
@@ -28,6 +30,7 @@ static dsp_t *const dsp = &default_dsp;
 #endif
 static atomic_bool accept_pcm, finished;
 static atomic_int wanted_chime = -1;
+static atomic_bool leaving, left;
 static _Atomic(int16_t *) drawn[CHIMES];
 static scene_t scene;
 static portMUX_TYPE scene_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -35,9 +38,14 @@ static bool line_present, capturing;
 static gate_t gate; // under lock, like dsp
 static int input_gain = -1;
 enum { N = 128, BLOCKS = 8, SHALLOW = 4 };
-static int volume, chime_volume; // under lock, like the next two
+static int volume, chime_volume; // levels, under lock like the next two
+static int room; // what the EQ and the bass need above the volume
 static blend_t blend;
 static atomic_bool amp_failed;
+// The power task turns the amplifier down on its own, at any moment. So its volume register
+// always gets the lower of what the sound needs and what the power allows.
+static SemaphoreHandle_t register_lock;
+static int wanted_volume = -1, ceiling = TOP; // -1 while the amplifier is off
 
 // The separator works in bursts, one long one per hop. BLOCKS cover that. Without it,
 // SHALLOW blocks are enough, and a singer hears less delay.
@@ -73,7 +81,7 @@ static i2c_master_bus_handle_t bus(int id, int sda, int scl)
 static i2c_master_dev_handle_t device(i2c_master_bus_handle_t bus, int address)
 {
     i2c_device_config_t cfg = {.dev_addr_length=I2C_ADDR_BIT_LEN_7,
-        .device_address=address,.scl_speed_hz=100000};
+        .device_address=address,.scl_speed_hz=400000};
     i2c_master_dev_handle_t handle;
     ESP_ERROR_CHECK(i2c_master_bus_add_device(bus,&cfg,&handle));
     return handle;
@@ -85,24 +93,32 @@ static bool tas(uint8_t address, uint8_t value)
     return i2c_master_transmit(amp,data,2,40) == ESP_OK;
 }
 
-static bool read16(uint8_t reg, uint16_t *out)
+// Call with register_lock taken.
+static bool write_volume(void)
 {
-    uint8_t data[2];
-    if (i2c_master_transmit_receive(ina,&reg,1,data,2,40) != ESP_OK) return false;
-    *out = (data[0]<<8) | data[1];
-    return true;
+    if (wanted_volume < 0) return true;
+    int value = wanted_volume < ceiling ? wanted_volume : ceiling;
+    return tas(0x4c,value ? 0x30 + TOP-value : 0xff);
 }
 
-bool audio_power(float *volts, float *amps)
+static bool set_volume(int value)
 {
-    uint16_t v, i;
-    if (!read16(2,&v) || !read16(1,&i)) return false;
-    *volts = v * .00125f;
-    *amps = (int16_t)i * .0000025f / .002f; // INA226 shunt voltage / R5
-    return true;
+    xSemaphoreTake(register_lock,portMAX_DELAY);
+    wanted_volume = value;
+    bool ok = write_volume();
+    xSemaphoreGive(register_lock);
+    power_level(value > 0 ? value : 0,volume);
+    return ok;
 }
 
-static bool set_volume(int value) { return tas(0x4c,value ? 0x30 + 100-value : 0xff); }
+static void turn_down(int highest)
+{
+    xSemaphoreTake(register_lock,portMAX_DELAY);
+    ceiling = highest;
+    if (!write_volume()) amp_failed = true;
+    xSemaphoreGive(register_lock);
+}
+
 bool audio_failed(void) { return amp_failed; }
 
 bool audio_line_present(void) { return line_present; }
@@ -163,6 +179,7 @@ static void render(void *arg)
     bool buffered = false, separating = false, steady = false;
     unsigned frames = 0, compute_us = 0, written = 0, taken = 0;
     int ringing = 0; // blocks until the last chime is out of the queue
+    float hush = 1; // fades the music out before the power-off sound
     for (;;) {
         xSemaphoreTake(lock, portMAX_DELAY);
         if (!dsp->mix.active) {
@@ -171,6 +188,7 @@ static void render(void *arg)
             xSemaphoreGive(lock);
             buffered = false;
             ringing = 0;
+            hush = 1;
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
         }
@@ -208,25 +226,26 @@ static void render(void *arg)
             if (buffered) buffered = xStreamBufferReceive(pcm,block,sizeof block,0) == sizeof block;
         }
         int64_t start = esp_timer_get_time();
-        dsp_process(dsp,block,capturing && dsp->mix.input != LINE ? capture : NULL,N);
         int chime = atomic_exchange(&wanted_chime,-1);
         if (dsp->mix.measure) chimes = (chimes_t){0};
         else if (chime >= 0 && chime_volume) chime_start(&chimes,chime,drawn[chime]);
         if (chimes.now.samples || chimes.before.samples) ringing = BLOCKS+2;
         else if (ringing) ringing--;
         int loud = ringing ? chime_volume : 0, ahead = written-sent;
-        int amp_volume = blend_amp(&blend,volume,loud,(ahead > 0 ? ahead : 0)+1);
+        int amp_volume = blend_amp(&blend,volume,room,loud,(ahead > 0 ? ahead : 0)+1);
         if (amp_volume != blend.amp && !amp_failed) {
             if (set_volume(amp_volume)) blend.amp = amp_volume;
             else amp_failed = true;
-        }
-        float music[2], level[2];
-        blend_block(&blend,volume,loud,music,level);
-        if (music[0] != 1 || music[1] != 1) for (int i=0; i<N; i++) {
-            float gain = music[0]+(music[1]-music[0])*(i+1)/N;
-            for (int side=0; side<2; side++) block[2*i+side] = lroundf(gain*block[2*i+side]);
+        } else power_level(blend.amp,volume); // the music alone may have changed
+        float level[2];
+        blend_block(&blend,volume,room,loud,dsp->fade,level);
+        dsp_process(dsp,block,capturing && dsp->mix.input != LINE ? capture : NULL,N);
+        if (leaving || hush < 1) for (int i=0; i<N; i++) {
+            hush = leaving ? fmaxf(0,hush-8.f/dsp->mix.rate) : fminf(1,hush+8.f/dsp->mix.rate);
+            for (int side=0; side<2; side++) block[2*i+side] = lroundf(hush*block[2*i+side]);
         }
         chime_mix(&chimes,block,N,dsp->mix.rate,level);
+        if (leaving && !hush && !ringing && wanted_chime < 0) left = true;
         dsp_output(dsp,block,N);
         compute_us += (unsigned)(esp_timer_get_time()-start);
         if (i2s_channel_write(tx,block,sizeof block,&bytes,30) == ESP_OK && bytes == sizeof block) written++;
@@ -270,15 +289,19 @@ static void shutdown(void)
     }
     set_clock(tx,48000,I2S_CLK_SRC_XTAL);
     set_clock(rx,48000,I2S_CLK_SRC_XTAL);
+    set_volume(-1);
     gpio_set_level(AMP_PDN,0);
     dsp->mix.active = false;
 }
 
 bool audio_apply(const mix_t *mix, int level, int chimes)
 {
+    int above = mix->measure ? 0 : (int)ceilf(2*dsp_boost(mix));
+    int top = driver_top(mix->driver,mix->output,mix->speaker);
     xSemaphoreTake(lock,portMAX_DELAY);
-    volume = level; // the render task takes it from here
-    chime_volume = chimes;
+    volume = driver_level(level,top); // the render task takes it from here
+    room = above;
+    chime_volume = driver_level(chimes,top);
     bool restart = mix->active != dsp->mix.active || mix->input != dsp->mix.input ||
                    mix->rate != dsp->mix.rate;
     if (restart) shutdown();
@@ -295,9 +318,11 @@ bool audio_apply(const mix_t *mix, int level, int chimes)
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     if (!capture_config(mix)) goto error;
+    // AUTO_MUTE_CTRL: with one speaker in use, the amplifier may mute the other by itself.
+    if (mix->active && (restart || (mix->output == MONO) != (dsp->mix.output == MONO)) &&
+        !tas(0x50,mix->output == MONO ? 0x03 : 0x07)) goto error;
     if (mix->active && restart) {
-        if (!set_volume(volume)) goto error;
-        blend_reset(&blend,volume);
+        if (!set_volume(blend_reset(&blend,volume,room))) goto error;
         amp_failed = false;
     }
     if (restart || mix->measure != dsp->mix.measure) {
@@ -326,6 +351,15 @@ error:
 }
 
 void audio_chime(int chime) { wanted_chime = chime; }
+
+void audio_leave(bool leave)
+{
+    if (leave == leaving) return;
+    left = false;
+    if (leave) wanted_chime = CHIME_OFF;
+    leaving = leave;
+}
+bool audio_left(void) { return left; }
 
 // Runs once, behind everything else, starting with the one that is needed first.
 static void draw_chimes(void *arg)
@@ -387,7 +421,6 @@ void audio_init(void)
     gpio_set_level(AMP_PDN,0);
     i2c_master_bus_handle_t audio = bus(0,AUDIO_SDA,AUDIO_SCL);
     amp = device(audio,0x4c);
-    ina = device(bus(1,PD_SDA,PD_SCL),0x40);
     // U3 AD and MD0 are grounded. Reset defaults select VINL1/R1 and slave I2S.
     line_present = i2c_master_probe(audio,0x4a,40) == ESP_OK;
     if (line_present) adc = device(audio,0x4a);
@@ -423,6 +456,9 @@ void audio_init(void)
         led_strip_clear(lights);
         ESP_ERROR_CHECK(xTaskCreatePinnedToCore(shine,"lights",4096,NULL,2,NULL,0) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
     }
+    register_lock = xSemaphoreCreateMutex();
+    assert(register_lock);
+    power_init(turn_down);
     lock = xSemaphoreCreateMutex();
     pcm = xStreamBufferCreate(32768,1);
     assert(lock && pcm);

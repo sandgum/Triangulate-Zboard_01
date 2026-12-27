@@ -3,6 +3,7 @@ package triangulate.zui.model
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -50,6 +51,36 @@ enum class ChannelMode(val wire: String, val ways: Int, val title: String, val s
     }
 }
 
+/** The one that plays in Mono 1-way. The other stays silent. */
+enum class Speaker(val wire: String, val title: String) {
+    A("a", "Speaker A"),
+    B("b", "Speaker B");
+
+    val other: Speaker get() = if (this == A) B else A
+
+    companion object {
+        fun fromWire(s: String): Speaker? = entries.firstOrNull { it.wire == s }
+    }
+}
+
+/**
+ * Whose music the board is connected to. That's a second Bluetooth connection, apart from the one
+ * that Z_UI controls the board with, so it can be another device's.
+ */
+enum class MusicLink(val wire: String) {
+    /** This phone has never played on the board: it's paired once in the phone's own settings. */
+    Pair("pair"),
+    /** Not connected, but the board can call this phone. */
+    Off("off"),
+    Joining("joining"),
+    This("this"),
+    Other("other");
+
+    companion object {
+        fun fromWire(s: String): MusicLink? = entries.firstOrNull { it.wire == s }
+    }
+}
+
 /** Where two-way splits bass from treble, in Hz. */
 object Crossover {
     const val MIN = 1_000
@@ -60,7 +91,7 @@ object Crossover {
 }
 
 /** The Mode card's own rows, above the board's custom controls. */
-enum class ModeRow { Output, Crossover, Karaoke, Leds, Chimes, Board, Guide }
+enum class ModeRow { Output, Speaker, Crossover, LevelA, LevelB, Karaoke, LowBass, Leds, Chimes, Power, Board, Guide }
 
 /** Set by the Battery/USB switch on the board; the app only reports it. */
 enum class PowerSource(val wire: String, val title: String) {
@@ -83,7 +114,10 @@ data class NowPlaying(
 
 object EQBands {
     val labels = listOf("60", "250", "1k", "4k", "12k")
-    val range = -12..12
+    /** The most a band goes up or down, in dB, on firmware before 0.8. Later boards say theirs. */
+    const val MOST = 12
+    /** dB from one tick to the next, on the card and the wheel. */
+    const val STEP = 2
 }
 
 enum class EQPreset(val title: String, val gains: List<Int>) {
@@ -160,7 +194,10 @@ data class ControlPatch(
 class LiveReading {
     var position by mutableDoubleStateOf(0.0)
     var volts by mutableDoubleStateOf(20.0)
+    /** The mean over the last 5 seconds. Firmware before 0.7 sends the current at the moment. */
     var amps by mutableDoubleStateOf(0.0)
+    /** The highest in the last 10 seconds. Null from firmware before 0.7. */
+    var peak by mutableStateOf<Double?>(null)
     val watts: Double get() = volts * amps
 }
 
@@ -176,12 +213,37 @@ data class BoardState(
     val channel: ChannelMode = ChannelMode.Stereo,
     /** Hz. Null until the board reports one: firmware before 0.5 has no crossover. */
     val crossover: Int? = null,
+    /** Null until the board reports one: firmware before 0.7 plays mono on both. */
+    val speaker: Speaker? = null,
     val power: PowerSource = PowerSource.UsbPD,
+    /** The app can switch the board on and off (firmware 0.7). */
+    val canSwitch: Boolean = false,
+    /** The most current the board lets itself draw, which depends on the power supply. */
+    val mostAmps: Double? = null,
+    /** Null from firmware before 0.7, which doesn't tell the two connections apart. */
+    val music: MusicLink? = null,
+    /** The other device's name, while that's the one connected for music. */
+    val musicFrom: String = "",
     // Kept in the store's LiveReading instead; the demo board simulates with them.
     val volts: Double = 20.0,
     val amps: Double = 0.0,
+    val peak: Double = 0.0,
     val nowPlaying: NowPlaying = NowPlaying(),
     val eq: List<Int> = listOf(0, 0, 0, 0, 0),
+    /** The most a band goes up or down, in dB. */
+    val eqMost: Int = EQBands.MOST,
+    /**
+     * How much the bass comes up as the volume goes down, %. At 50 it gives back what the ear
+     * loses. Null until the board reports one: firmware before 0.8 doesn't do it.
+     */
+    val lowBass: Int? = null,
+    /**
+     * The two speakers' own levels, in dB, for the power supply in use. Null until the board reports
+     * them: firmware before 0.9 has none.
+     */
+    val levels: List<Int>? = null,
+    /** The board lowered them last, to keep within its current limit. */
+    val levelsClamped: Boolean = false,
     val led: Int = 40,
     /**
      * Volume of the board's own sounds, %, whatever the music's is. Null until the board reports
@@ -204,14 +266,29 @@ data class BoardState(
 ) {
     val watts: Double get() = volts * amps
 
+    /** Its power switch in the app: only on USB power. */
+    val hasSwitch: Boolean get() = canSwitch && power == PowerSource.UsbPD
+
+    fun level(speaker: Speaker): Int = levels?.get(speaker.ordinal) ?: 0
+
+    /** The speakers that play. */
+    val playing: List<Speaker>
+        get() = if (channel == ChannelMode.Mono && speaker != null) listOf(speaker) else Speaker.entries
+
     /**
-     * The crossover's row is there only while there is one to set, and the chimes' if the
-     * firmware has a volume for them.
+     * The crossover's row is there only while there is one to set, the speaker's while only one
+     * plays, a level's while its speaker plays, and the bass's and the chimes' if the firmware has them. On a battery, the board's own
+     * switch turns it off, so there's no power row.
      */
     val modeRows: List<ModeRow>
         get() = ModeRow.entries.filter {
             when (it) {
+                ModeRow.Speaker -> channel == ChannelMode.Mono && speaker != null
                 ModeRow.Crossover -> channel == ChannelMode.TwoWay
+                ModeRow.LevelA -> levels != null && Speaker.A in playing
+                ModeRow.LevelB -> levels != null && Speaker.B in playing
+                ModeRow.Power -> hasSwitch
+                ModeRow.LowBass -> lowBass != null
                 ModeRow.Chimes -> chime != null
                 else -> true
             }
@@ -227,9 +304,15 @@ data class BoardState(
         p.avail?.let { s = s.copy(available = it.toSet()) }
         p.xo?.let { s = s.copy(crossover = it.coerceIn(Crossover.MIN, Crossover.MAX)) }
         p.ch?.let { s = s.copy(channel = if (it == ChannelMode.Mono && p.ways == 2) ChannelMode.TwoWay else it) }
+        p.spk?.let { s = s.copy(speaker = it) }
         p.src?.let { s = s.copy(power = it) }
+        p.sw?.let { s = s.copy(canSwitch = it) }
+        p.imax?.let { if (it > 0) s = s.copy(mostAmps = it) }
+        p.aud?.let { s = s.copy(music = it) }
+        p.who?.let { s = s.copy(musicFrom = it) }
         p.v?.let { s = s.copy(volts = it) }
         p.i?.let { s = s.copy(amps = it) }
+        p.ipk?.let { s = s.copy(peak = it) }
         var np = s.nowPlaying
         p.play?.let { np = np.copy(isPlaying = it) }
         p.title?.let { np = np.copy(title = it) }
@@ -238,7 +321,11 @@ data class BoardState(
         p.pos?.let { np = np.copy(position = it) }
         p.dur?.let { np = np.copy(duration = it) }
         if (np != s.nowPlaying) s = s.copy(nowPlaying = np)
-        p.eq?.let { if (it.size == 5) s = s.copy(eq = it.map { g -> g.coerceIn(-12, 12) }) }
+        p.eqmax?.let { s = s.copy(eqMost = it.coerceIn(EQBands.STEP, 48)) }
+        p.eq?.let { if (it.size == 5) s = s.copy(eq = it.map { g -> g.coerceIn(-s.eqMost, s.eqMost) }) }
+        p.lbass?.let { s = s.copy(lowBass = it.coerceIn(0, 100)) }
+        p.drv?.let { if (it.size == 2) s = s.copy(levels = it.map { v -> v.coerceIn(DriverLevel.MIN, DriverLevel.MAX) }) }
+        p.drvauto?.let { s = s.copy(levelsClamped = it) }
         p.led?.let { s = s.copy(led = it.coerceIn(0, 100)) }
         p.chime?.let { s = s.copy(chime = it.coerceIn(0, 100)) }
         p.rel?.let { s = s.copy(takesReleases = it) }
@@ -289,9 +376,18 @@ data class BoardPatch(
     /** 2 when mono is split between a woofer and a tweeter, and where, in Hz. */
     var ways: Int? = null,
     var xo: Int? = null,
+    var spk: Speaker? = null,
     var src: PowerSource? = null,
+    /** It can be switched on and off with `on`. */
+    var sw: Boolean? = null,
     var v: Double? = null,
+    /** The current: its mean, its peak over 10 seconds, and the most the board may draw. */
     var i: Double? = null,
+    var ipk: Double? = null,
+    var imax: Double? = null,
+    /** Whose music is connected, and that device's name if it isn't this phone. */
+    var aud: MusicLink? = null,
+    var who: String? = null,
     var play: Boolean? = null,
     var title: String? = null,
     var artist: String? = null,
@@ -299,6 +395,12 @@ data class BoardPatch(
     var pos: Double? = null,
     var dur: Double? = null,
     var eq: List<Int>? = null,
+    var eqmax: Int? = null,
+    var lbass: Int? = null,
+    /** The speakers' levels, whether the board lowered them, and how often it has so far. */
+    var drv: List<Int>? = null,
+    var drvauto: Boolean? = null,
+    var clamps: Int? = null,
     var led: Int? = null,
     var chime: Int? = null,
     /** It takes signed releases without its buttons held (§10). */
@@ -334,9 +436,15 @@ data class BoardPatch(
             p.ch = o.str("ch")?.let(ChannelMode::fromWire)
             p.ways = o.int("ways")
             p.xo = o.int("xo")
+            p.spk = o.str("spk")?.let(Speaker::fromWire)
             p.src = o.str("src")?.let(PowerSource::fromWire)
+            p.sw = o.bool("sw")
             p.v = o.num("v")
             p.i = o.num("i")
+            p.ipk = o.num("ipk")
+            p.imax = o.num("imax")
+            p.aud = o.str("aud")?.let(MusicLink::fromWire)
+            p.who = o.str("who")
             p.play = o.bool("play")
             p.title = o.str("title")
             p.artist = o.str("artist")
@@ -347,6 +455,14 @@ data class BoardPatch(
                 val g = (0 until a.length()).mapNotNull { (a.opt(it) as? Number)?.toInt() }
                 if (g.size == a.length()) g else null
             }
+            p.eqmax = o.int("eqmax")
+            p.lbass = o.int("lbass")
+            p.drv = o.optJSONArray("drv")?.let { a ->
+                val g = (0 until a.length()).mapNotNull { (a.opt(it) as? Number)?.toInt() }
+                if (g.size == a.length()) g else null
+            }
+            p.drvauto = o.bool("drvauto")
+            p.clamps = o.int("clamps")
             p.led = o.int("led")
             p.chime = o.int("chime")
             p.rel = o.bool("rel")
@@ -388,6 +504,16 @@ sealed class BoardCommand {
     data class Channel(val mode: ChannelMode) : BoardCommand()
     /** The two-way crossover, in Hz. */
     data class SetCrossover(val hz: Int) : BoardCommand()
+    data class SetSpeaker(val speaker: Speaker) : BoardCommand()
+    /** Out of standby, or into it. Its Bluetooth stays on, so that it can come back. */
+    data class Power(val on: Boolean) : BoardCommand()
+    /**
+     * This copy of the app, and the address of the Bluetooth speaker its phone plays through, or
+     * nothing. The board learns from it which phone's music to connect (§4).
+     */
+    data class Phone(val id: String, val speaker: String) : BoardCommand()
+    /** Connect this phone's music. */
+    data object Link : BoardCommand()
     data object Play : BoardCommand()
     data object Pause : BoardCommand()
     data object Next : BoardCommand()
@@ -395,6 +521,10 @@ sealed class BoardCommand {
     /** Jump to this second of the track. */
     data class Seek(val seconds: Int) : BoardCommand()
     data class Eq(val gains: List<Int>) : BoardCommand()
+    /** How much the bass comes up as the volume goes down. */
+    data class LowBass(val value: Int) : BoardCommand()
+    /** The two speakers' own levels, in dB. */
+    data class Levels(val db: List<Int>) : BoardCommand()
     data class Led(val value: Int) : BoardCommand()
     /** The volume of the board's own sounds. */
     data class Chime(val value: Int) : BoardCommand()
@@ -417,12 +547,18 @@ sealed class BoardCommand {
         is Input -> mapOf("cmd" to q("in"), "value" to q(source.wire))
         is Channel -> mapOf("cmd" to q("ch"), "value" to q(mode.wire), "ways" to "${mode.ways}")
         is SetCrossover -> mapOf("cmd" to q("xo"), "value" to "$hz")
+        is SetSpeaker -> mapOf("cmd" to q("spk"), "value" to q(speaker.wire))
+        is Power -> mapOf("cmd" to q("on"), "value" to "$on")
+        is Phone -> mapOf("cmd" to q("phone"), "id" to q(id), "value" to q(speaker))
+        Link -> mapOf("cmd" to q("link"))
         Play -> mapOf("cmd" to q("play"))
         Pause -> mapOf("cmd" to q("pause"))
         Next -> mapOf("cmd" to q("next"))
         Previous -> mapOf("cmd" to q("prev"))
         is Seek -> mapOf("cmd" to q("seek"), "value" to "$seconds")
         is Eq -> mapOf("cmd" to q("eq"), "value" to gains.joinToString(",", "[", "]"))
+        is LowBass -> mapOf("cmd" to q("lbass"), "value" to "$value")
+        is Levels -> mapOf("cmd" to q("drv"), "value" to db.joinToString(",", "[", "]"))
         is Led -> mapOf("cmd" to q("led"), "value" to "$value")
         is Chime -> mapOf("cmd" to q("chime"), "value" to "$value")
         is Karaoke -> mapOf("cmd" to q("karaoke"), "value" to "$on")

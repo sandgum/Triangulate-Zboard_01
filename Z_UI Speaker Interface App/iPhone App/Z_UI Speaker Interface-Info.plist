@@ -5,6 +5,14 @@
 	<!-- Lets the app draw at 120 Hz on ProMotion iPhones (the board model and the wheel's coast). -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- The board on the lock screen and in the Dynamic Island. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<!-- The board's messages reach the app in the background, which keeps the Live Activity right. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
 	<!-- Asked the first time the app looks at the Music app, to show and control its track. -->
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Zboard shows what's playing in Music, with its cover, and plays, pauses and skips it from the wheel.</string>

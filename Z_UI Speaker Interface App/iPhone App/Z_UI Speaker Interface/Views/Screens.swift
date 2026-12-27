@@ -19,6 +19,9 @@ struct NowPlayingScreen: View {
     /// Source and link, shown top right: "Demo · BT · Stereo".
     let status: String
     let trackForward: Bool
+    /// Whether the board is on, for its power button at the end of the header. Nil leaves that out.
+    var power: Bool? = nil
+    var onPower: () -> Void = {}
     /// Whether the card is being pulled just now. Asked as the clock ticks over.
     var isMoving: () -> Bool = { false }
     /// In the expanded mode, a tap on the art plays or pauses.
@@ -57,9 +60,18 @@ struct NowPlayingScreen: View {
                         .lineLimit(1)
                         .contentTransition(.interpolate)
                         .animation(.smooth(duration: 0.3), value: status)
+                    if let power {
+                        PowerButton(on: power, action: onPower)
+                            .padding(.leading, 4)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
                 }
-                .asRow()
-                .modifier(PosePadding(part: \.aside))
+                .padding(.leading, Z.rowTextInset)
+                // In the middle of the row's round end, which is concentric with the card's corner.
+                .padding(.trailing, power == nil ? Z.rowTextInset : (Z.rowHeight - PowerButton.size) / 2)
+                .frame(maxWidth: .infinity, minHeight: Z.rowHeight, maxHeight: Z.rowHeight)
+                .modifier(PosePadding(part: power == nil ? \.head : \.headButton))
+                .animation(.smooth(duration: 0.3), value: power == nil)
 
                 Spacer(minLength: 12)
 
@@ -191,6 +203,8 @@ struct AlbumArt: View {
 struct InputScreen: View {
     let active: InputSource
     let available: Set<InputSource>
+    /// Whose music Bluetooth brings, if the board says.
+    var music: String? = nil
     let cursor: Int
     /// The wheel's part-turn, while this card is showing.
     var motion: WheelMotion? = nil
@@ -222,7 +236,8 @@ struct InputScreen: View {
             ForEach(Array(InputSource.allCases.enumerated()), id: \.element) { index, source in
                 let ok = available.contains(source)
                 MenuRow(title: source.name, lit: lit(index), enabled: ok, dot: source == active) {
-                    Text(ok ? source.detail : "Not connected")
+                    Text(!ok ? "Not connected" : source == .bluetooth ? music ?? source.detail : source.detail)
+                        .contentTransition(.interpolate)
                 }
                 .onTapGesture { onTap(index) }
                 .accessibilityElement(children: .combine)
@@ -236,6 +251,8 @@ struct InputScreen: View {
 
 struct EQScreen: View {
     let gains: [Int]
+    /// The most a band goes up or down, in dB.
+    let most: Int
     let band: Int
     let onBand: (Int) -> Void
     let onPreset: (EQPreset) -> Void
@@ -258,11 +275,11 @@ struct EQScreen: View {
                     .contentTransition(.numericText())
             }
             .asRow()
-            .modifier(PosePadding(part: \.aside))
+            .modifier(PosePadding(part: \.head))
 
             HStack(spacing: 0) {
                 ForEach(0..<5, id: \.self) { b in
-                    EQBand(index: b, gain: gains[b], selected: b == band,
+                    EQBand(index: b, gain: gains[b], most: most, selected: b == band,
                            onSelect: { onBand(b) }, onGain: { onGain(b, $0) }, onHold: onHold)
                 }
             }
@@ -287,6 +304,7 @@ struct EQScreen: View {
 struct EQBand: View {
     let index: Int
     let gain: Int
+    let most: Int
     let selected: Bool
     let onSelect: () -> Void
     let onGain: (Int) -> Void
@@ -301,7 +319,7 @@ struct EQBand: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            EQColumn(gain: gain, selected: selected)
+            EQColumn(gain: gain, most: most, selected: selected)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { column = $0 }
             VStack(spacing: 2) {
                 Text(EQBands.labels[index])
@@ -324,8 +342,8 @@ struct EQBand: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: onGain(min(EQBands.range.upperBound, gain + 2))
-            case .decrement: onGain(max(EQBands.range.lowerBound, gain - 2))
+            case .increment: onGain(min(most, gain + EQBands.step))
+            case .decrement: onGain(max(-most, gain - EQBands.step))
             @unknown default: break
             }
         }
@@ -343,8 +361,9 @@ struct EQBand: View {
                 }
                 guard claimed == true, column.height > 0 else { return }
                 // Above or below the column holds at its top or bottom tick.
-                let row = min(12, max(0, ((g.location.y - column.minY) / column.height * 12).rounded()))
-                onGain((6 - Int(row)) * 2)
+                let half = most / EQBands.step, rows = CGFloat(2 * half)
+                let row = min(rows, max(0, ((g.location.y - column.minY) / column.height * rows).rounded()))
+                onGain((half - Int(row)) * EQBands.step)
             }
             .onEnded { _ in
                 if claimed == true { onHold(false) }
@@ -353,24 +372,26 @@ struct EQBand: View {
     }
 }
 
-/// Thirteen ticks: 0 dB in the middle, 2 dB per tick up and down. Stretches with the card, so a
+/// A tick for every 2 dB up and down, with 0 dB in the middle. Stretches with the card, so a
 /// tall one (pulled down, or the iPhone Duo's) isn't left empty.
 struct EQColumn: View {
     let gain: Int
+    let most: Int
     let selected: Bool
 
     var body: some View {
-        let level = Int((Double(gain) / 2).rounded())
+        let half = most / EQBands.step
+        let level = Int((Double(gain) / Double(EQBands.step)).rounded())
         VStack(spacing: 0) {
-            ForEach(0..<13, id: \.self) { row in
-                let r = 6 - row
+            ForEach(0...2 * half, id: \.self) { row in
+                let r = half - row
                 let on = r == 0 || (level > 0 && r > 0 && r <= level) || (level < 0 && r < 0 && r >= level)
                 Capsule()
                     .fill(on ? (selected ? Z.tickActive : Z.muted) : Z.tickIdle.opacity(0.28))
                     // Wider, not taller, when it's chosen: its ticks stay level with the others.
                     .frame(width: (on ? 22 : 18) + (selected ? 3 : 0), height: 2)
-                    .animation(.easeOut(duration: 0.16).delay(Double(abs(r)) * 0.01), value: level)
-                if row < 12 { Spacer(minLength: 4) }
+                    .animation(.easeOut(duration: 0.16).delay(Double(abs(r)) * 0.06 / Double(half)), value: level)
+                if row < 2 * half { Spacer(minLength: 2) }
             }
         }
         .frame(maxHeight: 340)
@@ -453,7 +474,7 @@ struct ModeScreen: View {
     let link: String
     /// The row the cursor is on: the app's own (`modeRows`), then the board's custom controls.
     let cursor: Int
-    /// The wheel is setting the slider under the cursor (the crossover, the LEDs, the chimes, or a
+    /// The wheel is setting the slider under the cursor (the crossover, the bass, the LEDs, the chimes, or a
     /// custom slider).
     let editing: Bool
     /// The wheel's part-turn, while this card is showing.
@@ -554,7 +575,10 @@ struct ModeScreen: View {
         .animation(.easeOut(duration: 0.22), value: editing)
         .animation(.easeOut(duration: 0.22), value: direct)
         .animation(.easeOut(duration: 0.22), value: state.channel)
+        .animation(.easeOut(duration: 0.22), value: state.speaker)
+        .animation(.easeOut(duration: 0.22), value: state.levelsClamped)
         .animation(.snappy(duration: 0.24), value: state.karaoke)
+        .animation(.snappy(duration: 0.24), value: state.isOn)
         .animation(.easeOut(duration: 0.2), value: pressed)
     }
 
@@ -575,7 +599,7 @@ struct ModeScreen: View {
             Kicker(AppView.mode.kicker)
                 .asRow()
 
-            PowerReadout(source: state.power, live: live)
+            PowerReadout(source: state.power, most: state.mostAmps, live: live)
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("The source is set by the Battery/USB switch on the board")
         }
@@ -641,6 +665,19 @@ struct ModeScreen: View {
             }
             .onTapGesture { onTap(row) }
 
+        case .speaker:
+            let speaker = state.speaker ?? .a
+            MenuRow(title: "Plays on", lit: lit) {
+                HStack(spacing: 8) {
+                    Text("\(speaker.other.name) off")
+                    Text(speaker.name)
+                        .id(speaker)
+                        .transition(.push(from: .bottom))
+                }
+                .clipped()
+            }
+            .onTapGesture { onTap(row) }
+
         case .crossover:
             let hz = state.crossover ?? Crossover.range.lowerBound
             let span = Double(Crossover.range.upperBound - Crossover.range.lowerBound)
@@ -650,6 +687,19 @@ struct ModeScreen: View {
             }
             .onTapGesture { onTap(row) }
             .simultaneousGesture(levelDrag(row: row, level: hz, step: 200, in: Crossover.range),
+                                 including: direct ? .all : .subviews)
+
+        case .level(let speaker):
+            let db = state.level(of: speaker)
+            MenuRow(title: "\(speaker.name) level", lit: lit) {
+                HStack(spacing: 8) {
+                    if state.levelsClamped, db < 0 { Text("Clamped") }
+                    sliderValue(DriverLevel.percent(db), text: DriverLevel.text(db),
+                                open: (editing && cursor == row) || direct, lit: lit)
+                }
+            }
+            .onTapGesture { onTap(row) }
+            .simultaneousGesture(levelDrag(row: row, level: db, step: 1, in: DriverLevel.range),
                                  including: direct ? .all : .subviews)
 
         case .karaoke:
@@ -662,6 +712,14 @@ struct ModeScreen: View {
             }
             .onTapGesture { onTap(row) }
             .accessibilityAddTraits(.isToggle)
+
+        case .lowBass:
+            let level = state.lowBass ?? 0
+            MenuRow(title: "Low-volume bass", lit: lit) {
+                sliderValue(level, text: level == 0 ? "Off" : nil, open: (editing && cursor == row) || direct, lit: lit)
+            }
+            .onTapGesture { onTap(row) }
+            .simultaneousGesture(levelDrag(row: row, level: level), including: direct ? .all : .subviews)
 
         case .leds:
             MenuRow(title: "LEDs", lit: lit) {
@@ -677,6 +735,17 @@ struct ModeScreen: View {
             }
             .onTapGesture { onTap(row) }
             .simultaneousGesture(levelDrag(row: row, level: level), including: direct ? .all : .subviews)
+
+        case .power:
+            MenuRow(title: "Power", lit: lit) {
+                HStack(spacing: 8) {
+                    Text(state.isOn ? "On" : "Off")
+                        .contentTransition(.interpolate)
+                    MiniSwitch(on: state.isOn, lit: lit)
+                }
+            }
+            .onTapGesture { onTap(row) }
+            .accessibilityAddTraits(.isToggle)
 
         case .board:
             MenuRow(title: "Board", lit: lit) {
@@ -757,28 +826,43 @@ struct ModeScreen: View {
     }
 }
 
-/// The Mode card's power meter: ticks for the watts, then the source and the figures. Its own
-/// view, reading the live figures itself, so a new reading redraws only this.
+/// The Mode card's power meter: ticks for the current, with one held at its peak, then the figures.
+/// Its own view, reading the live figures itself, so a new reading redraws only this.
 private struct PowerReadout: View {
     let source: PowerSource
+    /// The most the board may draw, where the ticks end. Nil from firmware that doesn't say.
+    let most: Double?
     let live: LiveReading
 
     var body: some View {
+        let full = most ?? 5
         VStack(spacing: 0) {
-            TickRow(lit: Int((min(1, live.watts / 100) * 45).rounded()), animated: false)
+            TickRow(lit: tick(live.amps / full), animated: false, mark: live.peak.map { max(1, tick($0 / full)) - 1 })
                 .rowInset()
-            HStack {
-                Text(source.name + String(format: " · %.2f V · %.2f A", live.volts, live.amps))
-                Spacer(minLength: 8)
-                Text(String(format: "%.1f W", live.watts))
+            VStack(spacing: 5) {
+                HStack {
+                    Text(String(format: "%.2f A", live.amps) + (live.peak == nil ? "" : " average"))
+                    Spacer(minLength: 8)
+                    if let peak = live.peak { Text(String(format: "%.2f A peak in 10 s", peak)) }
+                }
+                .foregroundStyle(Z.ink)
+                HStack {
+                    Text(source.name + String(format: " · %.1f V", live.volts))
+                    Spacer(minLength: 8)
+                    Text(String(format: "%.1f W", live.watts) + (most.map { String(format: " · limit %.1f A", $0) } ?? ""))
+                }
+                .foregroundStyle(Z.muted)
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .font(ZFont.small(11))
-            .foregroundStyle(Z.dim)
+            .monospacedDigit()
             // A live reading, a few times a second: the figures change in place. Rolling
             // them would keep the card animating, and the phone working, the whole time.
             .transaction { $0.animation = nil }
             .asRow()
         }
     }
+
+    private func tick(_ share: Double) -> Int { Int((min(1, max(0, share)) * Double(TickRow.standard)).rounded()) }
 }

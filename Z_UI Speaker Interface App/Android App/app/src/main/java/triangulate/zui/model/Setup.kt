@@ -165,7 +165,7 @@ data class SetupPlan(val use: SetupUse = SetupUse.Amplifier, val twoWay: Boolean
     private fun speakers(inTwoWay: Boolean): SetupPage {
         val (a, b, text) = when {
             !use.isMono -> Triple("Left", "Right", "Left speaker to A, right speaker to B. Match + to +.")
-            !twoWay -> Triple("Speaker", "Or here", "One speaker, on A or B: both play the same. Match + to +.")
+            !twoWay -> Triple("Speaker", "Silent", "Your speaker to A, since B is silent. Match + to +. The Mode card can swap the two.")
             else -> Triple(
                 "Woofer", "Tweeter",
                 "Leave the tweeter off for now: bass can burn it out. Add it once Z_UI has connected and the Mode card says Mono 2-way.",

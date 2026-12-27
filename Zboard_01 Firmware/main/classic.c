@@ -2,6 +2,7 @@
 #include <string.h>
 #include "esp_bt.h"
 #include "esp_bt_main.h"
+#include "esp_bt_device.h"
 #include "esp_gap_bt_api.h"
 #include "esp_avrc_api.h"
 #include "esp_a2dp_api.h"
@@ -12,7 +13,30 @@ static SemaphoreHandle_t lock;
 static track_t track = {.rate = 48000};
 static esp_avrc_conn_hdl_t controller, target;
 static bool connected, volume_subscribed, reports; // reports: the phone says when it pauses
-static int volume = 25, requested = -1;
+static int volume = 8, requested = -1;
+static uint8_t peer[ADDRESS];
+static char peer_name[NAME];
+
+// Copies text from the phone and never ends in the middle of a character.
+static void copy(char *dst, int size, const uint8_t *src, int n)
+{
+    if (n >= size) {
+        n = size-1;
+        while (n && (src[n] & 0xc0) == 0x80) --n;
+    }
+    memcpy(dst,src,n);
+    dst[n] = 0;
+}
+
+static void gap(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *p)
+{
+    if (event != ESP_BT_GAP_READ_REMOTE_NAME_EVT || p->read_rmt_name.stat != ESP_BT_STATUS_SUCCESS) return;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (!memcmp(p->read_rmt_name.bda,peer,ADDRESS))
+        copy(peer_name,sizeof peer_name,p->read_rmt_name.rmt_name,
+             strnlen((char *)p->read_rmt_name.rmt_name,ESP_BT_GAP_MAX_BDNAME_LEN));
+    xSemaphoreGive(lock);
+}
 
 static void a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *p)
 {
@@ -33,7 +57,12 @@ static void a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *p)
     case ESP_A2D_CONNECTION_STATE_EVT:
         if (p->conn_stat.state == ESP_A2D_CONNECTION_STATE_DISCONNECTED)
             track = (track_t){.rate = 48000};
-        else if (p->conn_stat.state == ESP_A2D_CONNECTION_STATE_CONNECTED) track.linked = true;
+        else if (p->conn_stat.state == ESP_A2D_CONNECTION_STATE_CONNECTED) {
+            track.linked = true;
+            memcpy(peer,p->conn_stat.remote_bda,ADDRESS);
+            peer_name[0] = 0;
+            esp_bt_gap_read_remote_name(peer);
+        }
         break;
     default: break;
     }
@@ -88,14 +117,7 @@ static void remote(esp_avrc_ct_cb_event_t event, esp_avrc_ct_cb_param_t *p)
         }
         const uint8_t *src = p->meta_rsp.attr_text;
         int n = p->meta_rsp.attr_length;
-        if (dst && src && n >= 0) {
-            if (n >= sizeof(track.title)) {
-                n = sizeof(track.title)-1;
-                while (n && (src[n] & 0xc0) == 0x80) --n;
-            }
-            memcpy(dst, src, n);
-            dst[n] = 0;
-        }
+        if (dst && src && n >= 0) copy(dst,sizeof track.title,src,n);
         break;
     }
     case ESP_AVRC_CT_PLAY_STATUS_RSP_EVT:
@@ -165,6 +187,25 @@ void classic_key(uint8_t key)
     xSemaphoreGive(lock);
 }
 
+bool classic_peer(uint8_t address[ADDRESS], char name[NAME])
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool linked = track.linked;
+    memcpy(address,peer,ADDRESS);
+    strcpy(name,linked ? peer_name : "");
+    xSemaphoreGive(lock);
+    return linked;
+}
+
+void classic_join(const uint8_t address[ADDRESS])
+{
+    uint8_t phone[ADDRESS];
+    memcpy(phone,address,ADDRESS);
+    esp_a2d_sink_connect(phone);
+}
+
+void classic_address(uint8_t own[ADDRESS]) { memcpy(own,esp_bt_dev_get_address(),ADDRESS); }
+
 void classic_init(void)
 {
     lock = xSemaphoreCreateMutex();
@@ -178,6 +219,7 @@ void classic_init(void)
     ESP_ERROR_CHECK(esp_bt_gap_set_device_name(BOARD_NAME));
     esp_bt_io_cap_t io = ESP_BT_IO_CAP_NONE;
     ESP_ERROR_CHECK(esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &io, sizeof(io)));
+    ESP_ERROR_CHECK(esp_bt_gap_register_callback(gap));
     ESP_ERROR_CHECK(esp_avrc_ct_register_callback(remote));
     ESP_ERROR_CHECK(esp_avrc_ct_init());
     ESP_ERROR_CHECK(esp_avrc_tg_register_callback(speaker));

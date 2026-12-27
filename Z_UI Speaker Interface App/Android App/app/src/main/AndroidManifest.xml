@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- New firmware for the board, from the project's page on GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The board's volume and modes as a notification and a chip in the status bar, kept up to date
+         by a service while the board is connected. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- The wheel's clicks. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -44,6 +50,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".model.BoardService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- Lets the app see and control what other apps are playing (the Now Playing card,
              without a board). Only active once the user allows notification access. -->

@@ -2,6 +2,9 @@
 // and the strip that says how a firmware update is going.
 package triangulate.zui.ui
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -80,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -111,10 +115,15 @@ import triangulate.zui.design.capsuleWell
 import triangulate.zui.design.glass
 import triangulate.zui.design.rememberDisplayInfo
 import triangulate.zui.design.rememberPlainBackdrop
+import triangulate.zui.model.BoardState
+import triangulate.zui.model.ClampNotes
+import triangulate.zui.model.DriverLevel
 import triangulate.zui.model.BoardStore
 import triangulate.zui.model.ChannelMode
 import triangulate.zui.model.FirmwareUpdates
+import triangulate.zui.model.InputSource
 import triangulate.zui.model.LinkStatus
+import triangulate.zui.model.MusicLink
 import triangulate.zui.model.ResponseCurve
 import triangulate.zui.model.RoomCalibration
 
@@ -251,7 +260,7 @@ fun DeviceSheet(store: BoardStore, onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 ) {
                     BoardTitle(store)
-                    News(store, asked > 0)
+                    SheetNews(store, asked > 0)
                     Boards(store, Modifier.weight(1f, fill = false))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,7 +275,7 @@ fun DeviceSheet(store: BoardStore, onDismiss: () -> Unit) {
                     Modifier.width(c.width.dp).onSizeChanged { controls = it.height / density },
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    News(store, asked > 0)
+                    SheetNews(store, asked > 0)
                     Boards(store)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BoardTitle(store, Modifier.weight(1f))
@@ -325,11 +334,19 @@ private fun BoardTitle(store: BoardStore, modifier: Modifier = Modifier) {
     val note = store.bluetoothNote
     val subtitle = when {
         store.isScanning -> "Looking for boards…"
-        note != null && !connected -> "$note · demo board"
+        note != null && !connected -> if (store.status == LinkStatus.Demo) "$note · demo board" else note
         else -> when (store.status) {
             LinkStatus.Demo -> "Demo · no board connected"
             LinkStatus.Connecting -> "Connecting…"
-            LinkStatus.Connected -> "Connected · ${store.state.firmware}"
+            // Two connections: the app's own, and the music's, which can be another device's.
+            LinkStatus.Connected -> if (store.state.music == null) "Connected · ${store.state.firmware}" else {
+                val music = when {
+                    !store.state.isOn -> "The board is off"
+                    store.state.input == InputSource.Bluetooth -> "Music: " + store.musicSource
+                    else -> "Playing: " + store.state.input.title
+                }
+                "Control: this phone · ${store.state.firmware}\n$music"
+            }
             LinkStatus.Offline -> "Offline · out of range"
         }
     }
@@ -347,12 +364,12 @@ private fun BoardTitle(store: BoardStore, modifier: Modifier = Modifier) {
 
 /** The board's firmware: an update, or the answer to a check. */
 @Composable
-private fun News(store: BoardStore, asked: Boolean) {
+private fun SheetNews(store: BoardStore, asked: Boolean) {
     val z = Z.colors
-    if (store.updates.words != null) {
+    if (store.updates.words != null || store.musicMissing != null && !asked) {
         val shape = RoundedCornerShape(Z.rowHeight / 2)
-        UpdateStrip(
-            store.updates,
+        News(
+            store,
             Modifier
                 .fillMaxWidth()
                 .background(z.ink.copy(alpha = 0.06f), shape)
@@ -453,6 +470,12 @@ private fun MoreButton(store: BoardStore, onClose: () -> Unit, onCheck: () -> Un
                 onClose()
                 store.openGuide()
             })
+            Kicker("Show the board", Modifier.padding(start = 20.dp, top = 12.dp, bottom = 6.dp))
+            // Android 16 brought the chip.
+            if (Build.VERSION.SDK_INT >= 36) {
+                MoreItem("In the status bar", { store.inStatusBar = !store.inStatusBar }) { MiniSwitch(store.inStatusBar) }
+            }
+            MoreItem("On the lock screen", { store.onLockScreen = !store.onLockScreen }) { MiniSwitch(store.onLockScreen) }
             Kicker("Firmware", Modifier.padding(start = 20.dp, top = 12.dp, bottom = 6.dp))
             MoreItem("Check for updates", pick {
                 onCheck()
@@ -472,9 +495,84 @@ private fun MoreItem(title: String, action: () -> Unit, trailing: (@Composable (
     )
 }
 
+/** The firmware's news, or else whose music the board has: in the banner and in the board sheet. */
+@Composable
+fun News(store: BoardStore, modifier: Modifier = Modifier) {
+    // On its way out it stays what it was.
+    val music = remember { booleanArrayOf(false) }
+    if (store.updates.words != null) music[0] = false else if (store.musicMissing != null) music[0] = true
+    if (music[0]) MusicStrip(store, modifier) else UpdateStrip(store.updates, modifier)
+}
+
+/** The music went over the board's current limit, and the board lowered the speakers' levels for it. */
+@Composable
+fun ClampStrip(note: ClampNotes.Note, state: BoardState, modifier: Modifier = Modifier) {
+    val z = Z.colors
+    val playing = state.playing
+    val levels = playing.map { state.level(it) }
+    val now = when {
+        playing.size == 1 -> "${playing[0].title} now plays at ${DriverLevel.text(levels[0])}."
+        levels[0] == levels[1] -> "Both speakers now play at ${DriverLevel.text(levels[0])}."
+        else -> "Speaker A now plays at ${DriverLevel.text(levels[0])} and Speaker B at ${DriverLevel.text(levels[1])}."
+    }
+    val (title, detail) = when (note) {
+        ClampNotes.Note.Clamped -> "Driver levels automatically clamped" to "Your music went over the board’s current limit. $now"
+        ClampNotes.Note.Further -> "Further volume increase will continue to clamp the levels" to now
+    }
+    Column(
+        modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(title, style = ZFont.inter(15f).copy(lineBreak = LineBreak.Heading), color = z.ink)
+        Text(detail, style = ZFont.plain(13f), color = z.ink.copy(alpha = 0.75f))
+    }
+}
+
+/**
+ * Z_UI controls the board, but the music that the board plays isn't this phone's: whose it is, and
+ * what to do about it.
+ */
+@Composable
+private fun MusicStrip(store: BoardStore, modifier: Modifier = Modifier) {
+    val z = Z.colors
+    val context = LocalContext.current
+    val who = store.musicSource
+    val last = remember { arrayOf(MusicLink.Off) }
+    val link = store.musicMissing?.also { last[0] = it } ?: last[0]
+    val (title, detail) = when (link) {
+        MusicLink.Other -> "The music is from $who" to
+            "This phone only controls the board. Disconnect ${if (who == "Another device") "the other device" else who} to play from here."
+        MusicLink.Pair -> "Music isn’t connected yet" to
+            "Choose ${store.state.name} in this phone’s Bluetooth settings. After that it connects by itself."
+        MusicLink.Joining -> "Connecting this phone’s music" to "Z_UI already controls the board."
+        MusicLink.Off, MusicLink.This -> "Music isn’t connected" to
+            "This phone controls the board, but its music plays somewhere else."
+    }
+    Row(
+        modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = ZFont.inter(15f), color = z.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = ZFont.plain(13f), color = z.ink.copy(alpha = 0.75f))
+        }
+        val action = when (link) {
+            MusicLink.Off -> "Connect"
+            MusicLink.Pair -> "Settings"
+            else -> return@Row
+        }
+        PressButton({
+            if (link == MusicLink.Off) store.linkMusic()
+            else runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        }, Modifier.height(32.dp).background(z.ink, CircleShape).padding(horizontal = 14.dp)) {
+            Text(action, style = ZFont.inter(14f), color = z.page, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
 /** How the board's firmware update is going: in the banner over the card, and in the board sheet. */
 @Composable
-fun UpdateStrip(updates: FirmwareUpdates, modifier: Modifier = Modifier) {
+private fun UpdateStrip(updates: FirmwareUpdates, modifier: Modifier = Modifier) {
     val z = Z.colors
     // On its way out it says what it last said.
     val last = remember { arrayOfNulls<FirmwareUpdates.Words>(1) }

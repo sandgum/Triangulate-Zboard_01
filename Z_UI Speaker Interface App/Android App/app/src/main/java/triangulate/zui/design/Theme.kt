@@ -227,6 +227,16 @@ object LaunchOptions {
     /** Opens the room correction sheet, and starts measuring in it, for screenshots. */
     val showRoom get() = bool("ZShowRoom")
     val roomAutoStart get() = bool("ZRoomStart")
+    /** `ZClamp clamped|further` says that the board lowered the speakers' levels. */
+    val clamp get() = string("ZClamp")?.let { s ->
+        triangulate.zui.model.ClampNotes.Note.entries.firstOrNull { it.name.equals(s, ignoreCase = true) }
+    }
+    /** `ZActivity on|standby|lost` puts the demo board in the notification. */
+    val activity get() = string("ZActivity")?.let { s ->
+        triangulate.zui.model.BoardGlance.Link.entries.firstOrNull { it.name.equals(s, ignoreCase = true) }
+    }
+    /** `ZMusic pair|off|joining|this|other` stages whose music the board has. */
+    val music get() = string("ZMusic")?.let(triangulate.zui.model.MusicLink::fromWire)
     /** Starts with karaoke mode on, for screenshots. */
     val karaoke get() = bool("ZKaraoke")
     /** Starts in this output mode (stereo, mono or twoWay), for screenshots. */

@@ -102,10 +102,20 @@ enum Duo {
             return [p.cameraTopLeft ? CGRect(x: 26, y: 22, width: 42, height: 42)
                                     : CGRect(x: W - 68, y: H - 64, width: 42, height: 42)]
         case (.inner, false):
-            return [CGRect(x: W - 131, y: 44, width: 91, height: 46)]
+            // From the user's own Duo, where it's higher up than in the simulator.
+            return [CGRect(x: W - 131, y: 20, width: 111, height: 56)]
         case (.inner, true):
             return [CGRect(x: W - 76, y: 22, width: 56, height: 78)]
         }
+    }
+
+    /// How far down the camera's middle is on the front, for a card's top line to be level with. On the
+    /// inner display that's in the card's own corner instead, which is nil, unless the status capsule is
+    /// there: then it's level with that.
+    static func level(_ p: Posture, size: CGSize) -> CGFloat? {
+        guard let o = obstacles(p, size: size).first, o.minY < size.height / 2 else { return nil }
+        // Upright, the front's camera is in the capsule's upper end.
+        return p.screen == .front ? o.minY + o.width / 2 : p.landscape ? nil : o.midY
     }
 
     // MARK: The wheel
@@ -187,6 +197,8 @@ enum Duo {
         var content = EdgeInsets()
         /// Clear of what the system shows over the card's side, by its top: only what's beside it.
         var aside = EdgeInsets()
+        /// The card's top line of text: level with the camera and beside it.
+        var head = EdgeInsets()
         /// Which way the card is pulled to grow it; nil where it isn't.
         var pull: Axis?
         /// How far the card's free edge moves, pulled all the way.
@@ -305,8 +317,8 @@ enum Duo {
             radii = RectangleCornerRadii(topLeading: c.topLeft, bottomLeading: r,
                                          bottomTrailing: r, topTrailing: c.topRight)
         }
-        let clear = insets(card: card, radii: radii, obstacles: obstacles(p, size: size))
-        return Layout(card: card, radii: radii, content: clear.content, aside: clear.aside,
+        let clear = insets(card: card, radii: radii, obstacles: obstacles(p, size: size), level: level(p, size: size))
+        return Layout(card: card, radii: radii, content: clear.content, aside: clear.aside, head: clear.head,
                       wheel: Wheel(screen: size, centre: o, diameter: d, detail: d / 316, keys: restKeys(o, d),
                                    inward: 0, rest: d),
                       bleeds: !p.landscape)
@@ -425,9 +437,10 @@ enum Duo {
                          barFrom: 0.6, bleeds: false)
         }
 
-        let clear = insets(card: out.card, radii: out.radii, obstacles: obstacles(p, size: size))
+        let clear = insets(card: out.card, radii: out.radii, obstacles: obstacles(p, size: size), level: level(p, size: size))
         out.content = clear.content
         out.aside = clear.aside
+        out.head = clear.head
         return out
     }
 
@@ -448,6 +461,7 @@ enum Duo {
                                          topTrailing: m(a.radii.topTrailing, b.radii.topTrailing))
         out.content = m(a.content, b.content)
         out.aside = m(a.aside, b.aside)
+        out.head = m(a.head, b.head)
         out.pull = nil
         out.travel = 0
         out.wheel.centre = m(a.wheel.centre, b.wheel.centre)
@@ -469,8 +483,11 @@ enum Duo {
 
     /// How far in the card's content goes. From each corner, far enough that a row there is
     /// concentric with it (a row's ends are half its height round); then clear of anything the
-    /// system shows over the card, by going below it or beside it, whichever costs less room.
-    static func insets(card: CGRect, radii: RectangleCornerRadii, obstacles: [CGRect]) -> (content: EdgeInsets, aside: EdgeInsets) {
+    /// system shows over the card, by going below it or beside it, whichever costs less room. The top
+    /// line always goes beside it, at `level`, or else where a button at its end is concentric with the
+    /// card's corner.
+    static func insets(card: CGRect, radii: RectangleCornerRadii, obstacles: [CGRect], level: CGFloat?)
+        -> (content: EdgeInsets, aside: EdgeInsets, head: EdgeInsets) {
         func inset(_ corner: CGFloat) -> CGFloat { max(Z.cardInset, corner - Z.rowHeight / 2) }
         var content = EdgeInsets(top: max(inset(radii.topLeading), inset(radii.topTrailing)),
                                  leading: max(inset(radii.topLeading), inset(radii.bottomLeading)),
@@ -478,6 +495,7 @@ enum Duo {
                                  trailing: max(inset(radii.topTrailing), inset(radii.bottomTrailing)))
         var aside = EdgeInsets()
         let margin: CGFloat = 4
+        var head = EdgeInsets()
         for o in obstacles {
             let local = o.offsetBy(dx: -card.minX, dy: -card.minY)
             guard local.intersects(CGRect(origin: .zero, size: card.size)) else { continue }
@@ -485,6 +503,7 @@ enum Duo {
             let right = local.midX > card.width / 2
             let beside = right ? card.width - local.minX + margin - content.trailing
                                : local.maxX + margin - content.leading
+            if right { head.trailing = max(head.trailing, beside) } else { head.leading = max(head.leading, beside) }
             if below <= beside {
                 content.top = max(content.top, local.maxY + margin)
             } else if right {
@@ -493,7 +512,8 @@ enum Duo {
                 aside.leading = max(aside.leading, beside)
             }
         }
-        return (content, aside)
+        head.top = (level.map { $0 - card.minY - Z.rowHeight / 2 } ?? inset(radii.topTrailing)) - content.top
+        return (content, aside, head)
     }
 
     private static func rotate(_ p: CGPoint, about o: CGPoint, by degrees: Double) -> CGPoint {

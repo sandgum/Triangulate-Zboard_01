@@ -20,6 +20,7 @@ final class DemoBoardLink: BoardLink {
     private var s: BoardState
     private var track = 0
     private var phase = 0.0
+    private var recent: [Double] = []
     private var timer: Task<Void, Never>?
 
     private static let tracks: [(title: String, artist: String, album: String, length: Double)] = [
@@ -32,11 +33,20 @@ final class DemoBoardLink: BoardLink {
     init(state: BoardState) {
         s = state
         s.firmware = "demo"
-        s.power = .usbPD
+        s.power = LaunchOptions.battery ? .battery : .usbPD
         s.volts = 20.0
         s.available = Set(InputSource.allCases)
         s.crossover = s.crossover ?? 3_000
         s.chime = s.chime ?? 50
+        s.lowBass = s.lowBass ?? 50
+        s.eqMost = 24
+        s.levels = LaunchOptions.clamp == nil ? s.levels ?? [0, 0] : [-6, -6]
+        s.levelsClamped = LaunchOptions.clamp != nil
+        s.speaker = s.speaker ?? .a
+        s.canSwitch = true
+        s.isOn = true
+        s.mostAmps = 2.87
+        s.music = .this
         // What a changed firmware might add: the demo shows a few, so there's something to try.
         s.custom = [
             CustomControl(id: "loud", kind: .toggle, name: "Loudness", isOn: true),
@@ -70,6 +80,13 @@ final class DemoBoardLink: BoardLink {
         case .input(let i): s.input = i; p.input = i
         case .channel(let c): s.channel = c; p.ch = c == .stereo ? .stereo : .mono; p.ways = c.ways
         case .crossover(let hz): s.crossover = hz; p.xo = hz
+        case .speaker(let one): s.speaker = one; p.spk = one
+        case .power(let on):
+            s.isOn = on
+            p.on = on
+            if !on { s.nowPlaying.isPlaying = false; p.play = false }
+        case .phone: return
+        case .link: s.music = .this; p.aud = .this
         case .play: s.nowPlaying.isPlaying = true; p.play = true
         case .pause: s.nowPlaying.isPlaying = false; p.play = false
         case .next: load(track: track + 1, at: 0, playing: true); emitTrack(); return
@@ -86,6 +103,8 @@ final class DemoBoardLink: BoardLink {
             s.nowPlaying.position = min(s.nowPlaying.duration, Double(max(0, t)))
             p.pos = s.nowPlaying.position
         case .eq(let g): s.eq = g; p.eq = g
+        case .lowBass(let v): s.lowBass = v; p.lbass = v
+        case .levels(let v): s.levels = v; s.levelsClamped = false; p.drv = v; p.drvauto = false
         case .led(let v): s.led = v; p.led = v
         case .chime(let v): s.chime = v; p.chime = v
         case .karaoke(let on): s.karaoke = on; p.karaoke = on
@@ -120,11 +139,15 @@ final class DemoBoardLink: BoardLink {
                 emitTrack()
             }
         }
-        // Music-like current draw: louder volume, bigger peaks. Firmware limits peaks to 5 A.
+        // Music-like current draw: louder volume, bigger peaks.
         let level = pow(Double(s.volume) / 100, 2)
         let beat = 0.55 + 0.45 * abs(sin(phase * 2.3)) * Double.random(in: 0.7...1.0)
         let amps = 0.06 + (s.nowPlaying.isPlaying ? level * 3.0 * beat : 0)
-        s.amps = min(5, amps)
+        // As the board does: the mean over some seconds, and the highest of the last 10.
+        let now = min(s.mostAmps ?? 5, amps)
+        s.amps += (now - s.amps) * 0.08
+        recent = recent.suffix(39) + [now * 1.6]
+        s.peak = min(s.mostAmps ?? 5, recent.max() ?? now)
         s.volts = 20.0 - s.amps * 0.04 + Double.random(in: -0.01...0.01)
 
         var p = BoardPatch()
@@ -132,6 +155,7 @@ final class DemoBoardLink: BoardLink {
         p.play = s.nowPlaying.isPlaying
         p.v = s.volts
         p.i = s.amps
+        p.ipk = s.peak
         onPatch?(p)
     }
 
@@ -150,16 +174,27 @@ final class DemoBoardLink: BoardLink {
         var p = BoardPatch()
         p.name = s.name
         p.fw = s.firmware
+        p.on = s.isOn
         p.vol = s.volume
         p.input = s.input
         p.avail = Array(s.available)
         p.ch = s.channel == .stereo ? .stereo : .mono
         p.ways = s.channel.ways
         p.xo = s.crossover
+        p.spk = s.speaker
         p.src = s.power
+        p.sw = s.canSwitch
         p.v = s.volts
         p.i = s.amps
+        p.ipk = s.peak
+        p.imax = s.mostAmps
+        p.aud = s.music
+        p.who = s.musicFrom
         p.eq = s.eq
+        p.eqmax = s.eqMost
+        p.lbass = s.lowBass
+        p.drv = s.levels
+        p.drvauto = s.levelsClamped
         p.led = s.led
         p.chime = s.chime
         p.karaoke = s.karaoke

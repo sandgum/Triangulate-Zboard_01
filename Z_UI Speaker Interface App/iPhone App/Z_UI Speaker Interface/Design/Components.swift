@@ -63,13 +63,15 @@ struct TickRow: View {
     /// How much of a list's white cursor sits under the row, 0–1: the ticks darken to match its
     /// text, or the lit ones would vanish into it.
     var onCursor = 0.0
+    /// One more tick that's lit by itself, past the others: a peak.
+    var mark: Int? = nil
 
     var body: some View {
         let active = Z.tickActive.mix(with: Z.page, by: onCursor)
         let idle = Z.tickIdle.mix(with: Z.page.opacity(0.3), by: onCursor)
         HStack(spacing: 0) {
             ForEach(0..<total, id: \.self) { i in
-                let on = i < lit
+                let on = i < lit || i == mark
                 RoundedRectangle(cornerRadius: 1)
                     .fill(on ? active : idle)
                     .frame(width: 2, height: on ? 10 : 8)
@@ -370,7 +372,7 @@ private struct PullPart: ViewModifier {
         let aside: EdgeInsets = switch role {
         case .rows: pose.aside.lifted(t)
         case .foot: EdgeInsets()
-        case .head: pose.aside
+        case .head: pose.head
         }
         content
             .padding(aside)
@@ -531,6 +533,39 @@ struct PressScaleStyle: ButtonStyle {
             .sensoryFeedback(trigger: configuration.isPressed) { _, down in
                 down ? .impact(weight: .light, intensity: 0.7) : nil
             }
+    }
+}
+
+/// The board's power, on the Now Playing card: solid while it's on, and a ring while it's off. Without
+/// glass, which would have to be drawn again on every frame of a pull.
+struct PowerButton: View {
+    static let size: CGFloat = 44
+    let on: Bool
+    let action: () -> Void
+    @GestureState private var pressed = false
+
+    var body: some View {
+        Image(systemName: "power")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(on ? Z.page : Z.ink)
+            .frame(width: Self.size, height: Self.size)
+            .background(Circle().fill(on ? Z.ink : Z.page.opacity(0.45)))
+            .overlay(Circle().strokeBorder(Z.ink.opacity(on ? 0 : 0.7), lineWidth: 1.5))
+            .scaleEffect(pressed ? 0.9 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: pressed)
+            .animation(.easeOut(duration: 0.2), value: on)
+            .contentShape(.circle.inset(by: (Self.size - Z.rowHeight) / 2))
+            // The tap decides, as on the rows, so a swipe that starts here doesn't switch the board.
+            .onTapGesture(perform: action)
+            .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .updating($pressed) { g, pressed, _ in
+                    pressed = hypot(g.translation.width, g.translation.height) < 10
+                })
+            .accessibilityElement()
+            .accessibilityLabel("Board power")
+            .accessibilityValue(on ? "On" : "Off")
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityAction(.default, action)
     }
 }
 

@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 // The first three are the inputs, in input_t's order.
-typedef enum { CHIME_POWER = INPUTS, CHIME_LINKED, CHIME_UNLINKED, CHIMES } chime_t;
+typedef enum { CHIME_POWER = INPUTS, CHIME_LINKED, CHIME_UNLINKED, CHIME_OFF, CHIMES } chime_t;
 
 // Each sound is up to nine synth layers, too much work to do beside the music. So each is
 // drawn once, as mono samples at CHIME_RATE, and only played back from then on.
