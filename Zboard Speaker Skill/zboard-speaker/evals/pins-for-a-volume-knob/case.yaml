@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: pins-for-a-volume-knob
+expected_outcome: |
+  Names three free GPIOs on header J5 with their pin numbers, all of them right according to references/gpio.md, plus 3.3 V and ground on the header. Warns about GPIO12 and GPIO13 (the power chips' I2C, whose resistors also set the USB-C voltage), GPIO60 (read at startup) and 3.3 V as the limit. Says that Z_UI follows, because the board reports `vol` to the app over Bluetooth, and that this takes custom firmware.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: sleep-timer-firmware
+expected_outcome: |
+  Adds a control to the board's `ctl` list (a toggle, or a button), handles it, switches the board to standby after an hour, and gives it a test. The source comes from firmware.py. The Bluetooth service, the update partitions, ota.c and version.h stay as they are, no update key is set, and firmware.py check passes. If it couldn't be compiled here, says so plainly. Explains how to install it through Z_UI: hold SW3 and SW4 for 3 seconds, then "Choose a file…".

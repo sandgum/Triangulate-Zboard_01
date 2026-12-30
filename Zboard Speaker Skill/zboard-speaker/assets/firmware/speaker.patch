@@ -1,0 +1,293 @@
+diff -ruN base/main/ble.c src/main/ble.c
+--- base/main/ble.c
++++ src/main/ble.c
+@@ -40,7 +40,7 @@
+ static atomic_bool ready, online, subscribed, congested;
+ static atomic_uint generation, mtu = 23, connection;
+ static SemaphoreHandle_t guard;
+-static char latest[1024] = "{}\n", snapshot[1024];
++static char latest[2048] = "{}\n", snapshot[2048];
+ 
+ typedef struct {
+     unsigned session;
+diff -ruN base/main/dsp.c src/main/dsp.c
+--- base/main/dsp.c
++++ src/main/dsp.c
+@@ -34,6 +34,8 @@
+     d->split_a = 1 / (1 + d->split_g*(d->split_g + 1.41421356f));
+ }
+ 
++static float tune(float hz, int rate) { return tanf(.5f*TAU*hz/rate); }
++
+ static float share(const mix_t *mix, int side)
+ {
+     if (mix->output == MONO) return side == (mix->speaker == 1);
+@@ -71,6 +73,11 @@
+         float x = tanf(.5f*TAU*hz/mix->rate), y = hz/turn, power = (g*g+y*y)/(1+y*y);
+         for (int b = 0; b < 5; b++) power *= peak_power((peak_t){eq_hz[b],1,mix->eq[b]},x,mix->rate);
+         for (int b = 0; b < mix->correction.n; b++) power *= peak_power(mix->correction.peak[b],x,mix->rate);
++        if (mix->low_cut) {
++            float r = x/tune(mix->low_cut,mix->rate);
++            r *= r; r *= r; r *= r;
++            power *= r/(1+r);
++        }
+         float db = 10*log10f(power)+mix->correction.pre;
+         if (db > most) most = db;
+     }
+@@ -138,6 +145,37 @@
+     b->z1[0] = a; b->z2[0] = c; b->z1[1] = e; b->z2[1] = f;
+ }
+ 
++// A fourth-order Butterworth high-pass, 24 dB an octave: two state-variable filters, as in the crossover. It glides to
++// where it should be, up from 5 Hz when it comes on and back down before it goes, so it can move while music plays.
++static void cut(dsp_t *d, float *data, int frames)
++{
++    const int hz = d->mix.low_cut, rate = d->mix.rate;
++    const float want = tune(hz ? hz : 5,rate);
++    if (!d->cut_g) {
++        if (!hz) return;
++        d->cut_g = tune(5,rate);
++    }
++    bool last = !hz && d->cut_g < 1.01f*want;
++    d->cut_g += .1f*(want-d->cut_g);
++    const float g = d->cut_g, k[2] = {1.84775907f,.76536686f}; // 1/Q of each
++    for (int side = 0; side < 2; side++) for (int i = 0; i < frames; i++) {
++        float in = data[2*i+side], x = in;
++        for (int pass = 0; pass < 2; pass++) {
++            svf_t *s = &d->cut[side][pass];
++            float high = (x - (g+k[pass])*s->band - s->low) / (1 + g*(g+k[pass]));
++            float band = g*high + s->band, low = g*band + s->low;
++            s->band = g*high + band;
++            s->low = g*band + low;
++            x = high;
++        }
++        data[2*i+side] = last ? x + (in-x)*(i+1)/frames : x; // the last block fades over to the music itself
++    }
++    if (last) {
++        d->cut_g = 0;
++        memset(d->cut,0,sizeof d->cut);
++    }
++}
++
+ // Bass on top of the music: y = x + shelf * lowpass(x). Its share moves smoothly from block to
+ // block, so that the volume can turn under it without a click.
+ static void deepen(dsp_t *d, float *data, int frames)
+@@ -227,6 +265,7 @@
+             data[2*i+1] = r;
+         }
+     }
++    cut(d,data,frames);
+     for (int i = 0; i < 2*frames; i++) data[i] *= d->gain;
+     for (int i = 0; i < d->count; i++) filter(&d->sections[i],data,frames);
+     if (!d->mix.measure) deepen(d,data,frames);
+diff -ruN base/main/dsp.h src/main/dsp.h
+--- base/main/dsp.h
++++ src/main/dsp.h
+@@ -21,6 +21,7 @@
+     stem_t stem;
+     int mic;
+     float bass; // dB added to the deepest bass, less and less up to about 500 Hz
++    int low_cut; // Hz. What is under it doesn't reach the speakers. 0 is off
+     correction_t correction;
+ } mix_t;
+ typedef struct { float b0,b1,b2,a1,a2,z1[2],z2[2]; } biquad_t;
+@@ -30,6 +31,8 @@
+     biquad_t sections[13];
+     svf_t split[2][2]; // the crossover: two filters in a row for each speaker
+     float split_g, split_a;
++    svf_t cut[2][2]; // the low-cut: two filters in a row for each side
++    float cut_g; // where it is now, on its way to where the mix wants it. 0 is off
+     float open[2]; // each speaker's gain, fading as it is chosen or its level changes
+     int count, sample;
+     float gain, phase;
+diff -ruN base/main/main.c src/main/main.c
+--- base/main/main.c
++++ src/main/main.c
+@@ -21,6 +21,7 @@
+ #include "freertos/FreeRTOS.h"
+ #include "freertos/task.h"
+ #include "nvs_flash.h"
++#include "speaker.h"
+ 
+ typedef struct {
+     correction_t room;
+@@ -47,6 +48,8 @@
+ static input_t input;
+ static int volume = 8, led = 30, eq[5], measuring, mic;
+ static uint8_t bass = 50;   // how much the bass comes up as the volume goes down
++static uint8_t guard = 1;   // whether the bass protection is on
++static const uint8_t guard_table[] = BASS_GUARD; // its low-cut in Hz, at full output and every 3 dB under it
+ static uint8_t chimes = 50; // their own volume, half a decibel for each percent
+ static struct { uint8_t on, input, volume; } resume; // what an update interrupted
+ static int work[4]; // what "load" reports: mean and peak percent, gaps, free memory in KB
+@@ -69,6 +72,17 @@
+                             .level=led,.volume=volume});
+ }
+ 
++// The bass protection: the louder it plays, the higher the low-cut, so that the cones never have to go further than they
++// can. A boost in the EQ or the bass counts as well.
++static int guard_hz(const mix_t *mix)
++{
++    int top = mix->output == TWO_WAY ? mix->driver[0] : driver_top(mix->driver,mix->output,mix->speaker);
++    int level = driver_level(volume_level(volume),top);
++    level += mix->measure ? -24 : (int)ceilf(2*dsp_boost(mix)); // the sweep is 12 dB under full scale
++    int step = level >= TOP ? 0 : (TOP-level)/6;
++    return guard && step < (int)sizeof guard_table ? guard_table[step] : 0;
++}
++
+ static void apply(void)
+ {
+     static bool was_on;
+@@ -83,6 +97,7 @@
+     memcpy(mix.driver,drivers.set[drivers.now].db,sizeof mix.driver);
+     if (measuring == 2) mix.correction = has_stage ? staged : settings.room;
+     else if (!measuring && settings.enabled) mix.correction = settings.room;
++    mix.low_cut = guard_hz(&mix);
+     if (!audio_apply(&mix,volume_level(volume),even_level(chimes))) {
+         on = false;
+         mic = 0;
+@@ -205,6 +220,14 @@
+     cJSON_AddStringToObject(solo,"type","toggle");
+     cJSON_AddStringToObject(solo,"name","A cappella");
+     cJSON_AddBoolToObject(solo,"value",settings.stem==VOCALS);
++    if (guard_table[0]) {
++        cJSON *protect=cJSON_CreateObject();
++        cJSON_AddItemToArray(controls,protect);
++        cJSON_AddStringToObject(protect,"id","guard");
++        cJSON_AddStringToObject(protect,"type","toggle");
++        cJSON_AddStringToObject(protect,"name","Bass protection");
++        cJSON_AddBoolToObject(protect,"value",guard);
++    }
+     if (input != LINE && audio_line_present() && on) {
+         cJSON *level=cJSON_CreateObject();
+         cJSON_AddItemToArray(controls,level);
+@@ -229,7 +252,7 @@
+                               lroundf(power.fuse*1000),lroundf(power.most*1000),volume_percent(power.ceiling),power.cuts};
+         cJSON_AddItemToObject(s,"power",cJSON_CreateIntArray(values,6));
+     }
+-    char json[1024], patch[128], full[1024];
++    char json[2048], patch[128], full[2048];
+     bool complete = cJSON_PrintPreallocated(s,full,sizeof full,false);
+     // Leave room for the newline in a 512-byte ATT long read. The app reads the state once and
+     // then asks for all of it with sync, so what doesn't fit is only a moment late.
+@@ -307,6 +330,7 @@
+     sound_at = 0;
+     int8_t tone[6] = {eq[0],eq[1],eq[2],eq[3],eq[4],bass};
+     keep("tone1",tone,sizeof tone);
++    keep("guard1",&guard,sizeof guard);
+     if (output != TWO_WAY) layout.mono = output == MONO; // two-way is in the wiring
+     keep("layout1",&layout,sizeof layout);
+ }
+@@ -319,6 +343,7 @@
+         for (int i=0; i<5; i++) eq[i] = tone[i] < -EQ_MOST ? -EQ_MOST : tone[i] > EQ_MOST ? EQ_MOST : tone[i];
+         if (tone[5] >= 0 && tone[5] <= 100) bass = tone[5];
+     }
++    if (nvs_get_blob(nvs,"guard1",&guard,&(size_t){sizeof guard}) != ESP_OK || guard > 1) guard = 1;
+     bool stereo = gpio_get_level(STEREO_SEL);
+     size = sizeof layout;
+     if (nvs_get_blob(nvs,"layout1",&layout,&size) != ESP_OK || size != sizeof layout ||
+@@ -344,6 +369,30 @@
+         drivers.set[i].db[side] = driver_db(drivers.set[i].db[side]);
+ }
+ 
++// The first time that this firmware runs, it brings the settings that were worked out for the speaker. After that they
++// are the user's. Another SPEAKER_ID, for another speaker or for better values, brings them once more.
++static void tune_speaker(void)
++{
++    if (!SPEAKER_ID[0]) return; // no speaker in mind: the settings stay as they are
++    char last[24] = "";
++    size_t size = sizeof last;
++    if (nvs_get_str(nvs,"tuned1",last,&size) == ESP_OK && !strcmp(last,SPEAKER_ID)) return;
++    const int tone[5] = SPEAKER_EQ, levels[2] = SPEAKER_LEVELS;
++    memcpy(eq,tone,sizeof eq);
++    for (int i=0; i<DRIVER_SETS; i++)
++        drivers.set[i] = (drivers_t){.db={driver_db(levels[0]),driver_db(levels[1])},.used=1};
++    output = SPEAKER_OUTPUT;
++    speaker = 0;
++    guard = 1;
++    wiring.two_way = output == TWO_WAY;
++    wiring.crossover = SPEAKER_CROSSOVER;
++    save_wiring();
++    save_sound();
++    save_drivers();
++    if (nvs_set_u8(nvs,"speaker1",speaker) != ESP_OK || nvs_set_str(nvs,"tuned1",SPEAKER_ID) != ESP_OK || nvs_commit(nvs) != ESP_OK)
++        ESP_LOGE("settings","NVS write failed");
++}
++
+ // Follows the power supply, and lowers the speakers' levels when the music is too much for it.
+ static void watch_drivers(void)
+ {
+@@ -509,6 +558,9 @@
+         if (!id) return;
+         if (!strcmp(id,"mic") && number(v) && input != LINE && audio_line_present() && !measuring) {
+             mic=clamp(v,0,100);
++        } else if (!strcmp(id,"guard") && cJSON_IsBool(v)) {
++            guard=cJSON_IsTrue(v);
++            change_sound();
+         } else if (!strcmp(id,"vocals") && cJSON_IsBool(v)) {
+             next.stem=cJSON_IsTrue(v) ? VOCALS : ORIGINAL;
+             save(next);
+@@ -607,6 +659,7 @@
+     ESP_ERROR_CHECK(gpio_config(&keys));
+     remember_sound();
+     remember_drivers();
++    tune_speaker();
+     audio_init();
+     classic_init();
+     usb_init();
+diff -ruN base/tests/core.c src/tests/core.c
+--- base/tests/core.c
++++ src/tests/core.c
+@@ -331,6 +331,44 @@
+     return 10*log10(sum/48000/(peak*peak/2)+1e-12);
+ }
+ 
++static void low_cut(void)
++{
++    // 24 dB an octave under it, 3 dB at it, and nothing well above it, at either rate.
++    mix_t mix = {.rate=48000,.active=true,.low_cut=45};
++    for (int k=0; k<2; k++, mix.rate=44100) {
++        assert(fabsf(lift(&mix,22.5f,6,1,NULL)+24.1f) < .3f && fabsf(lift(&mix,45,12,1,NULL)+3) < .1f);
++        assert(fabsf(lift(&mix,90,12,1,NULL)) < .05f && fabsf(lift(&mix,1000,12,1,NULL)) < .02f);
++    }
++    // A boost under it needs no room.
++    mix = (mix_t){.rate=48000,.active=true,.eq={12},.low_cut=120};
++    mix_t open = mix;
++    open.low_cut = 0;
++    assert(dsp_boost(&mix) < dsp_boost(&open)-3 && fabsf(lift(&mix,120,20,1,NULL)-lift(&open,120,20,1,NULL)+3) < .1f);
++
++    // It comes, moves and goes at a bass tone's peaks without a click, and off is the music itself.
++    static dsp_t d;
++    mix = (mix_t){.rate=48000,.active=true};
++    dsp_setup(&d,&mix);
++    int before = 0, worst = 0;
++    for (int i=0; i<96000; i+=100) {
++        int16_t x[200], in[200];
++        int hz = i < 24300 || i >= 72300 ? 0 : i < 48300 ? 60 : 30;
++        if (hz != mix.low_cut) {
++            mix.low_cut = hz;
++            dsp_update(&d,&mix);
++        }
++        for (int j=0; j<100; j++) x[2*j] = x[2*j+1] = (int16_t)lroundf(12000*sinf(6.2831853f*fmodf(40.f*(i+j)/48000,1)));
++        memcpy(in,x,sizeof x);
++        dsp_process(&d,x,NULL,100);
++        for (int j=0; j<100; j++) {
++            if ((i || j) && abs(x[2*j]-before) > worst) worst = abs(x[2*j]-before);
++            before = x[2*j];
++        }
++        if (i < 24300 || i > 90000) assert(!memcmp(in,x,sizeof x));
++    }
++    assert(worst < 100); // the tone alone moves by 63
++}
++
+ static void deep_bass(void)
+ {
+     // What ISO 226 has the ear lose as an 85 dB sound gets 20 and 33 dB quieter.
+@@ -882,6 +920,7 @@
+     computer_volume();
+     audio();
+     deep_bass();
++    low_cut();
+     crossover();
+     switching();
+     animations();

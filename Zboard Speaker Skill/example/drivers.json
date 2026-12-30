@@ -1,0 +1,363 @@
+{
+ "drivers": [
+  {
+   "id": "nd91",
+   "name": "Dayton Audio ND91-4",
+   "role": "full",
+   "kind": "3.5-inch full-range, neodymium",
+   "fs": 74,
+   "qms": 4.24,
+   "qes": 0.45,
+   "qts": 0.41,
+   "vas": 1.4,
+   "sd": 30.4,
+   "re": 4.3,
+   "le": 0.83,
+   "z": 4,
+   "pe": 30,
+   "xmax": 4.6,
+   "sens": 85.6,
+   "mms": 4.8,
+   "cms": 0.96,
+   "bl": 4.59,
+   "f_high": 17000,
+   "dims": {
+    "frame": 88.5,
+    "ears": 103.2,
+    "basket": 77.8,
+    "cutout": 79,
+    "depth": 56.8,
+    "flange": 1.1,
+    "magnet_d": 42,
+    "magnet_h": 27,
+    "screw_circle": 93.3,
+    "screws": 4,
+    "screw_d": 4
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-nd91-4-3-1-2-aluminum-cone-full-range",
+   "price": {
+    "amount": 65,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-nd91-4-3-1-2-aluminum-cone-full-range",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   },
+   "pros": [
+    "The strongest deep bass here, at 54 Hz, from 4.6 mm of travel",
+    "Small and light"
+   ],
+   "cons": [
+    "50 dollars more for the pair",
+    "The highest treble is weak: it ends at 17 kHz"
+   ]
+  },
+  {
+   "id": "nd90",
+   "name": "Dayton Audio ND90-4",
+   "role": "full",
+   "kind": "3.5-inch full-range, neodymium",
+   "fs": 90.2,
+   "qms": 5.1,
+   "qes": 0.72,
+   "qts": 0.63,
+   "vas": 1.06,
+   "sd": 31.2,
+   "re": 3.6,
+   "le": 0.62,
+   "z": 4,
+   "pe": 20,
+   "xmax": 4.0,
+   "sens": 85.7,
+   "mms": 4.3,
+   "cms": 0.73,
+   "bl": 3.47,
+   "f_high": 15000,
+   "dims": {
+    "frame": 103.5,
+    "cutout": 85,
+    "depth": 60.8
+   },
+   "source": "https://www.theloudspeakerkit.com/nd90-4-3-1-2-aluminum-cone-full-range-driver-4-ohm",
+   "price": {
+    "amount": 60,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/nd90-4-3-1-2-aluminum-cone-full-range-driver-4-ohm",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   }
+  },
+  {
+   "id": "rs100",
+   "name": "Dayton Audio RS100-4",
+   "role": "full",
+   "kind": "4-inch full-range",
+   "fs": 84.8,
+   "qms": 2.55,
+   "qes": 0.66,
+   "qts": 0.53,
+   "vas": 1.45,
+   "sd": 35.3,
+   "re": 3,
+   "le": 0.28,
+   "z": 4,
+   "pe": 30,
+   "xmax": 4.0,
+   "sens": 87.5,
+   "mms": 4.3,
+   "cms": 0.83,
+   "bl": 3.18,
+   "f_high": 20000,
+   "dims": {
+    "frame": 98,
+    "cutout": 77.2,
+    "depth": 51,
+    "screws": 6
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-rs100-4-4-reference-full-range-driver",
+   "price": {
+    "amount": 89.95,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-rs100-4-4-reference-full-range-driver",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   },
+   "pros": [
+    "As loud as the 4-inch one and deep at the same time",
+    "The smoothest treble, up to 20 kHz"
+   ],
+   "cons": [
+    "By far the most expensive",
+    "Needs a front of 22 cm"
+   ]
+  },
+  {
+   "id": "nd65",
+   "name": "Dayton Audio ND65-4",
+   "role": "full",
+   "kind": "2.5-inch full-range, neodymium",
+   "fs": 89.5,
+   "qms": 5.56,
+   "qes": 0.68,
+   "qts": 0.61,
+   "vas": 0.53,
+   "sd": 15.6,
+   "re": 3.5,
+   "le": 0.44,
+   "z": 4,
+   "pe": 15,
+   "xmax": 3.5,
+   "sens": 83,
+   "mms": 2.5,
+   "cms": 1.26,
+   "bl": 2.68,
+   "f_high": 20000,
+   "dims": {
+    "frame": 64,
+    "cutout": 52,
+    "depth": 48
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-nd65-4-2-1-2-aluminum-cone-full-range",
+   "price": {
+    "amount": 65,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-nd65-4-2-1-2-aluminum-cone-full-range",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   },
+   "pros": [
+    "The smallest speaker: 64 mm across",
+    "Goes down to 46 Hz when it plays quietly"
+   ],
+   "cons": [
+    "Small cones: 4 dB quieter, and little bass when loud",
+    "Costs as much as the bigger ND91"
+   ]
+  },
+  {
+   "id": "nd64",
+   "name": "Dayton Audio ND64-4",
+   "role": "full",
+   "kind": "2.5-inch full-range, neodymium",
+   "fs": 103,
+   "qms": 4.36,
+   "qes": 0.36,
+   "qts": 0.33,
+   "vas": 0.42,
+   "sd": 15.6,
+   "re": 3.7,
+   "le": 0.37,
+   "z": 4,
+   "pe": 15,
+   "xmax": 1.9,
+   "sens": 85.2,
+   "mms": 2.56,
+   "cms": 0.93,
+   "bl": 4.13,
+   "f_high": 20000,
+   "dims": {
+    "frame": 64,
+    "cutout": 53,
+    "depth": 39
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-nd64-4-2-1-2-aluminum-magnesium-cone",
+   "price": {
+    "amount": 46.5,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-nd64-4-2-1-2-aluminum-magnesium-cone",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   }
+  },
+  {
+   "id": "pc83",
+   "name": "Dayton Audio PC83-4",
+   "role": "full",
+   "kind": "3-inch full-range",
+   "fs": 80.1,
+   "qms": 3.41,
+   "qes": 0.64,
+   "qts": 0.54,
+   "vas": 1.98,
+   "sd": 30.2,
+   "re": 3.9,
+   "le": 0.38,
+   "z": 4,
+   "pe": 30,
+   "xmax": 2.0,
+   "sens": 86.8,
+   "mms": 2.7,
+   "cms": 1.47,
+   "bl": 2.9,
+   "f_high": 20000,
+   "dims": {
+    "frame": 83,
+    "square": true,
+    "diagonal": 101,
+    "basket": 78.5,
+    "cutout": 79.5,
+    "depth": 45.3,
+    "flange": 1.2,
+    "magnet_d": 70,
+    "magnet_h": 19,
+    "screw_circle": 92,
+    "screws": 4,
+    "screw_d": 4.2
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-pc83-4-3-full-range-poly-cone-driver",
+   "price": {
+    "amount": 39.95,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-pc83-4-3-full-range-poly-cone-driver",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   },
+   "pros": [
+    "The cheapest one with real bass: 64 Hz",
+    "Small: it fits a speaker of 21 cm"
+   ],
+   "cons": [
+    "2 mm of travel: deep bass gets no louder above about three quarters of the volume",
+    "Quieter than the others by 2 to 4 dB"
+   ],
+   "pick": "My pick for a desk or a kitchen: the most sound for the money"
+  },
+  {
+   "id": "pc68",
+   "name": "Dayton Audio PC68-4",
+   "role": "full",
+   "kind": "2.5-inch full-range",
+   "fs": 117.1,
+   "qms": 2.49,
+   "qes": 0.87,
+   "qts": 0.65,
+   "vas": 0.7,
+   "sd": 21.2,
+   "re": 3.8,
+   "le": 0.29,
+   "z": 4,
+   "pe": 20,
+   "xmax": 2.0,
+   "sens": 86.1,
+   "mms": 1.7,
+   "cms": 1.07,
+   "bl": 2.4,
+   "f_high": 17000,
+   "dims": {
+    "frame": 68,
+    "cutout": 64,
+    "depth": 37,
+    "screw_circle": 73,
+    "square": true
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-pc68-4-2-1-2-full-range-poly-cone-dri",
+   "price": {
+    "amount": 29.5,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-pc68-4-2-1-2-full-range-poly-cone-dri",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   }
+  },
+  {
+   "id": "pc105",
+   "name": "Dayton Audio PC105-4",
+   "role": "full",
+   "kind": "4-inch full-range",
+   "fs": 81.4,
+   "qms": 2.17,
+   "qes": 0.67,
+   "qts": 0.51,
+   "vas": 3.68,
+   "sd": 52.8,
+   "re": 3.3,
+   "le": 0.32,
+   "z": 4,
+   "pe": 40,
+   "xmax": 2.0,
+   "sens": 90.3,
+   "mms": 4.2,
+   "cms": 0.92,
+   "f_high": 15000,
+   "dims": {
+    "frame": 107,
+    "square": true,
+    "cutout": 102,
+    "depth": 60,
+    "screw_circle": 113,
+    "screws": 4
+   },
+   "source": "https://www.theloudspeakerkit.com/dayton-audio-pc105-4-4-full-range-poly-cone-driver",
+   "price": {
+    "amount": 42.5,
+    "currency": "AUD",
+    "symbol": "$",
+    "shop": "The Loudspeaker Kit",
+    "url": "https://www.theloudspeakerkit.com/dayton-audio-pc105-4-4-full-range-poly-cone-driver",
+    "in_stock": true,
+    "checked": "2026-12-29"
+   },
+   "pros": [
+    "The loudest for the money: fills a garden table",
+    "Costs hardly more than the small one"
+   ],
+   "cons": [
+    "Deepest bass of only 90 Hz in this box: punch, but no rumble",
+    "Wide: the speaker gets 24 cm or more"
+   ]
+  }
+ ]
+}

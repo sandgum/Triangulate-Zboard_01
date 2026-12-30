@@ -1,0 +1,780 @@
+{
+ "name": "Zboard_01",
+ "units": "mm",
+ "frame": "Origin at the corner of the board outline nearest J6. X runs along the front edge towards J2, Y towards the terminals and the antenna, Z out of the component side. Z=0 is the underside of the board, 1.6 its top.",
+ "pcb": {
+  "size": [
+   65.4,
+   61.386,
+   1.6
+  ],
+  "corner_radius": 2.0,
+  "notch": {
+   "x": [
+    16.2,
+    21.0
+   ],
+   "depth": 1.5,
+   "why": "for the nose of J1, in the front edge"
+  },
+  "mass_g": 45,
+  "mass_note": "estimate, not weighed"
+ },
+ "holes": [
+  {
+   "x": 3.1,
+   "y": 12.8,
+   "d": 3.0,
+   "head_d": 6.0
+  },
+  {
+   "x": 62.3,
+   "y": 12.8,
+   "d": 3.0,
+   "head_d": 6.0
+  }
+ ],
+ "rests": [
+  {
+   "x": 26.4,
+   "width": 1.8,
+   "both_sides": true,
+   "note": "between U2 and J8, clear above the board as well, so a hook fits"
+  },
+  {
+   "x": 60.0,
+   "width": 6.0,
+   "both_sides": false,
+   "note": "under J3, so from below only"
+  }
+ ],
+ "rest_y": [
+  59.2,
+  61.386
+ ],
+ "leads_below": 2.0,
+ "leads": {
+  "J1": [
+   12.4,
+   3.3,
+   24.8,
+   10.7
+  ],
+  "J2": [
+   53.5,
+   2.3,
+   64.6,
+   8.9
+  ],
+  "J3": [
+   45.3,
+   54.4,
+   62.9,
+   56.8
+  ],
+  "J5": [
+   0.8,
+   20.3,
+   5.7,
+   58.2
+  ],
+  "J6": [
+   0.3,
+   2.3,
+   11.3,
+   8.9
+  ],
+  "J8": [
+   28.8,
+   54.4,
+   36.3,
+   56.8
+  ],
+  "J10": [
+   25.5,
+   9.3,
+   32.9,
+   11.7
+  ],
+  "D3": [
+   51.3,
+   0,
+   53.7,
+   9.9
+  ],
+  "D8": [
+   38.5,
+   51.7,
+   41.0,
+   59.1
+  ],
+  "SW2": [
+   10.9,
+   12.9,
+   19.9,
+   19.8
+  ],
+  "SW3": [
+   44.0,
+   0.4,
+   51.0,
+   9.3
+  ],
+  "SW4": [
+   35.1,
+   0.4,
+   42.1,
+   9.3
+  ]
+ },
+ "standoff_min": 5.0,
+ "tallest": 20.38,
+ "ports": {
+  "J2": {
+   "what": "USB-C power, 9-20 V PD",
+   "edge": "front",
+   "x": 59.08,
+   "z": 3.33,
+   "shell": [
+    8.94,
+    3.16
+   ],
+   "face_y": 0.93,
+   "plug_body": [
+    13.0,
+    8.0
+   ],
+   "needed": "always, unless the speaker runs only on a battery"
+  },
+  "J6": {
+   "what": "USB-C audio, data only",
+   "edge": "front",
+   "x": 5.8,
+   "z": 3.33,
+   "shell": [
+    8.94,
+    3.16
+   ],
+   "face_y": 0.93,
+   "plug_body": [
+    13.0,
+    8.0
+   ],
+   "needed": "optional: USB audio and wired flashing"
+  },
+  "J1": {
+   "what": "3.5 mm line-in",
+   "edge": "front",
+   "x": 18.6,
+   "z": 4.1,
+   "nose_d": 6.0,
+   "face_y": -2.3,
+   "plug_body": [
+    10.0,
+    10.0
+   ],
+   "needed": "optional"
+  },
+  "J10": {
+   "what": "AUX header, right angle",
+   "edge": "front",
+   "x": 29.2,
+   "z": 2.8,
+   "shell": [
+    7.62,
+    2.54
+   ],
+   "face_y": 0.44,
+   "plug_body": [
+    8.5,
+    3.5
+   ],
+   "needed": "internal"
+  },
+  "J3": {
+   "what": "speaker terminals",
+   "edge": "rear",
+   "x": 54.12,
+   "z": 8.5,
+   "face_y": 60.2,
+   "poles": [
+    {
+     "n": 4,
+     "x": 46.49,
+     "net": "A+"
+    },
+    {
+     "n": 3,
+     "x": 51.57,
+     "net": "A-"
+    },
+    {
+     "n": 2,
+     "x": 56.65,
+     "net": "B-"
+    },
+    {
+     "n": 1,
+     "x": 61.73,
+     "net": "B+"
+    }
+   ],
+   "screw_y": 55.6,
+   "needed": "internal"
+  },
+  "J8": {
+   "what": "battery terminals",
+   "edge": "rear",
+   "x": 32.56,
+   "z": 8.5,
+   "face_y": 60.2,
+   "poles": [
+    {
+     "n": 2,
+     "x": 30.02,
+     "net": "+"
+    },
+    {
+     "n": 1,
+     "x": 35.1,
+     "net": "-"
+    }
+   ],
+   "screw_y": 55.6,
+   "needed": "internal"
+  }
+ },
+ "buttons": {
+  "SW3": {
+   "x": 47.5,
+   "y": 4.7,
+   "cap_d": 3.5,
+   "top_z": 6.6,
+   "travel": 0.25,
+   "force_gf": 250,
+   "does": "volume up, play/pause, on/standby",
+   "needed": "always: updates need SW3 and SW4 held"
+  },
+  "SW4": {
+   "x": 38.6,
+   "y": 4.75,
+   "cap_d": 3.5,
+   "top_z": 6.6,
+   "travel": 0.25,
+   "force_gf": 250,
+   "does": "volume down, input",
+   "needed": "always: updates need SW3 and SW4 held"
+  },
+  "SW2": {
+   "x": 15.5,
+   "y": 16.3,
+   "cap_d": 3.5,
+   "top_z": 6.6,
+   "travel": 0.25,
+   "force_gf": 250,
+   "does": "reset",
+   "needed": "optional: a pinhole is enough"
+  }
+ },
+ "switches": {
+  "SW1": {
+   "what": "left is battery, right is USB",
+   "x": 24.75,
+   "y": 15.35,
+   "top_z": 3.0,
+   "lever": {
+    "left": 22.82,
+    "right": 26.62,
+    "y": 17.73,
+    "z": 2.36
+   }
+  },
+  "SW5": {
+   "what": "left is mono, right is stereo",
+   "x": 24.7,
+   "y": 21.7,
+   "top_z": 3.0,
+   "lever": {
+    "left": 22.82,
+    "right": 26.62,
+    "y": 23.93,
+    "z": 2.36
+   }
+  }
+ },
+ "leds": {
+  "x": [
+   35.3,
+   39.7,
+   44.0,
+   48.3
+  ],
+  "y": 10.9,
+  "top_z": 2.44,
+  "order": [
+   "D4",
+   "D5",
+   "D6",
+   "D7"
+  ],
+  "needed": "worth showing: they turn amber when an update can start"
+ },
+ "header": {
+  "ref": "J5",
+  "pin1": [
+   1.96,
+   57.01
+  ],
+  "pitch": 2.54,
+  "odd_x": 1.96,
+  "even_x": 4.5,
+  "rows": 15,
+  "direction": "-Y",
+  "top_z": 10.14
+ },
+ "keepouts": {
+  "antenna": {
+   "itself": [
+    7.3,
+    55.4,
+    1.6,
+    25.3,
+    61.4,
+    4.9
+   ],
+   "box": [
+    7.3,
+    55.4,
+    -15.0,
+    25.3,
+    76.4,
+    20.0
+   ],
+   "why": "the ESP32 module's antenna: no metal, magnets, foil, wires or carbon-filled plastic within about 15 mm"
+  },
+  "J3_wires": {
+   "box": [
+    43.95,
+    60.2,
+    1.6,
+    65.01,
+    85.0,
+    15.4
+   ],
+   "why": "room to bend speaker wire into J3"
+  },
+  "J8_wires": {
+   "box": [
+    27.48,
+    60.2,
+    1.6,
+    38.38,
+    85.0,
+    15.4
+   ],
+   "why": "room to bend battery wire into J8"
+  },
+  "J3_screws": {
+   "box": [
+    43.95,
+    53.0,
+    15.4,
+    65.01,
+    58.2,
+    60.0
+   ],
+   "why": "screwdriver from above, before the lid goes on"
+  },
+  "D8_tab": {
+   "box": [
+    37.46,
+    49.28,
+    1.6,
+    43.91,
+    61.53,
+    22.5
+   ],
+   "why": "D8's tab carries the battery's positive side: nothing conductive may touch it"
+  }
+ },
+ "heat": {
+  "idle_w": "about 1-2",
+  "note": "The board heats itself with the amplifier's losses, about 10-15% of what it draws. Give the bay openings low and high, and PETG or ASA around it."
+ },
+ "parts": {
+  "J1": {
+   "box": [
+    12.6,
+    -2.3,
+    -1.7,
+    24.6,
+    12.0,
+    7.1
+   ],
+   "what": "3.5 mm stereo line-in jack"
+  },
+  "J2": {
+   "box": [
+    54.6,
+    0.93,
+    0.65,
+    63.54,
+    8.71,
+    4.91
+   ],
+   "what": "USB-C power in (PD)"
+  },
+  "J3": {
+   "box": [
+    43.95,
+    50.4,
+    -1.9,
+    65.01,
+    60.2,
+    15.4
+   ],
+   "what": "speaker terminals"
+  },
+  "J5": {
+   "box": [
+    0.69,
+    20.18,
+    -1.4,
+    5.77,
+    58.28,
+    10.14
+   ],
+   "what": "2x15 GPIO header"
+  },
+  "J6": {
+   "box": [
+    1.33,
+    0.93,
+    0.65,
+    10.27,
+    8.71,
+    4.91
+   ],
+   "what": "USB-C audio (data only)"
+  },
+  "J8": {
+   "box": [
+    27.48,
+    50.4,
+    -1.9,
+    38.38,
+    60.2,
+    15.4
+   ],
+   "what": "battery terminals"
+  },
+  "J10": {
+   "box": [
+    25.39,
+    0.44,
+    -1.4,
+    33.01,
+    10.8,
+    4.14
+   ],
+   "what": "3-pin AUX header, right angle"
+  },
+  "SW1": {
+   "box": [
+    20.74,
+    13.94,
+    1.6,
+    28.76,
+    16.76,
+    3.0
+   ],
+   "what": "slide switch: battery or USB power"
+  },
+  "SW2": {
+   "box": [
+    11.91,
+    13.3,
+    -1.9,
+    19.09,
+    19.3,
+    6.6
+   ],
+   "what": "reset button"
+  },
+  "SW3": {
+   "box": [
+    44.5,
+    1.11,
+    -1.9,
+    50.5,
+    8.29,
+    6.6
+   ],
+   "what": "button: volume up, on/standby"
+  },
+  "SW4": {
+   "box": [
+    35.6,
+    1.16,
+    -1.9,
+    41.6,
+    8.34,
+    6.6
+   ],
+   "what": "button: volume down, input"
+  },
+  "SW5": {
+   "box": [
+    20.69,
+    20.29,
+    1.6,
+    28.71,
+    23.11,
+    3.0
+   ],
+   "what": "slide switch: stereo or mono"
+  },
+  "D4": {
+   "box": [
+    34.2,
+    9.84,
+    1.6,
+    36.4,
+    11.96,
+    2.44
+   ],
+   "what": "RGB LED"
+  },
+  "D5": {
+   "box": [
+    38.6,
+    9.84,
+    1.6,
+    40.8,
+    11.96,
+    2.44
+   ],
+   "what": "RGB LED"
+  },
+  "D6": {
+   "box": [
+    42.9,
+    9.84,
+    1.6,
+    45.1,
+    11.96,
+    2.44
+   ],
+   "what": "RGB LED"
+  },
+  "D7": {
+   "box": [
+    47.2,
+    9.84,
+    1.6,
+    49.4,
+    11.96,
+    2.44
+   ],
+   "what": "RGB LED"
+  },
+  "U1": {
+   "box": [
+    48.2,
+    30.37,
+    1.6,
+    53.2,
+    35.37,
+    2.4
+   ],
+   "what": "TAS5825M amplifier"
+  },
+  "U2": {
+   "box": [
+    7.3,
+    35.91,
+    1.6,
+    25.3,
+    61.41,
+    4.74
+   ],
+   "what": "ESP32-S31-WROOM-1 module"
+  },
+  "U3": {
+   "box": [
+    7.6,
+    25.11,
+    1.6,
+    15.4,
+    31.81,
+    3.2
+   ],
+   "what": "PCM1862 audio ADC"
+  },
+  "U4": {
+   "box": [
+    55.53,
+    12.95,
+    1.6,
+    58.53,
+    15.95,
+    2.39
+   ],
+   "what": "HUSB238A USB-PD sink"
+  },
+  "U5": {
+   "box": [
+    32.65,
+    45.53,
+    1.6,
+    34.65,
+    47.53,
+    2.6
+   ],
+   "what": "TPS259470A eFuse"
+  },
+  "U6": {
+   "box": [
+    27.9,
+    36.35,
+    1.6,
+    30.9,
+    41.25,
+    2.7
+   ],
+   "what": "INA226 power monitor"
+  },
+  "U7": {
+   "box": [
+    23.57,
+    25.58,
+    1.6,
+    25.18,
+    27.67,
+    2.3
+   ],
+   "what": "TPS563300 3.3 V buck"
+  },
+  "D8": {
+   "box": [
+    38.46,
+    50.28,
+    -2.0,
+    42.91,
+    60.53,
+    20.38
+   ],
+   "what": "battery Schottky, TO-220, tab is live"
+  },
+  "D3": {
+   "box": [
+    51.49,
+    0.85,
+    -0.9,
+    53.51,
+    8.97,
+    4.11
+   ],
+   "what": "TVS diode"
+  },
+  "C43": {
+   "box": [
+    20.7,
+    28.3,
+    1.6,
+    28.5,
+    34.9,
+    7.0
+   ],
+   "what": "electrolytic"
+  },
+  "C45": {
+   "box": [
+    43.2,
+    12.65,
+    1.6,
+    55.2,
+    22.95,
+    12.1
+   ],
+   "what": "330 uF electrolytic"
+  },
+  "C46": {
+   "box": [
+    29.9,
+    12.75,
+    1.6,
+    41.9,
+    23.05,
+    12.1
+   ],
+   "what": "330 uF electrolytic"
+  },
+  "L1": {
+   "box": [
+    43.45,
+    38.35,
+    1.6,
+    51.45,
+    46.85,
+    6.6
+   ],
+   "what": "output inductor"
+  },
+  "L2": {
+   "box": [
+    36.5,
+    29.3,
+    1.6,
+    45.0,
+    37.3,
+    6.6
+   ],
+   "what": "output inductor"
+  },
+  "L3": {
+   "box": [
+    56.1,
+    29.3,
+    1.6,
+    64.6,
+    37.3,
+    6.6
+   ],
+   "what": "output inductor"
+  },
+  "L4": {
+   "box": [
+    52.25,
+    38.35,
+    1.6,
+    60.25,
+    46.85,
+    6.6
+   ],
+   "what": "output inductor"
+  },
+  "L5": {
+   "box": [
+    17.4,
+    23.75,
+    1.6,
+    21.5,
+    27.85,
+    4.6
+   ],
+   "what": "3.3 V inductor"
+  },
+  "Q4": {
+   "box": [
+    60.12,
+    19.28,
+    1.6,
+    65.01,
+    25.28,
+    3.35
+   ],
+   "what": "power MOSFET"
+  }
+ }
+}

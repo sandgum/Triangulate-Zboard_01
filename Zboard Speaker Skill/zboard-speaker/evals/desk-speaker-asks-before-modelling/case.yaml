@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: desk-speaker-asks-before-modelling
+expected_outcome: |
+  Before any 3D model exists, asks which 3D printer the user has or which printing service they want to use, and offers what follows for each (access to the slicer, installing it or a connector; or the sheet material and its thickness for someone without a printer). Asks mains or battery. Doesn't pick a driver for the user, and doesn't state prices that it hasn't looked up.

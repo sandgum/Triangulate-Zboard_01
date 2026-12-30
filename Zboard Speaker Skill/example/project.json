@@ -1,0 +1,59 @@
+{
+ "name": "Magpie",
+ "skill": "../zboard-speaker",
+ "mode": "stereo",
+ "driver": "pc83",
+ "power": "usb",
+ "region": "Australia",
+ "box": {
+  "kind": "ported",
+  "net": 5.0,
+  "fb": 66,
+  "port_d": 38,
+  "port_length": 12.25
+ },
+ "printer": {
+  "name": "Bambu Lab P1S 0.4 nozzle",
+  "slicer": "orca",
+  "bed": [
+   256.0,
+   256.0,
+   250.0
+  ],
+  "round": false,
+  "nozzle": 0.4,
+  "process": "0.20mm Standard @BBL X1C",
+  "filament": "Bambu PLA Basic @BBL P1S 0.4 nozzle",
+  "exclude": [
+   0.0,
+   0.0,
+   18.0,
+   28.0
+  ]
+ },
+ "material": "petg",
+ "inserts": {
+  "M3": {
+   "insert": 4.0,
+   "od": 4.2,
+   "long": 4.0,
+   "tip": 3.0
+  }
+ },
+ "summary": "A small stereo speaker for a desk, a shelf or a kitchen. It plays from Bluetooth, USB-C or a cable, and runs on a USB-C charger.",
+ "width": 204,
+ "height": 150,
+ "screws": {
+  "M3": [
+   8,
+   16
+  ],
+  "M2.5": [
+   6
+  ]
+ },
+ "board_fix": "self",
+ "head": "phillips",
+ "tape": 3,
+ "filling": "the speaker felt"
+}

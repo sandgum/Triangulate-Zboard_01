@@ -1,0 +1,325 @@
+{
+ "region": {
+  "country": "Australia",
+  "currency": "AUD",
+  "symbol": "$",
+  "tax_included": true
+ },
+ "shops": {
+  "tlk": {
+   "name": "The Loudspeaker Kit"
+  },
+  "core": {
+   "name": "Core Electronics",
+   "shipping": 6
+  },
+  "alt": {
+   "name": "Altronics"
+  },
+  "wil": {
+   "name": "Wiltronics"
+  }
+ },
+ "lines": [
+  {
+   "id": "board",
+   "name": "Zboard_01",
+   "kind": "part",
+   "spec": "Amplifier board",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  },
+  {
+   "id": "pc83",
+   "name": "Dayton Audio PC83-4",
+   "kind": "part",
+   "spec": "3-inch full-range, 4 Ω",
+   "need": 2,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "tlk",
+     "url": "https://www.theloudspeakerkit.com/dayton-audio-pc83-4-3-full-range-poly-cone-driver",
+     "price": 39.95,
+     "pack": 1,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "charger",
+   "name": "USB-C charger, 65 W",
+   "kind": "part",
+   "spec": "PD, 15 V at 3 A",
+   "need": 1,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "alt",
+     "url": "https://www.altronics.com.au/product/m8866-usb-c-65w-gan-pd-device-laptop-power-supply",
+     "price": 36.0,
+     "pack": 1,
+     "in_stock": null,
+     "checked": "2026-12-29"
+    }
+   ],
+   "open": "Altronics lists it, but its page doesn't say clearly whether it is in stock"
+  },
+  {
+   "id": "usb-cable",
+   "name": "USB-C cable",
+   "kind": "part",
+   "spec": "60 W or more, 1 to 2 m",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  },
+  {
+   "id": "gland-pg7",
+   "name": "Cable gland PG7",
+   "kind": "hardware",
+   "spec": "For 3 to 6.5 mm cable",
+   "need": 1,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "core",
+     "url": "https://core-electronics.com.au/waterproof-cable-gland-pg-7-size-gray.html",
+     "price": 3.69,
+     "pack": 5,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    },
+    {
+     "shop": "alt",
+     "url": "https://www.altronics.com.au/product/h4304a-3-65mm-eg7-pg7-black-ip68-cable-gland",
+     "price": 2.9,
+     "pack": 1,
+     "in_stock": null,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "insert-m3",
+   "name": "Heat-set insert M3 × 4",
+   "kind": "hardware",
+   "spec": "Brass, Ø4.2 mm",
+   "need": 19,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "core",
+     "url": "https://core-electronics.com.au/brass-heat-set-inserts-for-plastic-m3-x-4mm-50-pack.html",
+     "price": 12.05,
+     "pack": 50,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "screw-m3x8",
+   "name": "Screw M3 × 8",
+   "kind": "hardware",
+   "spec": "Pan head, Phillips",
+   "need": 11,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "core",
+     "url": "https://core-electronics.com.au/machine-screw-m3-8mm-length-phillips-25-pack.html",
+     "price": 4.96,
+     "pack": 25,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "screw-m3x16",
+   "name": "Screw M3 × 16",
+   "kind": "hardware",
+   "spec": "Pan head, Phillips",
+   "need": 8,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "core",
+     "url": "https://core-electronics.com.au/machine-screw-m3-16mm-length-phillips-25-pack.html",
+     "price": 7.17,
+     "pack": 25,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "screw-m2.5x6",
+   "name": "Screw M2.5 × 6",
+   "kind": "hardware",
+   "spec": "Pan head, Phillips",
+   "need": 2,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "core",
+     "url": "https://core-electronics.com.au/machine-screw-m2-5-6mm-length-phillips-25-pack.html",
+     "price": 3.63,
+     "pack": 25,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "feet",
+   "name": "Rubber feet, 12 mm",
+   "kind": "hardware",
+   "spec": "Self-adhesive, 4 mm high",
+   "need": 4,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "alt",
+     "url": "https://www.altronics.com.au/product/h0896-12mm-round-adhesive-slim-rubber-feet-pk4",
+     "price": 2.55,
+     "pack": 4,
+     "in_stock": null,
+     "checked": "2026-12-29"
+    }
+   ],
+   "open": "Altronics lists it, but its page doesn't say clearly whether it is in stock"
+  },
+  {
+   "id": "filament",
+   "name": "PETG, black",
+   "kind": "consumable",
+   "spec": "1.75 mm",
+   "need": 1300,
+   "unit": "g",
+   "offers": [
+    {
+     "shop": "wil",
+     "url": "https://www.wiltronics.com.au/product/46045/petg-filament/",
+     "price": 23.95,
+     "pack": 1000,
+     "in_stock": null,
+     "checked": "2026-12-29"
+    }
+   ],
+   "open": "Wiltronics doesn't show its stock, and is closed until 4 January"
+  },
+  {
+   "id": "filament-clear",
+   "name": "PETG, clear or white",
+   "kind": "consumable",
+   "spec": "For the light bar",
+   "need": 1,
+   "unit": "g",
+   "offers": [],
+   "open": "One gram: a scrap from a friend or a library will do"
+  },
+  {
+   "id": "foam-tape",
+   "name": "Foam gasket tape, 9 mm",
+   "kind": "consumable",
+   "spec": "Self-adhesive, 3 mm, open cells",
+   "need": 1.6,
+   "unit": "m",
+   "offers": [
+    {
+     "shop": "tlk",
+     "url": "https://www.theloudspeakerkit.com/foam-gasket-tape-single-sided",
+     "price": 2.5,
+     "pack": 1,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "wadding",
+   "name": "Speaker felt, 25 mm",
+   "kind": "consumable",
+   "spec": "50 × 12 cm, for the walls inside",
+   "need": 2,
+   "unit": "pcs",
+   "offers": [
+    {
+     "shop": "tlk",
+     "url": "https://www.theloudspeakerkit.com/aut120500-speaker-box-felt-foam",
+     "price": 4.95,
+     "pack": 1,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "speaker-wire",
+   "name": "Speaker cable, 15 AWG",
+   "kind": "consumable",
+   "spec": "Twin, clear jacket",
+   "need": 1.5,
+   "unit": "m",
+   "offers": [
+    {
+     "shop": "tlk",
+     "url": "https://www.theloudspeakerkit.com/15awg-soundlink-ofc-speaker-cable",
+     "price": 2.65,
+     "pack": 1,
+     "in_stock": true,
+     "checked": "2026-12-29"
+    }
+   ]
+  },
+  {
+   "id": "super-glue",
+   "name": "Super glue",
+   "kind": "consumable",
+   "spec": "",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  },
+  {
+   "id": "solder",
+   "name": "Solder",
+   "kind": "consumable",
+   "spec": "For electronics",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  },
+  {
+   "id": "iron",
+   "name": "Soldering iron",
+   "kind": "tool",
+   "spec": "Up to 350 °C",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  },
+  {
+   "id": "ph1",
+   "name": "Screwdriver PH1",
+   "kind": "tool",
+   "spec": "",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  },
+  {
+   "id": "spanner",
+   "name": "Spanner, 19 mm",
+   "kind": "tool",
+   "spec": "",
+   "need": 1,
+   "unit": "pcs",
+   "have": true
+  }
+ ]
+}
