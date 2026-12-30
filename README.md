@@ -2,7 +2,7 @@
 [![View on BoardRepo](https://boardrepo.com/badge/github.svg?v=2)](https://boardrepo.com/b/8b1500c8-3ac5-4464-a3dc-79c66504b8c5?ref=github-readme)
 <!-- /boardrepo-badge:v1 -->
 
-Prompt to install the skill in Claude Code, Codex or Antigravity ↓
+Paste this into your AI agent to install the skill (Claude Code, ChatGPT Codex, Google Antigravity) ↓
 
 ```
 Install the skill "Zboard Speaker Skill/zboard-speaker" from https://github.com/sandgum/Triangulate-Zboard_01
@@ -17,7 +17,7 @@ Smart amplifier designed to make DIY speaker prototyping easier than ever before
 
 Zboard_01 is an all-in-one solution that makes it easy for complete beginners to make or modify their own speakers, while being infinitely customisable and full of potential for advanced tinkerers and makers.
 
-How? The hardware and firmware in this product is open-source, and the companion app (Android and iOS) can be customised to support extra functions through custom firmware on the board. All hardware on the board is easy to take advantage of for any function, and now there's even a Claude skill that can design an entire Zboard-based speaker from scratch.
+How? The hardware and firmware in this product is open-source, and the companion app (Android and iOS) can be customised to support extra functions through custom firmware on the board. All hardware on the board is easy to take advantage of for any function, and now there's even an AI agent skill that can design an entire Zboard-based speaker from scratch.
 
 <img width="1920" height="1025" alt="Zboard_01 Enclosure and PCB Outline-2026-12-12 232247" src="https://github.com/user-attachments/assets/59926727-e86f-47f4-98ed-07098491062b" />
 
@@ -34,7 +34,7 @@ How? The hardware and firmware in this product is open-source, and the companion
 * **Ability to switch between stereo and mono (2-way) output**
 * **Pair multiple Zboard_01s together for true wireless stereo and multi-room audio (coming soon)**
 * **iOS and Android companion app with ability to add custom controls**
-* **Fully-featured Claude skill for end-to-end Zboard speaker designs**
+* **Fully-featured AI agent skill for end-to-end Zboard speaker designs**
 * 21 free GPIOs to ESP32-S31 broken out
 * UART/JTAG pins to ESP32-S31 broken out
 * Test pads for almost every signal on board
