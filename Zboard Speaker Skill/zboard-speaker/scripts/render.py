@@ -14,7 +14,6 @@ import math
 import os
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -24,6 +23,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 sys.path.insert(0, str(Path(__file__).parent))
+import caches                           # before numba
 import stamp
 import zmesh
 
@@ -35,7 +35,6 @@ except ImportError:
 njit = None
 if rtcore_scene is None:                # no Embree for this machine, such as Linux on ARM: Numba is the next best
     try:
-        os.environ.setdefault('NUMBA_CACHE_DIR', str(Path(tempfile.gettempdir()) / 'zboard-numba'))
         from numba import njit
     except ImportError:
         pass

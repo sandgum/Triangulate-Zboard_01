@@ -2,10 +2,10 @@
 [![View on BoardRepo](https://boardrepo.com/badge/github.svg?v=2)](https://boardrepo.com/b/8b1500c8-3ac5-4464-a3dc-79c66504b8c5?ref=github-readme)
 <!-- /boardrepo-badge:v1 -->
 
-Claude Code prompt to install skill ↓
+Prompt to install the skill in Claude Code, Codex or Antigravity ↓
 
 ```
-Install this skill: https://github.com/sandgum/Triangulate-Zboard_01/tree/main/Zboard%20Speaker%20Skill
+Install the skill "Zboard Speaker Skill/zboard-speaker" from https://github.com/sandgum/Triangulate-Zboard_01
 ```
 
 # Triangulate Zboard_01 Smart Amplifier

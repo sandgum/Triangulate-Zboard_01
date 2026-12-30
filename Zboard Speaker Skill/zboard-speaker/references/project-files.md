@@ -21,9 +21,11 @@ kestrel/
   renders/dark, light/        render.py: step-01.png …, hero.png, board.png, part-*.png
   bom_priced.json     bom.py
   firmware/           firmware.py new, and your changes. Only with custom firmware
+      tests/cjson/    firmware.py new: a library for `check`, so that it works without the internet
   firmware.json, kestrel-2026.1229.1.bin    firmware.py build
   words.json          you write it, if the guide isn't in English
   guide-dark.pdf, guide-light.pdf    make_pdf.py
+  .zboard/            the tools, if `setup.py --into .zboard/python` put them here (agents.md). Not for the user
 ```
 
 ## project.json

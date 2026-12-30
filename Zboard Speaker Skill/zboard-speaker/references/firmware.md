@@ -204,17 +204,17 @@ This works from any firmware that Z_UI can connect to. If the new one can't star
 `setup` installs [ESP-IDF](https://github.com/espressif/esp-idf) at the one commit that the firmware is tested with. No release of ESP-IDF has everything it needs for the ESP32-S31, so one that is already installed doesn't help. It needs:
 
 - git, and Python 3.10 or later
-- 4 GB of disk while it installs, 2 GB after and 0.4 GB for each speaker, in `~/.cache/zboard`, or where `--tools` or `$ZBOARD_TOOLS` says. **The path can't have a space in it.** The project's own can: the build runs in a copy
+- 4 GB of disk while it installs, 2 GB after and 0.4 GB for each speaker, in `~/.cache/zboard`, in a `.zboard` folder in the project or above it, or where `--tools` or `$ZBOARD_TOOLS` says. **The path can't have a space in it.** The project's own can: the build runs in a copy
 - these hosts: `github.com`, `codeload.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `raw.githubusercontent.com`, `dl.espressif.com`, `pypi.org`, `files.pythonhosted.org`, `components.espressif.com`, `components-file.espressif.com`
 - for `check`, a C compiler for this computer: `cc`, `clang` or `gcc`. On Windows without one, `build` still compiles, but says that the logic wasn't run
 
-Ask before you install it: it is a big download on somebody's computer. If a step fails, `setup.log` in that folder has the whole story, and running `setup` again carries on.
+Ask before you install it: it is a big download on somebody's computer. If a step fails, `setup.log` in that folder has the whole story, and running `setup` again carries on. **Only `new` and `setup` need the internet.** After them, `check` and `build` also work in a sandbox without it: if they can't write to the compiler's folder, they use the one for temporary files.
 
 ## If it can't be compiled here
 
 Some places have no way to these hosts, or too little disk. Then:
 
-1. Run `check` all the same. It only needs `raw.githubusercontent.com` and a C compiler.
+1. Run `check` all the same. After `new` it only needs a C compiler.
 2. Tell the user plainly that the firmware is **not compiled yet**, and give them this one command for their own computer: `python firmware.py build PROJECT --setup`
 3. Leave `firmware.json` out, so that the guide is made for the official firmware, with its levels (`settings` in `acoustics.json`). Make the guide again once there is a build.
 

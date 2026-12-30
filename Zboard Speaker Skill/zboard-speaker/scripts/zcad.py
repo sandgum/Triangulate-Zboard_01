@@ -17,12 +17,12 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+import caches                                           # before build123d
 import numpy as np
+import zmesh
 from build123d import *
 from build123d import Compound, Location, Part, Plane, Pos, Rot, Shape, Solid, Vector
-
-sys.path.insert(0, str(Path(__file__).parent))
-import zmesh
 
 ASSETS = Path(__file__).resolve().parent.parent / 'assets'
 BOARD = json.load(open(ASSETS / 'board.json', encoding='utf-8'))

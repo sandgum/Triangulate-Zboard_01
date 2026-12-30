@@ -1,0 +1,7 @@
+interface:
+  display_name: "Zboard Speaker"
+  short_description: "Design, price and build a speaker around the Zboard_01"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.png"
+  brand_color: "#161416"
+  default_prompt: "Use $zboard-speaker to design a speaker around my Zboard_01, from choosing the drivers to the build guide."

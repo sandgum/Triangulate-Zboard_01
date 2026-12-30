@@ -1,7 +1,9 @@
 ---
 name: zboard-speaker
 description: Designs a complete DIY speaker around the Zboard_01 smart amplifier board (TAS5825M amp, ESP32-S31, Z_UI app). Finds and shortlists drivers at live prices in the user's region, calculates the box, models a 3D-printable or wooden enclosure, checks and slices it, prices the full bill of materials, renders every assembly step and writes a build-guide PDF in Z_UI's design. Also holds the board's specs, dimensions, 3D models, GPIO table and Bluetooth LE protocol, and compiles custom firmware that keeps working with Z_UI and its wireless updates. Use it whenever someone mentions the Zboard, Zboard_01 or Z_UI, or wants to build, design, print or price a speaker or enclosure for it. Also for single questions such as which driver, charger, battery or screw fits it, which GPIO a button, LED, header pin or chip is on, how the app talks to the board, or how to change its firmware, even if the word "skill" or "speaker" never comes up.
-compatibility: Needs a shell with Python and internet access for prices, datasheets and packages, and about 1 GB of disk. Custom firmware needs 4 GB more. A question or image tool, and the user's slicer, help but aren't required.
+metadata:
+  short-description: Design, price and build a speaker around the Zboard_01
+  needs: A shell with Python, and internet access for prices, datasheets and packages. About 1 GB of disk, and 4 GB more for custom firmware
 ---
 
 # Speakers around the Zboard_01
@@ -25,10 +27,12 @@ Read a reference when you reach its step, not all of them at the start.
 ## Get ready
 
 ```bash
-python3 scripts/setup.py        # from this skill's folder. Prints the Python to use, such as ~/.cache/zboard/python/bin/python
+python3 scripts/setup.py        # from this skill's folder (Windows: py). Prints the Python to use, such as ~/.cache/zboard/python/bin/python
 ```
 
 It takes a minute or two the first time, so start it in the background while you ask the first questions. In this skill's files, `python scripts/x.py` is short for that Python with this folder's full path, run **from the speaker's own project folder**. Quote both paths: they may have spaces.
+
+**If your commands run in a sandbox**, as they do in Codex and Antigravity, read `references/agents.md` now. This one has to leave the sandbox, once: it downloads 250 MB and writes to `~/.cache/zboard`. Ask the user for that one command. If the sandbox hides the home folder, as Antigravity's does, add `--into .zboard/python`, which keeps the tools in the workspace. Nearly everything after it works inside.
 
 Make one folder for the speaker, where the user keeps their projects, and write `project.json` early. Every script reads and writes there.
 
@@ -61,7 +65,7 @@ Say in a sentence what comes next, so that they know what is theirs to decide: a
 
 Read `references/drivers.md` and `references/sourcing.md`. Search the web in the user's region for drivers with real datasheets, cheap ones first, and keep eight or so. Put them into `drivers.json`, and let `acoustics.py` find each one's best box on this board.
 
-Then show three or four that really differ, with `shortlist.py`: its page goes up inside the app, and a question with the same choices follows. **Wait for the answer.** The driver is the user's choice, since it sets the sound, the size and most of the cost. Say which one you'd take, and why.
+Then show three or four that really differ, with `shortlist.py`: first its page, then a question with the same choices. **Wait for the answer.** The driver is the user's choice, since it sets the sound, the size and most of the cost. Say which one you'd take, and why.
 
 ### 4. Calculate the box
 
@@ -81,7 +85,7 @@ Look at the picture yourself, then **show it to the user and ask if they like it
 
 ### 6. Price everything
 
-Every driver, screw, insert, metre of wire, gram of filament and drop of glue goes into `bom.json`, with offers from the user's region that are **in stock today**. Open each product's page: no price from memory, and none from a search result's text. `bom.py` then finds the cheapest set of shops with shipping. `references/sourcing.md` has the list of what people forget.
+Every driver, screw, insert, metre of wire, gram of filament and drop of glue goes into `bom.json`, with offers from the user's region that are **in stock today**. Open each product's page: no price from memory, none from a search result's text, and none from a saved copy of the web. `bom.py` then finds the cheapest set of shops with shipping. `references/sourcing.md` has the list of what people forget.
 
 Shops rarely have exactly the screws, inserts and tape that the model started with. Put what they do have into `project.json`, then run `enclosure.py` and `check_parts.py` again: the model and its pictures follow the shopping list.
 
@@ -112,7 +116,7 @@ The guide has the shopping list with links, what to print or cut, a picture for 
 
 ### 9. Hand it over
 
-Send the PDF first, then the folder: STL or DXF files, STEP files, the firmware. Then in a few lines:
+The PDF first, then the folder: STL or DXF files, STEP files, the firmware. Send the files if you have a tool for that, or else link them with their full paths. Then in a few lines:
 
 - What it costs, and from how many shops. What you couldn't find or check.
 - **Buy the drivers first, and measure them** before printing or cutting the front.
@@ -144,8 +148,9 @@ These break hardware, or are found out only when the speaker is glued shut.
 
 | Missing | Do this |
 |---|---|
+| Permission: a host or a folder is refused | `references/agents.md`. Ask the user for that one command, and don't work around it |
 | A shell or Python | Do the research, the choice and the plan in the chat. Say that model, checks, prices and PDF need a place where scripts can run |
-| Web search | Ask the user for links or datasheets. Leave prices open rather than guess |
+| Web search, or one with live pages | Ask the user for links or datasheets. Leave prices open rather than guess |
 | Packages can't be installed | The board, pin and protocol references still work. `scripts/slicer.py` and `scripts/firmware.py` only need plain Python |
 | A question tool, or a way to show pages | Numbered choices in the chat, and `shortlist.md` as the table |
 | The user's slicer | Build plate from the maker's page, and no print times in the guide |
@@ -168,5 +173,6 @@ These break hardware, or are found out only when the speaker is glued shut.
 | `references/firmware.md` | Getting the source, adding features, the rules, compiling, installing through Z_UI |
 | `references/pdf-style.md` | Z_UI's design on paper: colours, type, radii, components, page by page |
 | `references/project-files.md` | Every file in the project folder, field by field |
+| `references/agents.md` | What differs between Claude, Codex, Antigravity and others: permissions, live search, showing things |
 
 `assets/` has the board as `zboard_01.glb` (coloured) and `zboard_01.step` (simple solids), the same numbers as `board.json`, two example enclosures, the fonts with their licences, the visual style guide, the firmware patch, and ready code for a volume knob.

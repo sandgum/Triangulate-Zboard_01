@@ -30,7 +30,7 @@ Go through the parts in `cad/assembly.json` (`bom` on each part) and this list. 
 1. **One search for each part in the user's region**, in the region's language, with its units, and the word for "buy": `kaufen`, `acheter`, `खरीदें`, `buy`. `board.md` has search terms for what the board needs.
 2. Look at **three offers or more** for everything that costs more than a meal: a builder's shop, a marketplace, a general shop. For screws two are enough.
 3. **Then fill up.** When a shop is in the plan for one big thing, look there for the small ones. That's how shipping gets cheap.
-4. Open each product page. A search result's price is old, or another variant's.
+4. Open each product page. A search result's price is old, or another variant's. **The page has to be live**: some agents search a saved copy of the web, Codex among them unless it is told otherwise (`agents.md`).
 5. Prices from another country: add shipping, customs and import tax, and say so. Below a free limit there may be none, but look the limit up.
 
 Shops worth a look, as a start and not a limit: they open and close, so search for what is best in the region today.

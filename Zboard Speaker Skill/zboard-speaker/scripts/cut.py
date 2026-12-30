@@ -12,9 +12,9 @@ import json
 import sys
 from pathlib import Path
 
-import ezdxf
-
 sys.path.insert(0, str(Path(__file__).parent))
+import caches                                           # before ezdxf
+import ezdxf
 import stamp
 
 

@@ -18,6 +18,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -44,6 +45,7 @@ FIXED = {
 CORE_TEST = 'tests/core.c main/buttons.c main/chime.c main/dsp.c main/gate.c main/lights.c main/limit.c main/separator.c'.split()
 MARK = '// Written by scripts/firmware.py'
 NAMELESS = 'Zboard'                                     # without a project.json
+ASK = 'If your commands run in a sandbox, ask the user to let this one run outside of it, with internet access'
 
 
 def stop(why):
@@ -51,7 +53,10 @@ def stop(why):
 
 
 def load(path):
-    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (FileNotFoundError, PermissionError):            # not there, or hidden by a sandbox
+        return {}
 
 
 def slug(name):
@@ -63,9 +68,13 @@ def blob(data):
     return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
-def tools_folder(given):
-    folder = Path(given or os.environ.get('ZBOARD_TOOLS') or
-                  (Path(os.environ.get('LOCALAPPDATA', 'C:/')) / 'zboard' if os.name == 'nt' else Path.home() / '.cache' / 'zboard')).expanduser().resolve()
+def tools_folder(given, project):
+    """--tools or $ZBOARD_TOOLS. Without them a .zboard folder in the project or above it, or the one for the whole computer: the first with a compiler."""
+    given = given or os.environ.get('ZBOARD_TOOLS')
+    beside = [p / '.zboard' for p in (project, *project.parents) if (p / '.zboard').is_dir() and ' ' not in str(p)]
+    usual = Path(os.environ.get('LOCALAPPDATA', 'C:/')) / 'zboard' if os.name == 'nt' else Path.home() / '.cache' / 'zboard'
+    places = [Path(given)] if given else [*beside, usual]
+    folder = next((p for p in places if load(p / 'ready.json')), places[0]).expanduser().resolve()
     if ' ' in str(folder):
         stop(f'ESP-IDF cannot work in a path with spaces, and {folder} has one. Pass --tools with another folder')
     return folder
@@ -88,16 +97,16 @@ def fetch(repo, commit, path, want):
             break
         except OSError as e:
             if go == 2:
-                stop(f'could not fetch {url} ({e}). It needs raw.githubusercontent.com')
+                stop(f'could not fetch {url} ({e}). It needs raw.githubusercontent.com. {ASK}')
             time.sleep(1 + go)
     if blob(data) != want:
         stop(f'{url} is not the file it should be')
     return data
 
 
-def cjson(tools):
-    """The JSON library that the firmware uses, for the checks on this computer."""
-    folder, pin = tools / 'cjson', SOURCE['cjson']
+def cjson(firmware):
+    """The JSON library that the firmware uses, for the checks on this computer. It stays with the project, so that they need no internet."""
+    folder, pin = firmware / 'tests' / 'cjson', SOURCE['cjson']
     folder.mkdir(parents=True, exist_ok=True)
     for name, want in pin['files'].items():
         if not (folder / name).exists() or blob((folder / name).read_bytes()) != want:
@@ -135,11 +144,8 @@ def apply(patch, folder):
     return sorted(done)
 
 
-def new(project, given):
-    folder = project / 'firmware'
-    if (folder / 'main').exists():
-        stop(f'{folder} already has a firmware. Edit it there, or delete the folder to start again from the official one')
-    print(f"Fetching firmware {SOURCE['version']}, {len(SOURCE['files'])} files")
+def official(folder, given=None):
+    """The official source, each file held against its checksum."""
     if given and not (Path(given) / 'CMakeLists.txt').exists():
         stop(f"{given} isn't the repository's 'Zboard_01 Firmware' folder")
     if given:
@@ -148,14 +154,27 @@ def new(project, given):
             if blob(got[name]) != want:
                 stop(f"{Path(given) / name} is not the one in {SOURCE['commit'][:7]}")
     else:
+        def get(name):
+            return fetch(SOURCE['repo'], SOURCE['commit'], f"{SOURCE['folder']}/{name}", SOURCE['files'][name])
+        first, *others = SOURCE['files']
+        got = {first: get(first)}                           # alone, so that a missing connection shows at once
         with ThreadPoolExecutor(8) as pool:
-            jobs = {name: pool.submit(fetch, SOURCE['repo'], SOURCE['commit'], f"{SOURCE['folder']}/{name}", want) for name, want in SOURCE['files'].items()}
-            got = {name: job.result() for name, job in jobs.items()}
+            got |= dict(zip(others, pool.map(get, others)))
     for name, data in got.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_bytes(data)
+
+
+def new(project, given):
+    folder = project / 'firmware'
+    if (folder / 'main').exists():
+        stop(f'{folder} already has a firmware. Edit it there, or delete the folder to start again from the official one')
+    print(f"Fetching firmware {SOURCE['version']}, {len(SOURCE['files'])} files")
+    official(folder, given)
     for name in apply((ASSETS / 'speaker.patch').read_text(encoding='utf-8'), folder):
         print(f'  changed  {name}')
+    if not given:
+        cjson(folder)
     tune(project)
     print(f'{folder} is ready. Next: python firmware.py build {project}')
 
@@ -259,15 +278,14 @@ def run(cmd, cwd=None, env=None, log=None, seconds=None):
     return r.returncode == 0, out
 
 
-def desktop(folder, tools):
+def desktop(folder):
     """Runs the firmware's sound, buttons and app commands on this computer. Returns what failed, or None without a compiler."""
     cc = compiler()
     if not cc:
         return None
-    work = tools / 'desktop' / hashlib.sha1(str(folder).encode()).hexdigest()[:10]
-    shutil.rmtree(work, ignore_errors=True)
-    (work / 'idf').mkdir(parents=True)
-    bad = []
+    json_folder, own = cjson(folder), folder / 'tests' / 'custom.c'
+    work, bad = Path(tempfile.mkdtemp(prefix='zboard-check-')), []
+    (work / 'idf').mkdir()
     flags = [cc, '-std=gnu11', '-O2', '-w', '-I', folder / 'main']
     ok, out = run([*flags, *CORE_TEST, '-lm', '-o', work / 'core'], cwd=folder, seconds=120)
     if ok:
@@ -281,7 +299,6 @@ def desktop(folder, tools):
             (work / 'idf' / name).parent.mkdir(parents=True, exist_ok=True)
             (work / 'idf' / name).write_text('#include "desktop.h"\n')
     buffer = re.search(r'char latest\[(\d+)\]', (folder / 'main' / 'ble.c').read_text(encoding='utf-8'))
-    json_folder, own = cjson(tools), folder / 'tests' / 'custom.c'
     # dsp.c is there for dsp_boost(), and with it the separator that it links to.
     parts = [ASSETS / 'protocol.c', *(folder / 'main' / f for f in ('main.c', 'buttons.c', 'dsp.c', 'separator.c')), json_folder / 'cJSON.c']
     flags += ['-I', work / 'idf', '-I', ASSETS, '-I', folder / 'tests', '-I', json_folder, '-pthread',
@@ -302,12 +319,11 @@ def desktop(folder, tools):
             print('  ' + (out.strip().splitlines() or ['?'])[-1])
             if bad:
                 break                   # the runs after it would only repeat it
-    if not bad:
-        shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(work, ignore_errors=True)
     return bad
 
 
-def check(project, tools):
+def check(project):
     folder = project / 'firmware'
     wrong, notes = rules(folder)
     # A check that doesn't run has to say so.
@@ -317,7 +333,7 @@ def check(project, tools):
         if blob((folder / 'main/main.c').read_text(encoding='utf-8').encode()) not in (SOURCE['files']['main/main.c'], SOURCE['patched']['main/main.c']):
             notes.append('main/main.c was changed, and there is no firmware/tests/custom.c, so nothing here tries what is new (firmware.md, "Give it a test")')
     if not wrong:
-        faults = desktop(folder, tools)
+        faults = desktop(folder)
         if faults is None:
             notes.append('there is no C compiler here (cc, clang or gcc), so the firmware\'s logic was not run. '
                          'On a Mac, xcode-select --install brings one; on Debian or Ubuntu, build-essential')
@@ -354,13 +370,20 @@ def environment(tools):
 
 def setup(tools):
     ready = tools / 'ready.json'
-    if load(ready).get('commit') == IDF_COMMIT:
+    have = load(ready)
+    if have.get('commit') == IDF_COMMIT and have.get('libraries') == SOURCE['commit']:
         return print(f'The compiler is already in {tools}')
     if not shutil.which('git'):
         stop('it needs git (git-scm.com)')
     if sys.version_info < (3, 10):
         stop(f'ESP-IDF {IDF_VERSION} needs Python 3.10 or later, and this is {sys.version.split()[0]}')
-    tools.mkdir(parents=True, exist_ok=True)
+    try:
+        tools.mkdir(parents=True, exist_ok=True)
+        tempfile.TemporaryFile(dir=tools).close()
+    except OSError:
+        stop(f"{tools} can't be written to. {ASK}, or pass --tools with another folder")
+    if have.get('commit') == IDF_COMMIT:
+        return libraries(tools, ready)
     free = shutil.disk_usage(tools).free / 1e9
     if free < NEEDS_GB:
         stop(f'it needs {NEEDS_GB} GB, and there are {free:.1f} GB free at {tools}. Free some, or pass --tools with a folder on another disk')
@@ -378,7 +401,7 @@ def setup(tools):
                 return
             time.sleep(2)
         lines = [l for l in out.splitlines() if re.search('(?i)error|fatal|denied|could not|unable', l)] or out.splitlines()
-        stop(f'{what} did not work: ' + ' | '.join(lines[-4:])[:700] + f'\nThe whole story is in {log}. The hosts it needs are in firmware.md')
+        stop(f'{what} did not work: ' + ' | '.join(lines[-4:])[:700] + f'\nThe whole story is in {log}. The hosts it needs are in firmware.md. {ASK}')
 
     print(f'Installing ESP-IDF {IDF_VERSION} at {IDF_COMMIT[:8]} into {tools}. It takes a few minutes')
     idf.mkdir(exist_ok=True)
@@ -396,8 +419,52 @@ def setup(tools):
     environment(tools)
     shutil.rmtree(tools / 'espressif' / 'dist', ignore_errors=True)
     shutil.rmtree(tools / 'pip', ignore_errors=True)
-    ready.write_text(json.dumps(dict(commit=IDF_COMMIT, date=str(datetime.date.today()))))
-    print(f'Done in {(time.time() - began) / 60:.1f} minutes')
+    ready.write_text(json.dumps(dict(commit=IDF_COMMIT)))
+    libraries(tools, ready)
+    print(f'Done in {(time.time() - began) / 60:.1f} minutes. Everything that a firmware needs is here now, so builds work without the internet')
+
+
+def libraries(tools, ready):
+    """cJSON, led_strip and TinyUSB, as the official firmware pins them. A first try with it brings them into the cache."""
+    print('  the libraries of the firmware', flush=True)
+    env, python = environment(tools)
+    with tempfile.TemporaryDirectory(dir=tools) as t:
+        official(Path(t) / 'firmware')
+        ok, out = configure(Path(t) / 'firmware', tools, env, python, tools / 'setup.log')
+    if not ok:
+        stop(f"the firmware's libraries could not be fetched: {' | '.join([l for l in out.splitlines() if 'rror' in l][-4:])[:600]}\n"
+             f"The whole story is in {tools / 'setup.log'}. The hosts it needs are in firmware.md. {ASK}")
+    ready.write_text(json.dumps(dict(commit=IDF_COMMIT, libraries=SOURCE['commit'], date=str(datetime.date.today()))))
+
+
+def offline(out):
+    return re.search(r'ERROR:\s+Cannot\s+establish\s+a\s+connection', out)
+
+
+def stand_ins(folder, env, python):
+    """A place for small replacements of Python modules that ask the system what a sandbox may refuse to tell."""
+    folder = folder / 'stand-ins'
+    folder.mkdir(exist_ok=True)
+    # ESP-IDF looks for CMake among all processes, to name a file after it. On a Mac and on Linux that is its parent, which it takes if there is no list.
+    if os.name != 'nt' and not run([python, '-c', 'import psutil; psutil.Process().parent()'], env=env)[0]:
+        (folder / 'psutil.py').write_text('class Process:\n    def parent(self):\n        return None\n')
+    env['PYTHONPATH'] = str(folder)
+    return folder
+
+
+def configure(work, tools, env, python, log):
+    """ESP-IDF's first step in a folder. It fetches the libraries, or takes them from the cache."""
+    truststore = stand_ins(work.parent, env, python) / 'truststore.py'
+    for _ in range(2):
+        shutil.rmtree(work / 'build', ignore_errors=True)       # ESP-IDF refuses to clear a half-made one
+        (work / 'sdkconfig').unlink(missing_ok=True)
+        ok, out = run([python, tools / 'esp-idf' / 'tools' / 'idf.py', '--preview', 'set-target', 'esp32s31'], cwd=work, env=env, log=log)
+        if ok or not offline(out) or truststore.exists():
+            break
+        # Its downloader lets the system judge certificates, which some sandboxes don't allow. Without `truststore` it
+        # judges them itself, by the list that comes with it.
+        truststore.write_text('raise ImportError("the system store is out of reach here")\n')
+    return ok, out
 
 
 def sync(source, work):
@@ -415,6 +482,19 @@ def sync(source, work):
     for path in [p for part in ('main', 'tests') for p in (work / part).rglob('*')]:
         if path.is_file() and path.relative_to(work) not in keep:
             path.unlink()
+
+
+def workshop(tools, folder, name):
+    """Where a build runs: a copy, because ESP-IDF can't have a space in the path. A sandbox may show the tools and still not let us write there."""
+    name = f'{slug(name)[:20]}-{hashlib.sha1(str(folder).encode()).hexdigest()[:6]}'
+    for place in (tools / 'work', Path(tempfile.gettempdir()).resolve() / 'zboard-work'):
+        try:
+            (place / name).mkdir(parents=True, exist_ok=True)
+            tempfile.TemporaryFile(dir=place / name).close()
+            return place / name
+        except OSError:
+            continue
+    stop(f'neither {tools} nor the folder for temporary files can be written to. {ASK}')
 
 
 def look(image, elf, objects, env, version):
@@ -447,10 +527,11 @@ def build(project, tools, first_setup):
     if not (folder / 'main').exists():
         stop(f'{folder} has no firmware yet. Run firmware.py new first')
     tune(project)
-    notes = check(project, tools)
+    notes = check(project)
     if load(tools / 'ready.json').get('commit') != IDF_COMMIT:
         if not first_setup:
-            stop('the source is fine, but the compiler is not installed. Run firmware.py setup, or build with --setup')
+            stop(f'the source is fine, but there is no compiler in {tools}. Run firmware.py setup, or build with --setup. '
+                 'If it is there, your sandbox hides it: allow it to read that folder')
         setup(tools)
     plan, before, today = load(project / 'project.json'), load(project / 'firmware.json'), datetime.date.today()
     name = plan.get('name', NAMELESS)
@@ -460,8 +541,7 @@ def build(project, tools, first_setup):
     version = f'{stem}{count}-{slug(name)}'[:31].rstrip('-')
 
     env, python = environment(tools)
-    work = tools / 'work' / (slug(name)[:20] + '-' + hashlib.sha1(str(folder).encode()).hexdigest()[:6])
-    work.mkdir(parents=True, exist_ok=True)
+    work = workshop(tools, folder, name)
     defaults = (work / 'sdkconfig.defaults').read_bytes() if (work / 'sdkconfig.defaults').exists() else b''
     sync(folder, work)
     listed = work / 'CMakeLists.txt'
@@ -470,37 +550,17 @@ def build(project, tools, first_setup):
         stop('CMakeLists.txt has no line set(PROJECT_VER "...") for the version')
     log, began = work / 'build.log', time.time()
     log.write_text('')
-    idf = [python, tools / 'esp-idf' / 'tools' / 'idf.py', '--preview']
     print(f'Compiling {version}', flush=True)
-
-    own_list = tools / 'no-truststore'
-    if own_list.exists():
-        env['PYTHONPATH'] = str(own_list)
-
-    def offline(out):
-        return re.search(r'ERROR:\s+Cannot\s+establish\s+a\s+connection', out)
-
-    def configure():
-        shutil.rmtree(work / 'build', ignore_errors=True)       # ESP-IDF refuses to clear a half-made one
-        (work / 'sdkconfig').unlink(missing_ok=True)
-        return run([*idf, 'set-target', 'esp32s31'], cwd=work, env=env, log=log)
-
+    ok = True
     if defaults != (work / 'sdkconfig.defaults').read_bytes() or not (work / 'build' / 'build.ninja').exists():
-        ok, out = configure()
-        if not ok and offline(out) and not own_list.exists():
-            # Its downloader lets the system judge certificates, which some sandboxes don't allow. Without `truststore` it
-            # judges them itself, by the list that comes with it.
-            own_list.mkdir()
-            (own_list / 'truststore.py').write_text('raise ImportError("the system store is out of reach here")\n')
-            env['PYTHONPATH'] = str(own_list)
-            ok, out = configure()
+        ok, out = configure(work, tools, env, python, log)
     else:
-        ok = True
+        stand_ins(work.parent, env, python)
     if ok:
-        ok, out = run([*idf, 'build'], cwd=work, env=env, log=log)
+        ok, out = run([python, tools / 'esp-idf' / 'tools' / 'idf.py', '--preview', 'build'], cwd=work, env=env, log=log)
     if not ok:
         if offline(out):
-            stop('it could not fetch cJSON, led_strip and TinyUSB from components.espressif.com and components-file.espressif.com')
+            stop(f'it could not fetch cJSON, led_strip and TinyUSB from components.espressif.com and components-file.espressif.com. {ASK}')
         lines = [l for l in out.splitlines() if re.search(r'error:|undefined reference|multiple definition|FAILED|CMake Error|fatal|overflow', l)
                  and 'xcrun_db' not in l]              # a sandboxed Mac's git grumbles about its cache
         print('\n'.join((lines or out.splitlines())[-25:]))
@@ -542,13 +602,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('do', choices=('new', 'check', 'setup', 'build'))
     p.add_argument('project', nargs='?', type=Path)
-    p.add_argument('--tools', help='where the compiler lives: 3 GB, no spaces in the path (default: $ZBOARD_TOOLS or ~/.cache/zboard)')
+    p.add_argument('--tools', help='where the compiler lives: 3 GB, no spaces in the path (default: $ZBOARD_TOOLS, a .zboard folder in the '
+                                   'project or above it, or ~/.cache/zboard)')
     p.add_argument('--setup', action='store_true', help='with build: install the compiler first if it is missing')
     p.add_argument('--from', dest='given', help="with new: a local copy of the repository's 'Zboard_01 Firmware' folder, instead of GitHub")
     a = p.parse_args()
     if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    tools = tools_folder(a.tools)
+    tools = tools_folder(a.tools, (a.project or Path()).resolve())
     if a.do == 'setup':
         return setup(tools)
     if not a.project or not a.project.is_dir():
@@ -558,7 +619,7 @@ def main():
         new(project, a.given)
     elif a.do == 'check':
         tune(project)
-        check(project, tools)
+        check(project)
     else:
         build(project, tools, a.setup)
 

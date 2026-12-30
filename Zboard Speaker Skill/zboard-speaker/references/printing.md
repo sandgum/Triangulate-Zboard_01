@@ -27,8 +27,8 @@ If none of that is possible, look up the build volume on the maker's page, write
 
 | Where you run | What works |
 |---|---|
-| Claude Code or the desktop app, on the user's computer | `slicer.py` directly |
-| Cowork or another cloud machine | The user's slicer is out of reach. A Linux slicer (AppImage) may run there, if downloads are allowed. Otherwise a connector, or the files by hand |
+| The user's own computer: Claude Code, Codex, Antigravity, an editor | `slicer.py` directly, inside a sandbox too. If the slicer still stops there, ask to run it outside |
+| A cloud machine: Cowork, Codex or Antigravity in the cloud | The user's slicer is out of reach. A Linux slicer (AppImage) may run there, if downloads are allowed. Otherwise a connector, or the files by hand |
 | A chat without a computer | Send the STL files and the settings. The user slices, and tells you time and grams |
 
 Slicers' command lines, if something has to be done by hand: [OrcaSlicer](https://www.orcaslicer.com/wiki/cli/cli_mode), [Bambu Studio](https://github.com/bambulab/BambuStudio/wiki/Command-Line-Usage), [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer/wiki/Command-Line-Interface).

@@ -116,8 +116,8 @@ Write `pros` and `cons` for this user, in plain words with the reason: "Deep eno
 
 **The user picks the driver, not you**, because it sets the size, the sound and most of the price. In this order:
 
-1. Show the page inside the app: with a widget or artifact tool if you have one (its "Pick" buttons then answer by themselves), else in a browser pane, else send the file. If none of that works, the table from `shortlist.md` goes into the chat.
-2. Then ask with the app's question tool if there is one (`AskUserQuestion` or the like): one option for each driver, your pick first and marked as recommended, the price in its description, and `preview` from `shortlist.json` as the option's preview.
+1. Show the page where the user can see it: in a widget, an artifact or a browser pane, or as a link for their own browser. In a Claude widget, its *Pick* buttons write the answer into the message box, for the user to send. Anywhere else they copy it, for the user to paste into the chat. If no page can be shown, the table from `shortlist.md` goes into the chat.
+2. Then ask with your question tool if you have one: one option for each driver, your pick first and marked as recommended, the price in its description, and `preview` from `shortlist.json` where an option can have one. Without the tool, number them in the chat.
 3. Say in one or two sentences what you would take and why.
 
 If the user likes none of them, ask what is missing (cheaper, smaller, deeper, louder) and search again with that.

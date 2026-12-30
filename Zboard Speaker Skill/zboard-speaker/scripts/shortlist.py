@@ -150,7 +150,14 @@ svg{width:100%;height:auto;display:block}svg *{fill:none;stroke:var(--ink);strok
 .pick{background:var(--ink);color:var(--page)}.pick span{font-size:14px;text-align:left}.notes{padding:10px 18px 14px;display:grid;gap:7px;font-size:15px;flex:1;align-content:start}.notes p{display:grid;grid-template-columns:18px 1fr}
 .foot{display:flex;gap:8px}.foot a,.foot button{flex:1;height:50px;border-radius:25px;display:grid;place-items:center;font:var(--w) 13px Orbitron,sans-serif;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--ink) 7%,transparent);border:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
 .foot button{background:var(--ink);color:var(--page);cursor:pointer}.foot button[hidden]{display:none}:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.said{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:14px 22px;border-radius:25px;background:var(--ink);color:var(--page);font-size:15px;text-align:center}
 '''
+
+# In a Claude widget a pick goes into the message box. Anywhere else it is copied, or shown to be typed.
+PICK = '''document.querySelectorAll('button[data-say]').forEach(b=>{b.hidden=false;b.onclick=async()=>{
+const say=JSON.parse(b.dataset.say),note=document.querySelector('.said');if(window.sendPrompt)return sendPrompt(say);let copied=false;
+try{await navigator.clipboard.writeText(say);copied=true}catch{const t=document.createElement('textarea');t.value=say;document.body.append(t);t.select();try{copied=document.execCommand('copy')}catch{}t.remove()}
+note.textContent=copied?`Copied: \u201c${say}\u201d. Paste it into the chat.`:`Write this into the chat: \u201c${say}\u201d`;note.hidden=false;document.body.style.paddingBottom='92px'}})'''
 
 
 def page(found, a):
@@ -180,7 +187,7 @@ def page(found, a):
     supply = dict(usb15='15 V USB-C', usb20='20 V USB-C').get(a.supply, f"Battery, {a.supply[0]} cells" if a.supply[0].isdigit() else a.supply)
     return f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pick your driver</title><style>{fonts}{CSS}</style><main{' class="four"' if len(found) == 4 else ''}>
 <section class="card wide"><div class="head"><span class="kicker">The most each one plays cleanly</span><span class="status">{supply} · {'stereo' if a.channels == 2 else 'mono'} · up to {a.litres:g} litres</span></div><div class="in">{chart(found, 1000, 300, 'large')}{chart(found, 340, 240, 'narrow')}</div></section>
-{''.join(cards)}</main><script>if(window.sendPrompt)document.querySelectorAll('button[data-say]').forEach(b=>{{b.hidden=false;b.onclick=()=>sendPrompt(JSON.parse(b.dataset.say))}})</script></html>'''
+{''.join(cards)}</main><p class="said" role="status" hidden></p><script>{PICK}</script></html>'''
 
 
 def main():
